@@ -23,6 +23,21 @@ Opening History or Settings dismisses the Omnibox and Find UI. Private browsing
 uses the existing support check and does not open another private screen from a
 private Activity.
 
+`Ctrl + Left` and `Ctrl + Right` traverse the focused pane's page history while
+the ordinary browser page is visible. They keep tabs open at history boundaries.
+Native/Compose text editors and the Command Bar retain word/caret movement;
+extra modifiers and Command + arrows are not added as browser bindings.
+Existing Alt + Left/Right behavior remains available.
+
+Unmodified `Esc` dismisses fullscreen video, the Omnibox, Find or the compact tab
+sheet when present. Otherwise the focused page receives it, including key-up and
+repeats. An unhandled Esc is consumed before Android's optional key-map fallback
+can turn it into Back; it never closes a tab or traverses page history. The same
+rule applies to asynchronous unhandled WebView keys and the Reader surface.
+CJK composition keeps the Command Bar's existing Escape guard.
+See Android's [key-map fallback behavior](https://source.android.com/docs/core/interaction/input/key-character-map-files#escape)
+and [asynchronous unhandled WebView keys](https://developer.android.com/reference/android/webkit/WebViewClient#onUnhandledKeyEvent(android.webkit.WebView,%20android.view.KeyEvent)).
+
 A blank new-tab page initially holds keyboard focus in its content area.
 Enter and numpad Enter do not implicitly select or toggle the sidebar button.
 Explicit Tab navigation still allows Enter to activate a focused control;

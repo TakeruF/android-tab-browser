@@ -129,6 +129,10 @@ Privacy policy: [takeruf.com/nagi/privacy](https://takeruf.com/nagi/privacy), wi
 | Ctrl / Command + , | Open Settings |
 | Ctrl / Command + Shift + N | Open private browsing when supported |
 | Alt + Left / Right | Back / forward |
+| Ctrl + Left / Right | Page history back / forward, except while editing text. History boundaries keep the tab open. |
+
+Esc dismisses the Omnibox, Find, fullscreen video, or the compact tab sheet.
+Otherwise it reaches the page without closing a tab or traversing history.
 
 Page zoom shortcuts apply to the visible, focused browser pane. They do not zoom a page behind Settings, History, Reader, the Omnibox, or another browser overlay. See [keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md).
 

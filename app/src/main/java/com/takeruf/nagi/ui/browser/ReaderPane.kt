@@ -1,7 +1,6 @@
 package com.takeruf.nagi.ui.browser
 
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.compose.foundation.layout.*
@@ -15,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.takeruf.nagi.R
 import com.takeruf.nagi.browser.engine.BrowserEngine
+import com.takeruf.nagi.browser.engine.BrowserWebViewClient
 import com.takeruf.nagi.browser.engine.WebViewBrowserEngine
 import com.takeruf.nagi.browser.reader.ReaderArticle
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
@@ -58,7 +58,7 @@ fun ReaderPane(article: ReaderArticle, engine: BrowserEngine) {
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
-                webViewClient = object : WebViewClient() {
+                webViewClient = object : BrowserWebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val url = request.url.toString()
                         if (request.isForMainFrame && request.url.scheme in setOf("http", "https")) engine.loadUrl(url)

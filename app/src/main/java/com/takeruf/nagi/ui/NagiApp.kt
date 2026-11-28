@@ -287,7 +287,9 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.PRIVATE_BROWSING -> true
             else -> false
         }
-        if ((zoomShortcut && (!pageShortcutAllowed || focusedEngine == null)) || (navigationShortcut && !state.ready)) false else {
+        val pageHistoryShortcut = shortcut == Shortcut.HISTORY_BACK || shortcut == Shortcut.HISTORY_FORWARD
+        if ((zoomShortcut && (!pageShortcutAllowed || focusedEngine == null)) ||
+            (pageHistoryShortcut && !pageShortcutAllowed) || (navigationShortcut && !state.ready)) false else {
             when (shortcut) {
                 Shortcut.OMNIBOX -> openOmnibox(animate = false)
                 Shortcut.NEW_TAB -> command(BrowserCommand.NEW_TAB)
@@ -308,6 +310,8 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                 Shortcut.RELOAD -> focusedEngine?.reload()
                 Shortcut.BACK -> back()
                 Shortcut.FORWARD -> focusedEngine?.goForward()
+                Shortcut.HISTORY_BACK -> focusedEngine?.goBack()
+                Shortcut.HISTORY_FORWARD -> focusedEngine?.goForward()
                 Shortcut.FIND -> { showFind = true; navigate("browser") }
                 Shortcut.ZOOM_IN -> focusedEngine?.zoomIn()
                 Shortcut.ZOOM_OUT -> focusedEngine?.zoomOut()

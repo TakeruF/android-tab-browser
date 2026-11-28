@@ -1,5 +1,39 @@
 # Validation
 
+## Escape and Ctrl-arrow history shortcuts (2026-11-28, local)
+
+Unmodified Esc now lets the focused page handle the event, then consumes any
+unhandled down/repeat/up events at the Activity window boundary. The ordinary
+page and Reader clients also stop asynchronous unhandled Esc from reaching
+Android's key-map fallback. Ctrl + Left/Right traverse the focused pane's native
+history, retain tabs at history boundaries and preserve word/caret movement in
+text editors. See [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Escape_QA` / `emulator-5590`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / Nagi Test:
+
+- The new blank-page regression failed before the fix: the Activity returned
+  unhandled for Esc down. This establishes the fallback opportunity; an actual
+  OEM keyboard producing Back from Esc was not reproduced on this emulator.
+- All **314 Play Debug unit tests** passed, with no failures, errors or skips.
+- Play Debug/Release lint passed with **0 errors**, 98/97 existing warnings.
+  Debug and instrumentation APK assembly succeeded.
+- All **14 keyboard UI cases** passed with no skips: five new
+  `NavigationKeysUiTest`, two `KeyboardShortcutsUiTest`, three
+  `BrowserActionsShortcutsUiTest` and four `CjkInputTest` cases.
+  Coverage includes phone/light and tablet/dark blank pages, Esc down/repeat/up,
+  page JavaScript receiving both Esc phases, repeated Esc after dismissing the
+  Omnibox, retained drafts/tabs, focused Split Back/Forward, history boundaries,
+  WebView word movement, Command Bar input, and Japanese/Chinese/Korean IME input.
+- `PrivacyReaderUiTest.readerMenuFontControlsAndOriginalPage` also passed after
+  applying the shared WebView client to Reader.
+- `git diff --check` passed. Logs, compact evidence and the co-installable
+  development APK are in ignored `artifacts/escape-key-20261128/`.
+
+These are focused emulator results, not a full connected suite, physical-keyboard
+or OEM validation. No version bump, release tag, signed upload or Play submission
+was made for these changes.
+
 ## Tab-close previews and snapshot quality (2026-11-28, 1.6.3)
 
 Back gestures that close a tab now preview the same opener/neighbor selected by
