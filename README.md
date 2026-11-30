@@ -18,8 +18,8 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 Version 1.7.0 adds copied-text/link suggestions, phone Favorites and pinned
 shortcuts beneath search, a centered new-tab search field, and safer navigation
-keys. Google Play release preparation is in progress; public availability is
-not yet confirmed. See [1.7.0 notes](docs/releases/1.7.0.md).
+keys. The Google Play production release is submitted and IN_REVIEW; public
+availability is not yet confirmed. See [1.7.0 notes](docs/releases/1.7.0.md).
 
 Version 1.6.3 fixes a Claude sign-in popup issue, adds Android web-search handling, and improves touch Back and Back/Forward preview quality. Google Play publication was confirmed by the official production lifecycle on 2026-12-01; this is the observation date. See [1.6.3 notes](docs/releases/1.6.3.md).
 

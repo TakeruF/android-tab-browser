@@ -1,12 +1,16 @@
 # Google Play release preparation
 
-## 1.7.0 production preparation — 2026-12-01
+## Current production submission — 2026-12-01
 
-1.7.0 / code 28 is authorized for production publication; local source and signed
-verification are in progress. The current official API preflight reports a
-highest uploaded code of 27 across all bundles, APKs and tracks. Existing six-
-language notes, 177 production countries, store listings and other tracks are
-preserved. No 1.7.0 upload or review submission has occurred yet.
+**1.7.0 / code 28 is IN_REVIEW**, independently confirmed by the official
+production lifecycle at **08:34:06 JST**. The exact verified AAB from clean
+source `d06f178` / immutable tag `v1.7.0` was accepted, validated and submitted
+for 100% production rollout. The six user-approved release-note blocks match
+the final canonical copy; 177 countries, store listings and other tracks are
+unchanged. **Public 1.7.0 availability is not yet confirmed.** The GitHub release
+is a source-only draft without binary assets. Console browser access was
+unavailable, so managed-publishing controls were not inspected. See
+[1.7.0 verification](RELEASE_1.7.0_VERIFICATION.md).
 
 ## Latest production publication confirmed — 2026-12-01
 
