@@ -70,15 +70,21 @@ class FavoriteEditingUiTest {
         bitmap.recycle()
     }
 
+    private fun showActions() {
+        if (compose.onAllNodesWithTag("phone-favorite-$favoriteId").fetchSemanticsNodes().isNotEmpty())
+            compose.onNodeWithTag("phone-favorite-$favoriteId").performTouchInput { down(center); advanceEventTime(650); up() }
+        else compose.onNodeWithContentDescription("Favorite actions for Edit QA").performClick()
+    }
+
     private fun openEditor() {
-        compose.onNodeWithContentDescription("Favorite actions for Edit QA").performClick()
+        showActions()
         compose.onNodeWithText("Remove favorite").assertIsDisplayed()
         compose.onNodeWithTag("edit-favorite-$favoriteId").assertIsDisplayed().performClick()
         compose.onNodeWithTag("favorite-editor").assertIsDisplayed()
     }
 
     @Test fun tabletLightFavoriteMenuEditsAndPersistsTheSameEntry() = exercise(1000, ThemeMode.LIGHT)
-    @Test fun phoneDarkSheetFavoriteMenuEditsAndPersistsTheSameEntry() = exercise(411, ThemeMode.DARK)
+    @Test fun phoneDarkHomeFavoriteMenuEditsAndPersistsTheSameEntry() = exercise(411, ThemeMode.DARK)
 
     private fun exercise(width: Int, theme: ThemeMode) {
         val density = compose.activity.resources.displayMetrics.density
@@ -86,14 +92,14 @@ class FavoriteEditingUiTest {
         compose.waitUntil(10_000) { kotlin.math.abs(compose.activity.resources.configuration.screenWidthDp - width) < 10 }
         runBlocking { container.settings.update { it.copy(theme = theme) } }
         if (width < 600) {
-            compose.onNodeWithTag("compact-tabs-button").performClick()
-            compose.onNodeWithText("Favorites").performScrollTo().performClick()
+            compose.onNodeWithTag("phone-favorites-grid").assertIsDisplayed()
         }
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithContentDescription("Favorite actions for Edit QA").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("phone-favorite-$favoriteId").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithContentDescription("Favorite actions for Edit QA").fetchSemanticsNodes().isNotEmpty()
         }
         val before = favorites()
-        compose.onNodeWithContentDescription("Favorite actions for Edit QA").performClick()
+        showActions()
         compose.onNodeWithTag("edit-favorite-$favoriteId").assertIsDisplayed()
         capture("$width-menu")
         compose.onNodeWithTag("edit-favorite-$favoriteId").performClick()

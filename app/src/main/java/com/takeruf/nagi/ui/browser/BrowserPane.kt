@@ -63,7 +63,8 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
     onTranslationOptions: () -> Unit = {}, onResumeTab: (String) -> Unit = {},
     historyBackPreview: HistoryBackPreviewState? = null,
     onAddressBarBounds: (Rect) -> Unit = {},
-    onNewTabSearch: (Rect?) -> Unit = { onOmnibox() }) {
+    onNewTabSearch: (Rect?) -> Unit = { onOmnibox() },
+    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
     val strings = rememberNagiStrings()
     val page by engine.state.collectAsStateWithLifecycle()
     val previewScope = rememberCoroutineScope()
@@ -340,7 +341,8 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
             }
             HistoryBackPreview(if (historyBackPreview?.engine === engine) historyBackPreview else trackpadPreview.state, engine,
                 Modifier.fillMaxWidth().weight(1f).testTag("browser-content-${tab.id}"),
-                newTab = { NewTabPage({}, compactWindow, state.settings, {}, requestInitialFocus = false) }) {
+                newTab = { NewTabPage({}, compactWindow, state.settings, {}, requestInitialFocus = false,
+                    favorites = state.favorites, pinnedTabs = state.visibleTabs.filter { it.isPinned }) }) {
               Box(Modifier.fillMaxSize()) {
                 if (visibleError != null) BrowserErrorPage(visibleError, page.isLoading, onFocus) { onFocus(); engine.reload() }
                 else if (page.url == "about:blank" && !page.rendersBlankDocument) Box(Modifier.fillMaxSize()) {
@@ -350,7 +352,8 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                     key(tab.id) {
                         NewTabPage({ onFocus(); onNewTabSearch(newTabSearchBounds) }, compactWindow, state.settings, onCustomizeNewTab,
                             shortcuts = shortcuts, onResumeTab = onResumeTab, requestInitialFocus = focused,
-                            onSearchBounds = { newTabSearchBounds = it })
+                            onSearchBounds = { newTabSearchBounds = it }, favorites = state.favorites,
+                            pinnedTabs = state.visibleTabs.filter { it.isPinned }, phoneShortcutActions = phoneShortcutActions)
                     }
                 }
                 else if (page.readerArticle != null) ReaderPane(page.readerArticle!!, engine)

@@ -484,4 +484,11 @@
     <string name="ui_command_bar_dismiss_notice">Dismiss tip</string>
     <string name="ui_command_bar_use_new_design">Use the new design</string>
     <string name="ui_go_home">Go to home</string>
+    <string name="ui_copied_link">Copied link</string>
+    <string name="ui_show_copied_link">Show copied link</string>
+    <string name="ui_hide_copied_link">Hide copied link</string>
+    <string name="ui_copied_text">Copied text</string>
+    <string name="ui_show_copied_text">Show copied text</string>
+    <string name="ui_hide_copied_text">Hide copied text</string>
+    <string name="ui_clipboard_no_content">No usable text or web link is available in the clipboard</string>
 </resources>

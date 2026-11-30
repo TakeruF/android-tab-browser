@@ -5,10 +5,19 @@ use full-width pages. With the default top-address layout, a 56dp bottom bar
 provides Home, Back, New tab, Search, a tab-count button, and the page menu. Forward
 is available inside the page menu. The optional
 bottom-address layout combines its controls into one row, described below.
-The tab button opens the existing tabs, Favorites, and Spaces interface in a
-modal bottom sheet. Horizontal Space swipes keep the sheet open so the new
+The tab button opens all current open tabs and the Spaces interface in a
+modal bottom sheet. Pinned tabs remain selectable and closable in that list,
+with a small pin marker. Shared Favorites and pinned shortcuts instead appear
+below the new-tab search field and the empty Command Bar, in three columns.
+The default three Favorites occupy one row. The sheet omits their persistent
+section headers and empty hints; pin/Favorite conversion targets appear while
+dragging a tab. Favorite editing, removal and reordering are available from the
+new tiles. See [Favorites](FAVORITES.md).
+When Spaces is enabled, its New/Edit/Delete menu is in the sheet header beside
+New tab; removing the old Pinned header does not remove Space management.
+Horizontal Space swipes keep the sheet open so the new
 Space's tabs can be browsed before selecting one; canceled swipes leave the
-current Space unchanged. Selecting a tab or Favorite, clicking a Space icon,
+current Space unchanged. Selecting a tab, clicking a Space icon,
 Back and the close button dismiss it. History and
 Settings remain available in that sheet. Each tab row shows its favicon, title
 and a 48dp Close target, without a separate three-dot action button. The selected

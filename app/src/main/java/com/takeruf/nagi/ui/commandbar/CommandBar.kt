@@ -1,5 +1,8 @@
 package com.takeruf.nagi.ui.commandbar
 
+import android.widget.Toast
+import com.takeruf.nagi.ui.browser.PhoneShortcutActions
+import com.takeruf.nagi.ui.browser.PhoneShortcuts
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import com.takeruf.nagi.ui.theme.NagiShapes
@@ -57,6 +60,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -83,47 +87,94 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     anchorBounds: Rect? = null,
     phoneEntryBounds: Rect? = null, animateEntrance: Boolean = true,
     onLayoutChange: ((CommandBarLayout) -> Unit)? = null,
-    onDismissLayoutNotice: (() -> Unit)? = null) {
+    onDismissLayoutNotice: (() -> Unit)? = null,
+    phoneShortcutActions: PhoneShortcutActions? = null) {
     val strings = rememberNagiStrings()
     val dimensions = LocalNagiUiDimensions.current
     val compactSuggestions = dimensions.compact
     val centered = settings.commandBarLayout == CommandBarLayout.CENTERED
-    val phoneFullscreen = !centered && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 600.dp }
+    val phoneWindow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 600.dp }
+    val phoneFullscreen = !centered && phoneWindow
     val phoneMotion = remember { Animatable(if (animateEntrance) 0f else 1f) }
     val phoneSource = remember { phoneEntryBounds ?: anchorBounds }
     var closing by remember { mutableStateOf(false) }
     val dismiss = { if (phoneFullscreen && animateEntrance) closing = true else onDismiss() }
     val showPreviousUi = !centered && !settings.commandBarLayoutNoticeDismissed && onLayoutChange != null
     val input = rememberTextFieldState(initialText = initialValue, initialSelection = TextRange(0, initialValue.length))
+    val copiedLink = rememberCopiedLinkState()
+    val context = LocalContext.current
     val contextMenu = remember { CommandBarTextContextMenu() }
     val query = input.text.toString()
-    val suggestions = remember(query, workspace, settings, strings, splitEnabled) { SuggestionProvider.suggestions(query, workspace, settings, strings::translate, splitEnabled) }
-    var selected by remember(query) { mutableIntStateOf(0) }
+    val space = workspace.spaces.firstOrNull { it.id == settings.selectedSpaceId } ?: workspace.spaces.firstOrNull()
+    val phoneFavorites = workspace.bookmarks.filter { it.isFavorite && settings.commandBar.showSearch }
+    val phonePinned = workspace.tabs.filter { settings.commandBar.showTabs && it.spaceId == space?.id &&
+        it.isPinned && it.closedAt == null && it.archivedAt == null }
+    val pinnedIds = phonePinned.map { it.id }.toSet()
+    val hasPhoneShortcuts = phoneWindow && query.isEmpty() && (phoneFavorites.isNotEmpty() || phonePinned.isNotEmpty())
+    fun visibleSuggestions(value: String) = SuggestionProvider.suggestions(value, workspace, settings, strings::translate, splitEnabled)
+        .filterNot { phoneWindow && value.isEmpty() && (it.action as? SuggestionAction.SelectTab)?.id in pinnedIds }
+    val suggestions = remember(query, workspace, settings, strings, splitEnabled, phoneWindow) { visibleSuggestions(query) }
+    val hasCopiedLink = settings.commandBar.showSearch && query.isEmpty() && copiedLink.available
+    val copiedLinkOffset = if (hasCopiedLink) 1 else 0
+    val suggestionCount = suggestions.size + copiedLinkOffset
+    // A hidden clipboard candidate requires an explicit tap or arrow-key selection.
+    var selected by remember(query, hasCopiedLink, hasPhoneShortcuts, copiedLink.revision) {
+        mutableIntStateOf(if (hasCopiedLink || hasPhoneShortcuts) -1 else 0)
+    }
     val focus = remember { FocusRequester() }
     var inputFocused by remember { mutableStateOf(false) }
+    var clipboardOffered by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val expanded = remember { MutableTransitionState(false).apply { targetState = true } }
+    val openCopiedLink = {
+        if (input.composition == null) {
+            val url = copiedLink.readContent()?.let { CopiedLinkPolicy.destination(it, workspace.searchEngines, settings) }
+            if (url != null) onExecute(SuggestionAction.Navigate(url))
+            else Toast.makeText(context, strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
+        }
+    }
     val execute = {
         if (input.composition == null) {
             val committed = input.text.toString()
-            val fresh = SuggestionProvider.suggestions(committed, workspace, settings, strings::translate, splitEnabled)
-            val suggestion = fresh.getOrNull(selected.coerceAtMost(fresh.lastIndex))
-            if (suggestion != null) onExecute(suggestion.action)
-            else if (!(settings.commandBar.showCommands && committed.trimStart().startsWith('>'))) {
-                when (val value = InputResolver.resolve(committed, workspace.searchEngines, settings)) {
-                    is ResolvedInput.Navigate -> onExecute(SuggestionAction.Navigate(value.url))
-                    is ResolvedInput.Search -> onExecute(SuggestionAction.Navigate(value.url))
-                    is ResolvedInput.Invalid -> Unit
+            val clipboardIsCurrent = hasCopiedLink && committed.isEmpty()
+            if (clipboardIsCurrent && selected == 0) openCopiedLink()
+            else if (!clipboardIsCurrent || selected >= 0) {
+                val fresh = visibleSuggestions(committed)
+                val offset = if (clipboardIsCurrent) 1 else 0
+                val suggestion = fresh.getOrNull((selected - offset).coerceAtMost(fresh.lastIndex))
+                if (suggestion != null) onExecute(suggestion.action)
+                else if (!(settings.commandBar.showCommands && committed.trimStart().startsWith('>'))) {
+                    when (val value = InputResolver.resolve(committed, workspace.searchEngines, settings)) {
+                        is ResolvedInput.Navigate -> onExecute(SuggestionAction.Navigate(value.url))
+                        is ResolvedInput.Search -> onExecute(SuggestionAction.Navigate(value.url))
+                        is ResolvedInput.Invalid -> Unit
+                    }
                 }
             }
         }
     }
-    LaunchedEffect(query, selected) {
-        if (suggestions.isNotEmpty()) list.scrollToItem(selected.coerceIn(0, suggestions.lastIndex))
+    LaunchedEffect(query, hasPhoneShortcuts) {
+        // Stable list keys retain an old row's scroll anchor when tiles are inserted above it.
+        if (query.isEmpty() && hasPhoneShortcuts) list.scrollToItem(0)
+    }
+    LaunchedEffect(query, hasCopiedLink) {
+        // Popup focus loss can temporarily remove/reinsert this row. Only its first offer
+        // scrolls to the top, so opening or closing a tile menu retains the user's position.
+        if (query.isEmpty() && hasCopiedLink && !clipboardOffered) {
+            clipboardOffered = true
+            if (selected < 0) list.scrollToItem(0)
+        }
+    }
+    LaunchedEffect(query, selected, suggestionCount, hasPhoneShortcuts) {
+        if (suggestionCount > 0 && selected >= 0) {
+            val row = selected.coerceIn(0, suggestionCount - 1)
+            list.scrollToItem(row + if (hasPhoneShortcuts && row >= copiedLinkOffset) 1 else 0)
+        }
     }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         NagiSystemBars()
         val windowInfo = LocalWindowInfo.current
+        ObserveCopiedLink(copiedLink, enabled = settings.commandBar.showSearch && query.isEmpty())
         val view = LocalView.current
         SideEffect {
             (view.parent as? DialogWindowProvider)?.window?.apply {
@@ -168,7 +219,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
         Box(Modifier.matchParentSize().pointerInput(phoneFullscreen, dismiss) { detectTapGestures { if (!phoneFullscreen) dismiss() } })
         // With nothing to suggest, the bar is just the input: no divider, list or "No matches",
         // and it takes the same pill silhouette as the address bar and new-tab search field.
-        val hasSuggestions = suggestions.isNotEmpty()
+        val hasSuggestions = suggestionCount > 0 || hasPhoneShortcuts
         // Bounds come from the actual address field in window pixels. Re-measure on
         // resize, and clamp to this dialog's safe area as the keyboard opens. New-tab
         // and keyboard entry points use that same toolbar, with a top-edge fallback.
@@ -210,7 +261,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             else -> false
                         }
                         if (globalShortcut && shortcut != null && onShortcut(shortcut)) true else when (event.key) {
-                            Key.DirectionDown -> if (inputFocused) { selected = (selected + 1).coerceAtMost((suggestions.size - 1).coerceAtLeast(0)); true } else false
+                            Key.DirectionDown -> if (inputFocused) { selected = (selected + 1).coerceAtMost((suggestionCount - 1).coerceAtLeast(0)); true } else false
                             Key.DirectionUp -> if (inputFocused) { selected = (selected - 1).coerceAtLeast(0); true } else false
                             Key.Enter, Key.NumPadEnter -> if (inputFocused) { execute(); true } else false
                             Key.Escape -> { dismiss(); true }
@@ -276,8 +327,22 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                 if (!bottomSearchBar) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (hasSuggestions) LazyColumn(state = list, modifier = Modifier.weight(1f, fill = false).testTag("command-suggestions"),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = if (compactSuggestions) 4.dp else 8.dp)) {
+                    if (hasCopiedLink) item(key = "clipboard") {
+                        CopiedLinkRow(copiedLink.revealedContent, copiedLink.isLink, selected == 0, compactSuggestions, phoneFullscreen,
+                            onOpen = openCopiedLink, onToggle = {
+                                if (!copiedLink.toggleReveal()) Toast.makeText(context,
+                                    strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
+                            })
+                    }
+                    if (hasPhoneShortcuts) item(key = "phone-shortcuts") {
+                        Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                            PhoneShortcuts(phoneFavorites, phonePinned,
+                                phoneShortcutActions ?: PhoneShortcutActions(openFavorite = { onExecute(SuggestionAction.Navigate(it)) }),
+                                onSelectTab = { onExecute(SuggestionAction.SelectTab(it)) }, selectedTabId = space?.activeTabId)
+                        }
+                    }
                     itemsIndexed(suggestions, key = { _, item -> item.id }) { index, item ->
-                        val active = selected == index
+                        val active = selected == index + copiedLinkOffset
                         val titleColor = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
                         val detailColor = if (active) titleColor else MaterialTheme.colorScheme.onSurfaceVariant
                         Row(Modifier.fillMaxWidth().clip(NagiShapes.Rounded).background(if (active) MaterialTheme.colorScheme.secondaryContainer else

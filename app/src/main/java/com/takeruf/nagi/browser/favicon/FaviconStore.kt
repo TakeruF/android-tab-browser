@@ -40,6 +40,18 @@ class FaviconStore internal constructor(private val context: Context) {
     private val mutableIcons = MutableStateFlow<Map<String, FaviconVariants>>(emptyMap())
     val icons = mutableIcons.asStateFlow()
 
+    /** Local lookup for a revealed clipboard URL; never contact that origin just to show an icon. */
+    suspend fun cached(siteUrl: String?): String? {
+        val origin = faviconOrigin(siteUrl) ?: return null
+        val generation = clearRevision.get()
+        return withContext(Dispatchers.IO) {
+            diskLock.withLock {
+                if (generation != clearRevision.get()) null
+                else cache.read(origin).also { publish(origin, it) }.any()
+            }
+        }
+    }
+
     suspend fun save(siteUrl: String, bitmap: Bitmap, dark: Boolean? = null): String? {
         val origin = faviconOrigin(siteUrl) ?: return null
         val generation = clearRevision.get()

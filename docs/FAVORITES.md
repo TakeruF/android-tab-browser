@@ -1,8 +1,15 @@
 # Favorites
 
-Favorites are shared shortcuts across Spaces. The tile's ellipsis menu provides
-**Edit favorite** and **Remove favorite** in both the expanded sidebar and the
-compact tab sheet. Editing opens a dialog with the existing name and URL.
+Favorites are shared shortcuts across Spaces. **Edit favorite** and **Remove
+favorite** are available from the expanded sidebar's ellipsis and from a long
+press on the phone's new-tab / empty-search shortcuts. Below 600dp, Favorites sit directly below the
+search field in three columns; the three built-in shortcuts occupy one row.
+Additional entries wrap without changing the saved order or hiding later rows.
+Phone tiles are 72dp high with standard spacing or 64dp with compact spacing at
+the default font scale, growing for larger text. They show a favicon and a
+single-line name, without a trailing action button. Tap to open a new tab, hold
+and release for actions, or hold and drag to reorder. Secondary click and accessibility
+actions also open the menu. Editing opens a dialog with the existing name and URL.
 Cancel dismisses the draft; Save updates the existing entry. Draft text survives
 Activity recreation while the editor remains open.
 
@@ -18,6 +25,21 @@ stale editors, and concurrent reordering. `FavoriteEditingUiTest` exercises the
 menu, cancel/save, validation, draft restoration and opening the edited URL in a
 real WebView against `FixtureServer`, at phone/dark and tablet/light widths.
 Use a dedicated QA emulator following [VALIDATION.md](VALIDATION.md).
+
+The current Space's pinned tabs follow Favorites in the same three-column layout
+on phones. Selecting one resumes its existing session rather than creating a
+tab. Their menus retain Unpin, Add to favorites and Close. The tab sheet still
+lists every open tab, including pinned tabs, with their existing close and drag
+actions. Its old persistent Favorites/Pinned section headers and empty hints
+are omitted; pin/Favorite conversion targets appear while dragging a tab.
+Wide sidebars keep their existing layout and drag destinations.
+
+In the empty phone Command Bar, the Search and URLs switch controls Favorite
+tiles and Open tabs controls pinned tiles. Typing hides the grid and uses the
+existing query results. A pinned tab has one empty-search tile instead of a
+duplicate ordinary suggestion row. `PhoneShortcutsUiTest` checks placement,
+three-column wrapping, drag/cancel, settings, editing-layout retention, and
+resuming the same live pinned WebView with its unfinished Japanese draft.
 
 ## Drop into a browser pane
 

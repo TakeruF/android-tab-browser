@@ -121,10 +121,14 @@ class CompactTabDragUiTest {
         val moved = preview.fetchSemanticsNode().boundsInRoot
         assertEquals(original.left + end.x - grab.x, moved.left, 2f)
         assertEquals(original.top + end.y - grab.y - 12 * density, moved.top, 2f)
-        source.performTouchInput { cancel() }
+        // Revealed conversion targets can auto-scroll the source row out of composition.
+        // The stable sheet still owns the active pointer and can cancel the gesture.
+        compose.onNodeWithTag("compact-tab-sheet").performTouchInput { cancel() }
         compose.onNodeWithTag("tab-drag-preview").assertDoesNotExist()
         assertSheetBounds(sheet)
         assertEquals("Cancel must preserve order", originalOrder, order())
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("sidebar-tab-$firstId").fetchSemanticsNodes().isNotEmpty() }
+        source.assertIsDisplayed()
 
         // Releasing over the same target reorders only the intended pair of tabs.
         source.performTouchInput {

@@ -9,6 +9,10 @@ import com.composables.icons.lucide.R as LucideR
 
 /** One Lucide family for generic app controls; site favicons and Space emoji keep their identity. */
 object NagiIcons {
+    val Eye: ImageVector
+        @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_eye)
+    val EyeOff: ImageVector
+        @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_eye_off)
     val WifiOff: ImageVector
         @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_wifi_off)
     val ShieldAlert: ImageVector

@@ -48,6 +48,27 @@ Category headings, engine keywords, trailing hints and the bottom
 keyboard guide are omitted. The close control uses an accessible X icon on
 both compact and wide windows; Escape and keyboard navigation still work.
 
+In phone windows below 600dp, empty input also shows shared Favorite tiles in
+three columns, followed by the current Space's pinned tabs in the same layout.
+The default three Favorites form one row; additional entries wrap and scroll.
+Search and URLs controls Favorites, and Open tabs controls pinned tiles. Pinned
+tiles replace their duplicate empty-query rows. Typing hides the tiles and
+restores the existing matching suggestions. Favorite menus retain editing and
+removal, Favorites can be dragged to reorder, and pinned menus offer unpin,
+favorite and close actions. Selecting a pinned tile resumes that tab's session;
+opening a Favorite creates a new tab, matching the sidebar. Wide windows retain
+their existing sidebar and suggestion presentation.
+
+Phone tiles use short 72dp / 64dp rows at the default font scale and have no
+visible ellipsis. Hold and release a Favorite to open its menu; hold and drag
+to reorder. Pinned-tile menus open on long press. Secondary click and accessible
+Show actions remain available.
+
+The empty phone editor starts without a selected suggestion while tiles are
+present. Arrow keys select suggestion rows; Tab can focus individual tiles and
+their action buttons. Enter on a focused tile activates it. Moving between
+phone layouts, themes or densities retains the current text and composition.
+
 Settings → Command Bar → Use the new design is an on/off switch: on uses the adaptive
 phone search screen / wide address-bar dropdown; off uses the previous centered
 design. Existing installations and missing/unknown values use the new design. An explicit choice is saved independently of
@@ -78,9 +99,40 @@ right click. Plain cursor placement and active IME composition do not request
 it; a new input gesture or changed selection cancels a queued request.
 See [selection menus](MENU_LAYOUT.md#page-text-selection).
 
+With empty input, **Copied text** or **Copied link** appears first when Search
+and URLs is enabled and clipboard metadata indicates text or a URI. It initially
+shows only a search/globe icon and label. The eye button reads the current
+clipboard, reveals its text or address, and changes to a hide button. Unclassified
+plain text starts with the text label; after an explicit read, a valid web URL
+uses the link label. Revealing keeps the editor focused and does not paste,
+navigate or fetch search results, the site or a favicon. A previously cached
+favicon may be displayed for a link; private mode keeps its isolated globe behavior.
+Tapping the row reads the current clipboard again. A valid HTTP(S) URL opens in
+the target pane; ordinary text is searched verbatim with the configured default
+search engine in that pane. Engine keywords and command prefixes within copied
+text are part of the search query. Replacement content takes precedence over the
+old preview, including when its type changes between text and link. Empty,
+unsupported or sensitive content removes the candidate and shows a message.
+
+The clipboard text is read only after an explicit reveal/open/search action.
+Sensitive metadata and unsupported MIME types do not create a candidate.
+Plain text classified as non-URL is supported too. URI items and unclassified
+plain text can create an opaque candidate, including on older Android versions;
+they are validated on action. Unsupported URL schemes retain the typed-address
+restriction and are not opened or searched.
+Only the first item's direct text or URI string is used, without invoking a
+content provider. A clipboard change, typing, window-focus loss, backgrounding
+or closing the editor clears the revealed content. Clipboard content is not saved
+in workspace data, preferences or saved editor state.
+
+The clipboard row starts without keyboard selection, so Go/Enter on the empty
+editor does not open or search it automatically. Use arrow keys to select it before Enter,
+or tap the row. CJK composition guards still apply. Both Command Bar layouts and
+all compact-spacing modes use the existing suggestion density.
+
 Settings → Command Bar controls which suggestions appear:
 
-- Search and URLs, including the common search engines and AI search.
+- Search and URLs, including copied text/links, common search engines and AI search.
 - Open tabs.
 - Browsing history from the selected Space, including when the Spaces UI is hidden.
 - Spaces.
@@ -142,6 +194,15 @@ and command-only input without depending on a live search provider.
 keyboard clearance, both Split panes in light/dark themes, stable input position
 with empty results, shortcut entry, text retention while resizing and live
 WebView/draft retention across opening and dismissing the dropdown.
+
+`CopiedLinkTest` checks metadata-only text/link offers, URL validation, default
+search encoding, literal queries, explicit reads, reveal/hide, type replacement
+and clearing. `CopiedLinkUiTest` covers phone,
+wide and centered presentation, keyboard selection, query/theme retention and
+the Search and URLs setting. `CopiedLinkNavigationUiTest` uses the Android
+clipboard and local fixture servers to check that reveal sends no request and
+opening/searching uses the latest URL or text in the chosen Split pane while preserving the other
+pane's live page and form draft.
 
 ## Local verification (2026-11-15)
 
