@@ -481,4 +481,11 @@
     <string name="ui_command_bar_dismiss_notice">关闭提示</string>
     <string name="ui_command_bar_use_new_design">使用新版设计</string>
     <string name="ui_go_home">返回主页</string>
+    <string name="ui_copied_link">您复制的链接</string>
+    <string name="ui_show_copied_link">显示复制的链接</string>
+    <string name="ui_hide_copied_link">隐藏复制的链接</string>
+    <string name="ui_copied_text">您复制的文字</string>
+    <string name="ui_show_copied_text">显示复制的文字</string>
+    <string name="ui_hide_copied_text">隐藏复制的文字</string>
+    <string name="ui_clipboard_no_content">剪贴板中没有可用的文字或网页链接</string>
 </resources>

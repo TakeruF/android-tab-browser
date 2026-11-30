@@ -99,6 +99,9 @@ class NewTabShortcutsUiTest {
         compose.onNodeWithTag("new-tab-shortcut-$pinId").assertExists()
         compose.onNodeWithTag("new-tab-shortcut-$leftId").assertExists()
         compose.onNodeWithTag("new-tab-shortcut-$rightId").assertDoesNotExist()
+        assertEquals("Home search stays centered independently of resume links",
+            compose.onNodeWithTag("new-tab-page").fetchSemanticsNode().boundsInRoot.center.y,
+            compose.onNodeWithTag("new-tab-search").fetchSemanticsNode().boundsInRoot.center.y, 1f)
     }
 
     @After fun cleanup() {

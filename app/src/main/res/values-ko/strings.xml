@@ -481,4 +481,11 @@
     <string name="ui_command_bar_dismiss_notice">안내 닫기</string>
     <string name="ui_command_bar_use_new_design">새 디자인 사용</string>
     <string name="ui_go_home">홈으로 돌아가기</string>
+    <string name="ui_copied_link">복사한 링크</string>
+    <string name="ui_show_copied_link">복사한 링크 표시</string>
+    <string name="ui_hide_copied_link">복사한 링크 숨기기</string>
+    <string name="ui_copied_text">복사한 텍스트</string>
+    <string name="ui_show_copied_text">복사한 텍스트 표시</string>
+    <string name="ui_hide_copied_text">복사한 텍스트 숨기기</string>
+    <string name="ui_clipboard_no_content">클립보드에 사용할 수 있는 텍스트나 웹 링크가 없습니다</string>
 </resources>

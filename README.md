@@ -16,7 +16,12 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
-Version 1.6.3 fixes a Claude sign-in popup issue, adds Android web-search handling, and improves touch Back and Back/Forward preview quality. The Google Play production release is submitted and IN_REVIEW; public availability is not yet confirmed. See [1.6.3 notes](docs/releases/1.6.3.md).
+Version 1.7.0 adds copied-text/link suggestions, phone Favorites and pinned
+shortcuts beneath search, a centered new-tab search field, and safer navigation
+keys. The Google Play production release is submitted and IN_REVIEW; public
+availability is not yet confirmed. See [1.7.0 notes](docs/releases/1.7.0.md).
+
+Version 1.6.3 fixes a Claude sign-in popup issue, adds Android web-search handling, and improves touch Back and Back/Forward preview quality. Google Play publication was confirmed by the official production lifecycle on 2026-12-01; this is the observation date. See [1.6.3 notes](docs/releases/1.6.3.md).
 
 Version 1.6.2: Made some improvements. Google Play publication was confirmed by the official production lifecycle on 2026-11-28; this is the observation date. See [1.6.2 notes](docs/releases/1.6.2.md).
 
@@ -129,6 +134,10 @@ Privacy policy: [takeruf.com/nagi/privacy](https://takeruf.com/nagi/privacy), wi
 | Ctrl / Command + , | Open Settings |
 | Ctrl / Command + Shift + N | Open private browsing when supported |
 | Alt + Left / Right | Back / forward |
+| Ctrl + Left / Right | Page history back / forward, except while editing text. History boundaries keep the tab open. |
+
+Esc dismisses the Omnibox, Find, fullscreen video, or the compact tab sheet.
+Otherwise it reaches the page without closing a tab or traversing history.
 
 Page zoom shortcuts apply to the visible, focused browser pane. They do not zoom a page behind Settings, History, Reader, the Omnibox, or another browser overlay. See [keyboard shortcuts](docs/KEYBOARD_SHORTCUTS.md).
 

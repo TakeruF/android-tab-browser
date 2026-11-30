@@ -4,7 +4,7 @@ import android.view.KeyEvent
 
 enum class Shortcut(val tabNumber: Int? = null) {
     OMNIBOX, NEW_TAB, CLOSE_TAB, RESTORE_TAB, NEXT_TAB, PREVIOUS_TAB,
-    RELOAD, BACK, FORWARD, FIND, ESCAPE,
+    RELOAD, BACK, FORWARD, HISTORY_BACK, HISTORY_FORWARD, FIND, ESCAPE,
     ZOOM_IN, ZOOM_OUT, RESET_ZOOM, HISTORY, SETTINGS, PRIVATE_BROWSING,
     TAB_1(1), TAB_2(2), TAB_3(3), TAB_4(4), TAB_5(5),
     TAB_6(6), TAB_7(7), TAB_8(8), TAB_9(9),
@@ -35,6 +35,8 @@ object KeyboardShortcuts {
                 KeyEvent.KEYCODE_TAB -> Shortcut.NEXT_TAB
                 KeyEvent.KEYCODE_R -> Shortcut.RELOAD
                 KeyEvent.KEYCODE_F -> Shortcut.FIND
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (control) Shortcut.HISTORY_BACK else null
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (control) Shortcut.HISTORY_FORWARD else null
                 KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> Shortcut.ZOOM_IN
                 KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> Shortcut.ZOOM_OUT
                 KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0 -> Shortcut.RESET_ZOOM

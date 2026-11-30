@@ -54,6 +54,21 @@ class KeyboardShortcutsTest {
         assertEquals(Shortcut.PREVIOUS_TAB, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_TAB, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)))
         assertEquals(Shortcut.RESTORE_TAB, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_T, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)))
     }
+    @Test fun controlArrowsNavigateHistoryWithoutBroadeningEditingOrModifierChords() {
+        for ((code, shortcut) in listOf(KeyEvent.KEYCODE_DPAD_LEFT to Shortcut.HISTORY_BACK,
+            KeyEvent.KEYCODE_DPAD_RIGHT to Shortcut.HISTORY_FORWARD)) {
+            assertEquals(shortcut, KeyboardShortcuts.map(key(code)))
+            assertEquals(shortcut, KeyboardShortcuts.map(key(code, KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CAPS_LOCK_ON)))
+            for (meta in listOf(0, KeyEvent.META_META_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON,
+                KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_META_ON)) {
+                assertNull(KeyboardShortcuts.map(key(code, meta)))
+            }
+            assertNull(KeyboardShortcuts.map(key(code, action = KeyEvent.ACTION_UP)))
+            assertNull(KeyboardShortcuts.map(key(code, repeat = 1)))
+        }
+        assertEquals(Shortcut.BACK, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_ALT_ON)))
+        assertEquals(Shortcut.FORWARD, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_ALT_ON)))
+    }
     @Test fun commonBrowserActionsSupportControlCommandAndKeyboardLayouts() {
         for (meta in listOf(KeyEvent.META_CTRL_ON, KeyEvent.META_META_ON)) {
             for (code in listOf(KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD)) {

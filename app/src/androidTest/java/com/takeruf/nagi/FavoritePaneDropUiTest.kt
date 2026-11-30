@@ -142,6 +142,9 @@ class FavoritePaneDropUiTest {
         }
         compose.waitForIdle()
         source.assertIsDisplayed()
+        // Android's pressed/hover ink runs on RenderThread, outside Compose's test clock.
+        // Require the original paint after that transient ink fades, without a color tolerance.
+        compose.waitUntil(5_000) { sourcePixel() == originalPixel }
         assertEquals("The original Favorite tile stays painted during a page drag", originalPixel, sourcePixel())
         compose.onNodeWithTag("favorite-pane-drop-center").assertDoesNotExist()
         if (singlePaneId != null) {

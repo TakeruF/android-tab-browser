@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import kotlinx.coroutines.delay
 
 enum class SidebarSection { FAVORITES, PINNED, TODAY, SPACE, SPLIT_LEFT, SPLIT_RIGHT, SPLIT_TAB }
@@ -22,6 +23,8 @@ data class FavoriteLanding(val item: SidebarDragItem, val topLeft: Offset)
 class SidebarDragState {
     var item by mutableStateOf<SidebarDragItem?>(null)
     var point by mutableStateOf(Offset.Zero)
+    var startPoint = Offset.Zero
+        private set
     var destination by mutableStateOf<SidebarDestination?>(null)
     var grabOffset by mutableStateOf(Offset.Zero)
         private set
@@ -66,6 +69,7 @@ class SidebarDragState {
     fun start(value: SidebarDragItem, position: Offset, bounds: Rect? = null) {
         favoriteLanding = null
         item = value
+        startPoint = position
         grabOffset = bounds?.let { position - it.topLeft } ?: Offset.Zero
         sourceSize = bounds?.let { Offset(it.width, it.height) } ?: Offset.Zero
         originalFavoriteIds = favoriteIds
@@ -145,7 +149,8 @@ fun Modifier.sidebarDragHost(state: SidebarDragState, onStart: () -> Unit, onDro
     var origin by remember { mutableStateOf(Offset.Zero) }
     val start by rememberUpdatedState(onStart)
     val drop by rememberUpdatedState(onDrop)
-    return onGloballyPositioned { origin = it.boundsInRoot().topLeft }.pointerInput(state) {
+    // Pointer coordinates are local to the full layout, even when a scroll parent clips it.
+    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(state) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture

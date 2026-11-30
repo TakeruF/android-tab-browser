@@ -226,6 +226,11 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         val tab = focusedTab
         if (tab != null) sessions.navigate(tab, url, desktopDefault) else vm.newTab(url)
     }
+    val phoneShortcutActions = PhoneShortcutActions(
+        openFavorite = { url -> omniboxOpen = false; rightFocused = false; vm.newTab(url); navigate("browser") },
+        editFavorite = vm::editFavorite, removeFavorite = vm::removeBookmark,
+        reorderFavorite = vm::reorderFavorite, unpinTab = vm::togglePin,
+        closeTab = vm::closeTab, favoriteTab = { vm.favoriteTab(it) })
     fun dropFavoriteIntoPane(favoriteId: String, destination: SidebarDestination) {
         if (sidebarAdaptation.compact) return
         val toRight = destination.section == SidebarSection.SPLIT_RIGHT
@@ -287,7 +292,9 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.PRIVATE_BROWSING -> true
             else -> false
         }
-        if ((zoomShortcut && (!pageShortcutAllowed || focusedEngine == null)) || (navigationShortcut && !state.ready)) false else {
+        val pageHistoryShortcut = shortcut == Shortcut.HISTORY_BACK || shortcut == Shortcut.HISTORY_FORWARD
+        if ((zoomShortcut && (!pageShortcutAllowed || focusedEngine == null)) ||
+            (pageHistoryShortcut && !pageShortcutAllowed) || (navigationShortcut && !state.ready)) false else {
             when (shortcut) {
                 Shortcut.OMNIBOX -> openOmnibox(animate = false)
                 Shortcut.NEW_TAB -> command(BrowserCommand.NEW_TAB)
@@ -308,6 +315,8 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                 Shortcut.RELOAD -> focusedEngine?.reload()
                 Shortcut.BACK -> back()
                 Shortcut.FORWARD -> focusedEngine?.goForward()
+                Shortcut.HISTORY_BACK -> focusedEngine?.goBack()
+                Shortcut.HISTORY_FORWARD -> focusedEngine?.goForward()
                 Shortcut.FIND -> { showFind = true; navigate("browser") }
                 Shortcut.ZOOM_IN -> focusedEngine?.zoomIn()
                 Shortcut.ZOOM_OUT -> focusedEngine?.zoomOut()
@@ -541,6 +550,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                                         onNewTabSearch = { tab, bounds -> openOmnibox(tab = tab, entryBounds = bounds) },
                                         onNewTab = ::newTab, onTabs = { setSidebarCollapsed(false) },
                                         pageMenuState = pageMenuState,
+                                        phoneShortcutActions = phoneShortcutActions,
                                         onHistory = { navigate("history") }, onSettings = { navigate("settings") },
                                         onTranslationOptions = { tab, engine ->
                                             translationRequest = PageTranslationRequest(tab.id, engine, engine.state.value.url)
@@ -711,6 +721,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                     anchorBounds = (omniboxTabId ?: focusedTab?.id)?.let { addressBarBounds[it] }.takeIf { route == "browser" },
                     phoneEntryBounds = omniboxEntryBounds, animateEntrance = omniboxAnimateEntrance,
                     splitEnabled = !sidebarAdaptation.compact,
+                    phoneShortcutActions = phoneShortcutActions,
                     onShortcut = { shortcutHandler(it) }, onExecute = { action ->
                     omniboxOpen = false
                     when (action) {

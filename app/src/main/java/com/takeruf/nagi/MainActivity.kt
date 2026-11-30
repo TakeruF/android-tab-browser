@@ -35,7 +35,10 @@ open class MainActivity : ComponentActivity() {
         val originalCallback = window.callback
         window.callback = object : Window.Callback by originalCallback {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-                handleShortcut(event) || originalCallback.dispatchKeyEvent(event)
+                handleShortcut(event) || originalCallback.dispatchKeyEvent(event) ||
+                    // Let the focused page handle Escape first. Consume any remainder,
+                    // including repeats/key-up, so OEM key maps cannot turn it into Back.
+                    (event.keyCode == KeyEvent.KEYCODE_ESCAPE && KeyEvent.metaStateHasNoModifiers(event.metaState))
 
             override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
                 // Normalize before View/Compose hit testing: SOURCE_TOUCHPAD uses focused-view
@@ -85,6 +88,9 @@ open class MainActivity : ComponentActivity() {
     }
     private fun handleShortcut(event: KeyEvent): Boolean {
         val shortcut = KeyboardShortcuts.map(event)
+        // Ctrl+arrows remain word/caret movement while a native or Compose editor owns focus.
+        if ((shortcut == Shortcut.HISTORY_BACK || shortcut == Shortcut.HISTORY_FORWARD) &&
+            currentFocus?.onCheckIsTextEditor() == true) return false
         if (shortcut != null && shortcutHandler?.invoke(shortcut) == true) return true
         return false
     }

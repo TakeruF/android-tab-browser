@@ -1,5 +1,198 @@
 # Validation
 
+## Copied-text search suggestion (2026-11-30, local)
+
+The clipboard candidate now accepts ordinary text, including Android-classified
+non-URL text. Its search icon and **Copied text** label conceal the content until
+an explicit reveal. Tapping searches the latest clipboard text verbatim with the
+configured default engine; valid web URLs retain direct navigation. Revealing
+does not paste, navigate or request results/icons. Six locales include the text
+label, reveal/hide descriptions and a shared unavailable-content message.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- All **328 Play Debug unit tests** passed without failures, errors or skips.
+  Debug/Release lint passed with **0 errors**, 98/97 existing warnings. Debug
+  and instrumentation APK assembly succeeded.
+- **13 distinct focused UI cases** passed: all five `CopiedLinkUiTest`, both
+  `CopiedLinkNavigationUiTest`, both `CommandBarKeyboardLayoutUiTest`, the three
+  Command Bar language cases in `CjkInputTest`, and the copied-link/Favorites
+  case in `PhoneShortcutsUiTest`. The final seven-case clipboard rerun passed.
+- Native clipboard/fixture checks observed zero requests on text/link reveal,
+  searched only the replacement text in the chosen Split pane, and retained the
+  other live WebView, Japanese form draft and tab IDs. Other checks cover default
+  engine selection, literal engine keywords, CJK/newline encoding, explicit
+  keyboard selection, hide/clear, both layouts/densities and suggestion settings.
+- The first ten-case run passed nine; the existing wide keyboard-density case
+  read initial input bounds at 78px and immediately compared 56px before any
+  density change. Its unchanged two-case class passed on standalone rerun after
+  setting the QA viewport to 1000dp. No product or test assertions were changed
+  for that rerun. A direct-run attempt also found the runner absent after Gradle
+  cleanup; reinstalling the same development/test APKs enabled the final checks.
+- Phone/dark and wide/light clipboard screenshots were inspected. The delivered
+  APK's SHA-256 matches the installed APK used by the final checks. Evidence is
+  in ignored `artifacts/copied-text-20261130/`.
+
+The centered home search and shorter phone tiles, unrelated work, prepared
+1.7.0/code 28 and approved Play notes were retained. Six-locale key checks and
+`git diff --check` passed. These are focused emulator checks; no full connected
+suite, physical-device validation, commit, push or release action is included.
+
+## Centered home search and shorter phone tiles (2026-11-30, local)
+
+The new-tab search field stays at the page area's horizontal/vertical center,
+independent of shortcut counts. Its lower shortcut area scrolls separately.
+Phone tiles are 72dp high normally and 64dp with compact spacing at the default
+font scale (previously 96/88dp), with single-line labels and no visible ellipsis.
+Hold/release opens Favorite actions; hold/drag reorders; pinned actions use long
+press. Secondary-click and accessible actions remain available.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- All **324 Play Debug unit tests** passed without failures, errors or skips.
+  Debug/Release lint passed with **0 errors**, 98/97 existing warnings. Debug
+  and instrumentation APK assembly succeeded.
+- **10 distinct focused UI cases** passed: five `PhoneShortcutsUiTest`, both
+  `FavoriteEditingUiTest`, both `NewTabShortcutsUiTest`, and
+  `CommandBarDropdownUiTest.phoneNewTabSearchTravelsFromTheHomeFieldAndRetainsTheOtherLivePage`.
+  Checks include centered home-field geometry with three/four shortcuts and wide
+  resume links, shorter tiles, long-press editing/unpin, drag/cancel, scrolled
+  menus, saved editor drafts, retained live pages/Split and home-to-search motion.
+- The first ten-case run passed nine cases; the scrolled-menu comparison crossed
+  a cold IME's first appearance. Its harness now waits for native IME visibility
+  and the matching result-viewport bounds before measuring. That focused rerun
+  passed, without changing production code or relaxing the position assertion.
+- Phone light/dark and wide home screenshots were inspected. Icons are local
+  fixture colors. The delivered APK's SHA-256 matches the installed APK used for
+  these checks. Evidence is in ignored `artifacts/phone-shortcuts-refinement-20261130/`.
+
+Existing unrelated work, six locales, prepared 1.7.0/code 28 and approved Play
+notes were retained; `git diff --check` passed. These are focused emulator
+results, not a full connected suite, physical-device check or release action.
+
+## Phone search shortcuts (2026-11-30, local)
+
+Below 600dp, shared Favorites appear below the new-tab search field and empty
+Command Bar in three columns, followed by the current Space's pinned tabs.
+The default three Favorites form one row; more entries wrap and scroll. The
+phone tab sheet lists all open tabs without the old permanent Favorites/Pinned
+headers or empty hints. Space management remains in its header, and conversion
+targets appear during tab drags. See [Favorites](FAVORITES.md).
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- All **324 Play Debug unit tests** passed without failures, errors or skips.
+  Play Debug/Release lint passed with **0 errors**, 98/97 existing warnings.
+  Debug and instrumentation APK assembly succeeded.
+- **30 distinct focused UI cases** passed on the final APK, without skips:
+  five `PhoneShortcutsUiTest`, two `CompactTabDragUiTest`, two
+  `FavoriteEditingUiTest`, the content-sized sheet and saved-Split cases in
+  `CompactBrowserUiTest`, three Command Bar CJK cases, three `CopiedLinkUiTest`,
+  one `CopiedLinkNavigationUiTest`, all five `CommandBarDropdownUiTest`, two
+  `CommandBarKeyboardLayoutUiTest`, two `NewTabShortcutsUiTest` and all three
+  `FavoritePaneDropUiTest` cases. Final passing evidence spans the seven-case
+  phone/drag run, 20 passing cases from the 23-case regression run, and the
+  corrected three-case pane-drop run.
+- Checks cover three-column geometry, fourth-item wrapping, 27-item scrolling,
+  menu open/close without a scroll jump, scrolled reordering, cancel, editing and
+  draft restoration, Space-edit access, independent suggestion switches, query
+  retention across themes/layouts, live pinned WebView/Japanese-draft retention,
+  unpin, copied-link keyboard selection and no automatic navigation. Existing
+  wide/Split resume, touch/mouse pane drops and source-tile painting also passed.
+  Phone light/dark, top/bottom address bars and the shorter sheet were inspected.
+
+Initial new checks exposed scroll anchoring when restoring empty-search tiles and
+clipped drag-origin/slot coordinates in long grids; both were corrected and the
+new cases passed. The harness used Android Back instead of an unavailable
+Espresso dependency. Existing compact-drag cancellation now uses the stable sheet
+when auto-scroll recycles the source row. Three initial pane-drop image checks
+sampled transient RenderThread press/hover ink; they now await the exact original
+pixel before asserting source paint, without adding a color tolerance. Their
+final rerun passed.
+
+Logs, eight phone screenshots, compact evidence and the debug-signed development
+APK are in ignored `artifacts/phone-shortcuts-20261130/`. Screenshot site icons
+are controlled fixture colors, not observations of public providers. The APK
+SHA-256 matches the installed artifact. Existing copied-link work, all six string
+resources, the prepared 1.7.0 / code 28 and approved Play notes were retained.
+`git diff --check` passed. These are focused emulator results, not a full connected
+suite or physical-device validation. No release action was performed.
+
+## Copied-link suggestion (2026-11-30, local)
+
+The empty Command Bar offers an opaque **Copied link** row using clipboard
+metadata. Its eye button reveals/hides the URL; tapping the row reads the latest
+URL and navigates the target pane. Content is not read to construct suggestions,
+and reveal uses only cached favicons. See [Command Bar](COMMAND_BAR.md).
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- All **324 Play Debug unit tests** passed, with no failures, errors or skips.
+- Play Debug/Release lint passed with **0 errors**, 98/97 existing warnings.
+  Debug and instrumentation APK assembly succeeded with `-PnagiSideBySide=true`.
+- All **21 focused UI cases** passed without skips: three `CopiedLinkUiTest`,
+  one `CopiedLinkNavigationUiTest`, one `CommandBarInputUiTest`, two each of
+  `CommandBarKeyboardLayoutUiTest`, `CommandBarLayoutUiTest`,
+  `CommandBarFaviconUiTest` and `CommandBarSettingsUiTest`, all five
+  `CommandBarDropdownUiTest` cases, and the Japanese/Chinese/Korean Command Bar
+  cases in `CjkInputTest`.
+- The real Android clipboard/fixture check observed no page or favicon request
+  on reveal, cleared the preview on background/resume and clipboard replacement,
+  opened only the latest link in the chosen live Split pane, and retained the
+  other pane's JavaScript token, Japanese form draft and original tab IDs.
+  Phone/light, wide/dark and centered/dark screenshots were inspected.
+- Four strings were added in all six locales; existing values/placeholders and
+  the previously prepared 1.7.0 Play notes were retained. `git diff --check` passed.
+
+The initial new test harness required Compose key-API opt-in, unmerged subtitle
+lookup, and comparison against the Space's actual initial tab set (including its
+automatically created blank tab). After those corrections, the final batch
+passed. Logs, screenshots, compact evidence and the debug-signed development APK
+are retained in ignored `artifacts/copied-link-20261130/`; the delivered APK's
+SHA-256 matches the installed APK used by the final batch.
+
+These are focused emulator results, not a full connected suite or physical-device
+verification. The existing 1.7.0 / code 28 preparation was preserved; no release
+tag, signed upload bundle, Play upload, review submission or publication was made.
+
+## Escape and Ctrl-arrow history shortcuts (2026-11-28, local)
+
+Unmodified Esc now lets the focused page handle the event, then consumes any
+unhandled down/repeat/up events at the Activity window boundary. The ordinary
+page and Reader clients also stop asynchronous unhandled Esc from reaching
+Android's key-map fallback. Ctrl + Left/Right traverse the focused pane's native
+history, retain tabs at history boundaries and preserve word/caret movement in
+text editors. See [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Escape_QA` / `emulator-5590`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / Nagi Test:
+
+- The new blank-page regression failed before the fix: the Activity returned
+  unhandled for Esc down. This establishes the fallback opportunity; an actual
+  OEM keyboard producing Back from Esc was not reproduced on this emulator.
+- All **314 Play Debug unit tests** passed, with no failures, errors or skips.
+- Play Debug/Release lint passed with **0 errors**, 98/97 existing warnings.
+  Debug and instrumentation APK assembly succeeded.
+- All **14 keyboard UI cases** passed with no skips: five new
+  `NavigationKeysUiTest`, two `KeyboardShortcutsUiTest`, three
+  `BrowserActionsShortcutsUiTest` and four `CjkInputTest` cases.
+  Coverage includes phone/light and tablet/dark blank pages, Esc down/repeat/up,
+  page JavaScript receiving both Esc phases, repeated Esc after dismissing the
+  Omnibox, retained drafts/tabs, focused Split Back/Forward, history boundaries,
+  WebView word movement, Command Bar input, and Japanese/Chinese/Korean IME input.
+- `PrivacyReaderUiTest.readerMenuFontControlsAndOriginalPage` also passed after
+  applying the shared WebView client to Reader.
+- `git diff --check` passed. Logs, compact evidence and the co-installable
+  development APK are in ignored `artifacts/escape-key-20261128/`.
+
+These are focused emulator results, not a full connected suite, physical-keyboard
+or OEM validation. No version bump, release tag, signed upload or Play submission
+was made for these changes.
+
 ## Tab-close previews and snapshot quality (2026-11-28, 1.6.3)
 
 Back gestures that close a tab now preview the same opener/neighbor selected by

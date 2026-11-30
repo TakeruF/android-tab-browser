@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import com.takeruf.nagi.domain.model.BrowserSettings
 import com.takeruf.nagi.domain.model.BrowserTab
+import com.takeruf.nagi.domain.model.Bookmark
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
@@ -62,7 +63,9 @@ internal fun newTabShortcuts(tabs: List<BrowserTab>, currentTabId: String, compa
 internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
     settings: BrowserSettings = BrowserSettings(), onCustomize: () -> Unit = {},
     shortcuts: List<NewTabShortcut> = emptyList(), onResumeTab: (String) -> Unit = {},
-    requestInitialFocus: Boolean = true, onSearchBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {}) {
+    requestInitialFocus: Boolean = true, onSearchBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    favorites: List<Bookmark> = emptyList(), pinnedTabs: List<BrowserTab> = emptyList(),
+    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
     val strings = rememberNagiStrings()
     val focus = remember { FocusRequester() }
     var pageFocused by remember { mutableStateOf(false) }
@@ -78,10 +81,12 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
         NewTabBackground(settings, Modifier.matchParentSize())
         val compact = compactWindow || maxWidth < 320.dp
         val dimensions = LocalNagiUiDimensions.current
-        val content = Modifier.padding(bottom = if (shortcuts.isEmpty()) 0.dp else if (dimensions.compact) 48.dp else 64.dp)
-            .padding(dimensions.gutter(!compact)).widthIn(max = 440.dp)
-        Column(if (shortcuts.isEmpty()) content else content.verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+        val resumeShortcuts = if (compactWindow) shortcuts.filterNot { it.tab.isPinned } else shortcuts
+        val phoneShortcuts = compactWindow && (favorites.isNotEmpty() || pinnedTabs.isNotEmpty())
+        val hasShortcuts = phoneShortcuts || resumeShortcuts.isNotEmpty()
+        val content = Modifier.padding(horizontal = dimensions.gutter(!compact)).widthIn(max = 440.dp).fillMaxWidth()
+        // Center the field itself, independently of the amount of content below it.
+        Box(Modifier.align(Alignment.Center).then(content)) {
             Surface(onClick = onSearch, modifier = Modifier.testTag("new-tab-search")
                 .onGloballyPositioned { onSearchBounds(it.boundsInWindow()) },
                 shape = NagiShapes.Pill, color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -93,14 +98,23 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
                     if (!compact && hardwareKeyboardConnected()) Text("Ctrl L", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (shortcuts.isNotEmpty()) {
-                Spacer(Modifier.height(if (dimensions.compact) 16.dp else 24.dp))
+        }
+        val shortcutsTop = (maxHeight + dimensions.toolbarHeight) / 2 + if (dimensions.compact) 16.dp else 24.dp
+        if (hasShortcuts && shortcutsTop < maxHeight) Column(Modifier.align(Alignment.TopCenter)
+            .padding(top = shortcutsTop).then(content).fillMaxHeight().verticalScroll(rememberScrollState())
+            .padding(bottom = if (dimensions.compact) 48.dp else 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            if (phoneShortcuts) {
+                PhoneShortcuts(favorites, pinnedTabs, phoneShortcutActions, onResumeTab)
+            }
+            if (resumeShortcuts.isNotEmpty()) {
+                if (phoneShortcuts) Spacer(Modifier.height(if (dimensions.compact) 16.dp else 24.dp))
                 Surface(shape = NagiShapes.Rounded, color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth().testTag("new-tab-shortcuts")) {
                     Column {
                         Text(strings(R.string.ui_resume_browsing), Modifier.padding(start = 12.dp, top = 10.dp),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        shortcuts.forEachIndexed { index, shortcut ->
+                        resumeShortcuts.forEachIndexed { index, shortcut ->
                             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh)
                             val right = shortcut.rightTab
                             Surface(onClick = { onResumeTab(shortcut.tab.id) }, color = Color.Transparent,

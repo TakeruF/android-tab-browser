@@ -5,6 +5,18 @@ Changes apply immediately; Done closes the editor. A live preview shows the
 chosen background behind a search field, using the same readable surface as
 the new-tab page.
 
+The search field itself stays at the page area's horizontal and vertical center,
+independently of Favorite, pinned-tab or resume-link counts. Shortcuts occupy a
+separate scrollable area below it, leaving the field fixed while that area scrolls.
+
+Below 600dp, shared Favorites appear under that search field in three columns,
+followed by the current Space's pinned tabs. The default three Favorites form
+one row, with a favicon and name on each short tile. Hold a tile for actions;
+there is no visible ellipsis button. More entries wrap
+and the page scrolls above the palette control. Saved unpinned Split-member
+resume links remain available individually. Wide new-tab pages retain their
+existing pinned/Split resume list and sidebar. See [Favorites](FAVORITES.md).
+
 Default, Solid color, Gradient and Photo are arranged as two-column options
 with small background samples, a selected border and a check. Solid color and
 Gradient share their saved color. The palette offers preset swatches; the

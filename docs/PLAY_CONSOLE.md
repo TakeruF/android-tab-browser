@@ -1,6 +1,24 @@
 # Google Play release preparation
 
-## Current production submission — 2026-11-28
+## Current production submission — 2026-12-01
+
+**1.7.0 / code 28 is IN_REVIEW**, independently confirmed by the official
+production lifecycle at **08:34:06 JST**. The exact verified AAB from clean
+source `d06f178` / immutable tag `v1.7.0` was accepted, validated and submitted
+for 100% production rollout. The six user-approved release-note blocks match
+the final canonical copy; 177 countries, store listings and other tracks are
+unchanged. **Public 1.7.0 availability is not yet confirmed.** The GitHub release
+is a source-only draft without binary assets. Console browser access was
+unavailable, so managed-publishing controls were not inspected. See
+[1.7.0 verification](RELEASE_1.7.0_VERIFICATION.md).
+
+## Latest production publication confirmed — 2026-12-01
+
+**1.6.3 / code 27 is PUBLISHED**, independently confirmed by the official
+production lifecycle. This is the observation date, not its precise publication
+time. Its accepted artifact and submitted release notes remain unchanged.
+
+## Historical production submission — 2026-11-28
 
 **1.6.3 / code 27 is IN_REVIEW**, confirmed by the official production lifecycle
 at **11:37:22 JST**. The exact signed AAB from clean source `af0772f` and immutable

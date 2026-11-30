@@ -95,6 +95,21 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
     var editingFavoriteId by rememberSaveable { mutableStateOf<String?>(null) }
     var createSpace by remember { mutableStateOf(false) }
     var deleteSpace by remember { mutableStateOf<Space?>(null) }
+    @Composable
+    fun SpaceActions(space: Space?) {
+        Box {
+            ToolButton(NagiIcons.Ellipsis, strings(R.string.ui_space_actions)) { spacesMenu = true }
+            NagiOverflowMenu(spacesMenu, { spacesMenu = false }) {
+                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Plus, null) }, text = { Text(strings(R.string.ui_new_space)) },
+                    onClick = { createSpace = true; spacesMenu = false })
+                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Pencil, null) }, text = { Text(strings(R.string.ui_edit_space)) },
+                    onClick = { editingSpace = space; spacesMenu = false })
+                NagiOverflowMenuItem(destructive = true, leadingIcon = { Icon(NagiIcons.Trash2, null) },
+                    text = { Text(strings(R.string.ui_delete_space)) }, enabled = state.workspace.spaces.size > 1,
+                    onClick = { deleteSpace = space; spacesMenu = false })
+            }
+        }
+    }
     var mouseInput by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val spacesEnabled = state.settings.spacesEnabled
@@ -263,6 +278,7 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                             Text(pluralStringResource(R.plurals.ui_tab_count, tabCount, tabCount), style = MaterialTheme.typography.labelSmall,
                                 color = palette.onSurfaceVariant)
                         }
+                        if (spacesEnabled) SpaceActions(state.currentSpace)
                         IconButton(onClick = onNewTab, modifier = Modifier.testTag("new-tab-button")) {
                             Icon(NagiIcons.Plus, strings(R.string.ui_new_tab))
                         }
@@ -367,24 +383,15 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                     }
                     val list = rememberLazyListState()
                     var viewport by remember { mutableStateOf(Rect.Zero) }
-                    val openTabs = listedTabs.filterNot { it.isPinned }
+                    // Phone sheets list every open tab; shortcuts live below the phone search fields.
                     val pinnedTabs = listedTabs.filter { it.isPinned }
+                    val openTabs = if (overlay) pinnedTabs + listedTabs.filterNot { it.isPinned } else listedTabs.filterNot { it.isPinned }
                     val selectedId = state.activeTab?.id
                     val selectedPinned = pinnedTabs.indexOfFirst { selectedId != null && (it.id == selectedId || (!overlay && it.splitRightTabId == selectedId)) }
                     val selectedOpen = openTabs.indexOfFirst { selectedId != null && (it.id == selectedId || (!overlay && it.splitRightTabId == selectedId)) }
                     var pinnedCollapsed by rememberSaveable { mutableStateOf(overlay && pinnedTabs.isNotEmpty() && selectedPinned < 0) }
-                    var favoritesExpanded by rememberSaveable { mutableStateOf(false) }
                     LaunchedEffect(state.currentSpace?.id) {
-                        if (overlay && selectedId != null) {
-                            when {
-                                selectedOpen > 2 -> list.scrollToItem(selectedOpen + 1)
-                                selectedPinned >= 0 -> {
-                                    pinnedCollapsed = false
-                                    // Open tabs sit between the two drop zones, then Favorites and Pinned headers.
-                                    list.scrollToItem(openTabs.size + (if (favoritesExpanded) 5 else 4) + selectedPinned)
-                                }
-                            }
-                        }
+                        if (overlay && selectedOpen > 2) list.scrollToItem(selectedOpen + 1)
                     }
                     // Only the selected page participates in tab dragging and drop hit testing.
                     val drag = if (state.currentSpace?.id == spaces.getOrNull(selectedPage)?.id) drag else remember { SidebarDragState() }
@@ -395,7 +402,7 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                         if (state.currentSpace?.id == spaces.getOrNull(selectedPage)?.id) contentDescription = strings(R.string.ui_sidebar_tabs)
                     }.onGloballyPositioned { viewport = it.boundsInRoot() }, state = list,
                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        fun pinnedSection() {
+                        fun pinnedSection(showTabs: Boolean = true) {
                             item("space-heading") {
                                 Row(Modifier.fillMaxWidth().height(52.dp)
                                     .testTag("sidebar-pinned-drop").sidebarTarget(drag, "pinned-header", pinnedStart, canSplit = false), verticalAlignment = Alignment.CenterVertically) {
@@ -405,20 +412,12 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                                     }
                                     if (spacesEnabled && !overlay) SpaceIcon(state.currentSpace?.icon ?: "◉", spaceForeground)
                                     Text(if (spacesEnabled && !overlay) state.currentSpace?.let(strings::spaceName) ?: strings(R.string.ui_space) else strings(R.string.ui_pinned_tabs), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
-                                    if (spacesEnabled) Box {
-                                        ToolButton(NagiIcons.Ellipsis, strings(R.string.ui_space_actions)) { spacesMenu = true }
-                                        NagiOverflowMenu(spacesMenu, { spacesMenu = false }) {
-                                            NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Plus, null) }, text = { Text(strings(R.string.ui_new_space)) }, onClick = { createSpace = true; spacesMenu = false })
-                                            NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Pencil, null) }, text = { Text(strings(R.string.ui_edit_space)) }, onClick = { editingSpace = state.currentSpace; spacesMenu = false })
-                                            NagiOverflowMenuItem(destructive = true, leadingIcon = { Icon(NagiIcons.Trash2, null) }, text = { Text(strings(R.string.ui_delete_space)) }, enabled = state.workspace.spaces.size > 1,
-                                                onClick = { deleteSpace = state.currentSpace; spacesMenu = false })
-                                        }
-                                    }
+                                    if (spacesEnabled && !overlay) SpaceActions(state.currentSpace)
                                 }
                             }
                             if (!pinnedCollapsed || drag.item != null) {
-                                items(pinnedTabs, key = { it.id }) { tab -> SidebarTab(tab, drag) }
-                                if (pinnedTabs.isEmpty()) item("empty-pinned") {
+                                if (showTabs) items(pinnedTabs, key = { it.id }) { tab -> SidebarTab(tab, drag) }
+                                if (!showTabs || pinnedTabs.isEmpty()) item("empty-pinned") {
                                     Box(Modifier.fillMaxWidth().height(42.dp).testTag("sidebar-empty-pinned-drop").sidebarTarget(drag, "empty-pinned", SidebarDestination(SidebarSection.PINNED)), contentAlignment = Alignment.CenterStart) {
                                         if (drag.item == null) Text(strings(R.string.ui_keep_your_everyday_tabs_here), Modifier.padding(start = 12.dp),
                                             style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
@@ -455,19 +454,18 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                         }
                         if (overlay) {
                             openSection()
-                            item("favorites-heading") {
-                                TextButton(onClick = { favoritesExpanded = !favoritesExpanded },
-                                    modifier = Modifier.heightIn(min = dimensions.rowHeight)) {
-                                    Icon(if (favoritesExpanded) NagiIcons.ChevronDown else NagiIcons.ChevronRight,
-                                        null, Modifier.size(18.dp))
-                                    Text(strings(R.string.ui_favorites_section), Modifier.padding(start = 8.dp))
+                            // Reveal conversion targets only while dragging; idle sheets stay about tabs.
+                            if (drag.item != null || drag.favoriteLanding != null) {
+                                item("favorites-heading") {
+                                    Text(strings(R.string.ui_favorites_section), Modifier.padding(12.dp),
+                                        style = MaterialTheme.typography.labelLarge)
                                 }
+                                item("favorites-grid") {
+                                    FavoriteGrid(state.favorites, drag, !mouseInput, onOpenUrl, vm::removeBookmark,
+                                        onEdit = { editingFavoriteId = it.id })
+                                }
+                                pinnedSection(showTabs = false)
                             }
-                            if (favoritesExpanded || drag.item != null || drag.favoriteLanding != null) item("favorites-grid") {
-                                FavoriteGrid(state.favorites, drag, !mouseInput, onOpenUrl, vm::removeBookmark,
-                                    onEdit = { editingFavoriteId = it.id })
-                            }
-                            pinnedSection()
                         } else {
                             pinnedSection()
                             openSection()
@@ -775,6 +773,8 @@ private fun TabRow(tab: BrowserTab, state: BrowserUiState, vm: BrowserViewModel,
 
             Text(strings.tabTitle(tab), color = contentColor, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(end = if (compact) 8.dp else 0.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (largeTouchTargets && tab.isPinned) Icon(NagiIcons.Pin, strings(R.string.ui_pinned_tab),
+                Modifier.padding(horizontal = 4.dp).size(14.dp), tint = contentColor)
             if (suspended) Text("zZ", style = MaterialTheme.typography.labelSmall, color = palette.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = strings(R.string.ui_tab_suspended) })
             Box {

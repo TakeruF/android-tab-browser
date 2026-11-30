@@ -65,7 +65,7 @@ fun ToolButton(icon: ImageVector, label: String, enabled: Boolean = true,
 
 @Composable
 fun Favicon(path: String?, modifier: Modifier = Modifier, siteUrl: String? = null,
-    iconSize: androidx.compose.ui.unit.Dp = 18.dp) {
+    iconSize: androidx.compose.ui.unit.Dp = 18.dp, allowNetwork: Boolean = true) {
     val context = LocalContext.current
     // Dialogs wrap the Activity context; preserve private-mode isolation there too.
     val activity = remember(context) {
@@ -82,7 +82,9 @@ fun Favicon(path: String?, modifier: Modifier = Modifier, siteUrl: String? = nul
     val shared by store.icons.collectAsState()
     val dark = com.takeruf.nagi.ui.theme.LocalNagiDarkTheme.current
     val origin = remember(siteUrl) { faviconOrigin(siteUrl) }
-    LaunchedEffect(path, siteUrl) { store.resolve(siteUrl, path) }
+    LaunchedEffect(path, siteUrl, allowNetwork) {
+        if (allowNetwork) store.resolve(siteUrl, path) else store.cached(siteUrl)
+    }
     // Theme changes only select a local variant; they never restart network recovery.
     val variants = shared[origin]
     val sharedPath = variants?.select(dark)

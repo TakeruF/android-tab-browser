@@ -343,7 +343,7 @@ class WebViewBrowserEngine(
             }
         }
         webView.setOnContextClickListener { showPageContextMenu() }
-        webView.webViewClient = object : WebViewClient() {
+        webView.webViewClient = object : BrowserWebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val source = blockingDocument
                 if (!blockingActive(source.url)) return null
