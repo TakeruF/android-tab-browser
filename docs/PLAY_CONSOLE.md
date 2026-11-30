@@ -1,6 +1,20 @@
 # Google Play release preparation
 
-## Current production submission — 2026-11-28
+## 1.7.0 production preparation — 2026-12-01
+
+1.7.0 / code 28 is authorized for production publication; local source and signed
+verification are in progress. The current official API preflight reports a
+highest uploaded code of 27 across all bundles, APKs and tracks. Existing six-
+language notes, 177 production countries, store listings and other tracks are
+preserved. No 1.7.0 upload or review submission has occurred yet.
+
+## Latest production publication confirmed — 2026-12-01
+
+**1.6.3 / code 27 is PUBLISHED**, independently confirmed by the official
+production lifecycle. This is the observation date, not its precise publication
+time. Its accepted artifact and submitted release notes remain unchanged.
+
+## Historical production submission — 2026-11-28
 
 **1.6.3 / code 27 is IN_REVIEW**, confirmed by the official production lifecycle
 at **11:37:22 JST**. The exact signed AAB from clean source `af0772f` and immutable
