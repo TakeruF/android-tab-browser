@@ -1,18 +1,18 @@
 <en-US>
-Fixed unintended tab closing with Esc and added Ctrl+Left/Right shortcuts to go back and forward.
+You can now open copied links or search copied text from the search bar. Improved Favorites and pinned tabs on phones. Fixed Esc behavior and added Ctrl+Left/Right shortcuts.
 </en-US>
 <es-ES>
-Corregimos el cierre inesperado de pestañas con Esc y añadimos los atajos Ctrl+←/→ para retroceder y avanzar.
+Ahora puedes abrir enlaces copiados o buscar texto copiado desde la barra de búsqueda. Mejoramos los favoritos y las pestañas fijadas en móviles. Corregimos el comportamiento de Esc y añadimos los atajos Ctrl+←/→.
 </es-ES>
 <fr-FR>
-Correction de la fermeture involontaire d’onglets avec Échap et ajout des raccourcis Ctrl+←/→ pour revenir en arrière et avancer.
+Ouvrez les liens copiés ou recherchez le texte copié depuis la barre de recherche. Affichage des favoris et des onglets épinglés amélioré sur téléphone. Correction du comportement d’Échap et ajout des raccourcis Ctrl+←/→.
 </fr-FR>
 <ja-JP>
-Escキーで意図せずタブが閉じる問題を修正し、Ctrl＋←／→で戻る・進む操作を追加しました。
+コピーしたリンクやテキストを検索欄から開けるようになりました。スマホのお気に入り・固定タブ表示を改善しました。Escキーの動作を修正し、Ctrl＋←／→のショートカットを追加しました。
 </ja-JP>
 <zh-CN>
-修复了按 Esc 意外关闭标签页的问题，并新增 Ctrl+←/→ 后退和前进快捷键。
+现在可以从搜索栏打开复制的链接或搜索复制的文字。改进了手机上的收藏和固定标签页显示。修复了 Esc 键的行为，并新增 Ctrl+←/→ 快捷键。
 </zh-CN>
 <ko-KR>
-Esc 키로 탭이 의도치 않게 닫히는 문제를 수정하고 Ctrl+←/→로 뒤로·앞으로 가는 단축키를 추가했습니다.
+검색창에서 복사한 링크를 열거나 복사한 텍스트를 검색할 수 있습니다. 휴대전화의 즐겨찾기·고정 탭 표시를 개선했습니다. Esc 키 동작을 수정하고 Ctrl+←/→ 단축키를 추가했습니다.
 </ko-KR>
