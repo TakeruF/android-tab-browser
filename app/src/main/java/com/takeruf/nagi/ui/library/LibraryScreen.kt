@@ -1,6 +1,7 @@
 package com.takeruf.nagi.ui.library
 
 import androidx.compose.ui.draw.clip
+import com.takeruf.nagi.ui.glass.glassMaterial
 import com.takeruf.nagi.ui.theme.NagiShapes
 import com.takeruf.nagi.R
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
@@ -30,7 +31,8 @@ fun LibraryScreen(state: BrowserUiState, vm: BrowserViewModel, onBack: () -> Uni
     var query by remember(state.currentSpace?.id) { mutableStateOf("") }
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { SimpleDateFormat("MMM d, HH:mm", locale) }
-    Column(Modifier.fillMaxSize().padding(dimensions.pagePadding)) {
+    Column(Modifier.fillMaxSize().padding(dimensions.pagePadding)
+        .glassMaterial(NagiShapes.Rounded, MaterialTheme.colorScheme.surface)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ToolButton(NagiIcons.ArrowBack, strings(R.string.ui_back_to_browser), onClick = onBack)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -61,7 +63,8 @@ private fun EmptyLibrary(text: String) {
 private fun LibraryRow(title: String, url: String, icon: String?, detail: String, onOpen: () -> Unit, onDelete: () -> Unit) {
     val strings = rememberNagiStrings()
     val dimensions = LocalNagiUiDimensions.current
-    Row(Modifier.fillMaxWidth().testTag("library-row:$url").clip(NagiShapes.Rounded).clickable(onClick = onOpen)
+    Row(Modifier.fillMaxWidth().testTag("library-row:$url").clip(NagiShapes.Rounded)
+        .glassMaterial(NagiShapes.Rounded, MaterialTheme.colorScheme.surfaceBright).clickable(onClick = onOpen)
         .padding(horizontal = 12.dp, vertical = dimensions.rowVerticalPadding)
         .heightIn(min = if (dimensions.compact) 40.dp else 52.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dimensions.sectionInset)) {

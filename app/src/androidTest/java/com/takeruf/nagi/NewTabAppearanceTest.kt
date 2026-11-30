@@ -141,6 +141,11 @@ class NewTabAppearanceTest {
                 val pixel = compose.onNodeWithTag("new-tab-background-PHOTO").captureToImage().toPixelMap()[8, 8]
                 pixel.blue > 0.8f && pixel.red < 0.05f && pixel.green < 0.05f
             }
+            if (BuildConfig.LIQUID_GLASS_EXPERIMENT) compose.waitUntil(10_000) {
+                val glass = compose.onNodeWithTag("new-tab-search").captureToImage().toPixelMap()
+                val sample = glass[glass.width * 9 / 10, glass.height * 7 / 10]
+                sample.blue - sample.red > 0.04f
+            }
             screenshot("new-tab-photo")
             compose.activityRule.scenario.recreate()
             compose.waitUntil(15_000) { compose.onAllNodesWithTag("new-tab-background-PHOTO").fetchSemanticsNodes().isNotEmpty() }

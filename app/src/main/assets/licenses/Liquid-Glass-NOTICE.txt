@@ -1,0 +1,21 @@
+Liquid Glass - https://github.com/robinWongM/liquid-glass
+Author: robinWongM and upstream contributors. Licensed under Apache-2.0.
+Source revision: c87b06546329bc25f71a019664d728731d44813b
+
+Nagi includes a partial Android AGSL adaptation of sphereProfile and the
+inner/outer refraction flow from src/glass/material/shader.ts, and keyFillBand
+and directional key/fill from src/glass/material/highlight.ts.
+Native Alert/Menu adapters also follow src/glass/alert.tsx and menu.tsx geometry,
+typography, capsule actions, ordering, separators and alert entrance parameters.
+The material recipe and rim constants follow src/glass/platform/ios26_5.ts;
+the native toggle follows the track/thumb dimensions in src/glass/toggle.tsx.
+
+Modified by TakeruF: analytic rounded-rectangle distance field, numerical
+normals, bounded 25-tap Gaussian blur instead of WebGPU mip levels, neutral
+face colour adaptation, Android accents, SDR output and memory-only native-page
+and Activity-window sampling. Not the complete upstream renderer.
+Native Android focus, editing, callback timing, accessibility text growth and
+touch/compact row targets are retained. Web fonts and the WebGPU morph pipeline
+are not bundled.
+Upstream React components, fonts, icons, example photos and other demo assets
+are not included. Rendering is enabled only in an opted-in debug build.

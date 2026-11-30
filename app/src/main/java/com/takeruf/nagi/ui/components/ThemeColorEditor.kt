@@ -1,5 +1,11 @@
 package com.takeruf.nagi.ui.components
 
+import com.takeruf.nagi.ui.glass.GlassTextField as OutlinedTextField
+
+import com.takeruf.nagi.ui.glass.GlassTextButton as TextButton
+
+import com.takeruf.nagi.ui.glass.GlassAlertDialog as AlertDialog
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,7 +27,8 @@ fun ThemeColorEditor(current: Long, onDismiss: () -> Unit, onPreview: (Long) -> 
     LaunchedEffect(hex) {
         if (valid) onPreview(0xFF000000 or hex.removePrefix("#").toLong(16))
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { NagiSystemBars(); Text(title ?: strings(R.string.ui_custom_theme_color)) },
+    AlertDialog(onDismissRequest = onDismiss, confirmEnabled = valid,
+        title = { NagiSystemBars(); Text(title ?: strings(R.string.ui_custom_theme_color)) },
         text = {
             OutlinedTextField(hex, { hex = it }, label = { Text(strings(R.string.ui_hex_color)) }, singleLine = true,
                 isError = !valid, supportingText = { Text(strings(R.string.ui_six_hexadecimal_digits_for_example_3568c0)) },

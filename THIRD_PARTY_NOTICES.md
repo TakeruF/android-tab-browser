@@ -8,6 +8,7 @@ The 127 modules resolved from `releaseRuntimeClasspath` on 2026-10-04, including
 
 | Library / data | License / source |
 | --- | --- |
+| Liquid Glass, partial Android material/Alert/Menu/Toggle port, revision c87b065 | [Apache-2.0](app/src/main/assets/licenses/Liquid-Glass-LICENSE.txt), [adaptation notice](app/src/main/assets/licenses/Liquid-Glass-NOTICE.txt), [upstream](https://github.com/robinWongM/liquid-glass/tree/c87b06546329bc25f71a019664d728731d44813b); opted-in Debug rendering only |
 | Mozilla Readability 0.6.0 | [Apache-2.0](app/src/main/assets/licenses/Readability-LICENSE.txt) |
 | Brave adblock-rust 0.13.2 / Android wrapper 0.1.3 | [MPL-2.0](app/src/main/assets/licenses/Adblock-MPL-2.0.txt), [Rust dependency notices](app/src/main/assets/licenses/Adblock-Rust-NOTICES.txt), [source and provenance](third_party/adblock/README.md) |
 | EasyList / EasyPrivacy, The EasyList authors | [CC-BY-SA-3.0](app/src/main/assets/licenses/EasyList-CC-BY-SA-3.0.txt), [source](https://easylist.to/) |

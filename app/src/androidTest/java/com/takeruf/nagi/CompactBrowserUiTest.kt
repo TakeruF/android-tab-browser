@@ -511,8 +511,12 @@ class CompactBrowserUiTest {
             val menuBottom = menuCoordinates.localToScreen(androidx.compose.ui.geometry.Offset.Zero).y + menuCoordinates.size.height
             val barTop = barCoordinates.localToScreen(androidx.compose.ui.geometry.Offset.Zero).y
             assertEquals("Popup overlaps the actual bar by 12dp", 12 * density, menuBottom - barTop, 2f)
-            assertTrue("Chrome-style menu leaves a visible strip of the page on the left", menu.width <= width * density * 0.74f)
-            assertTrue("Menu retains room for readable rows", menu.width >= width * density * 0.65f)
+            if (BuildConfig.LIQUID_GLASS_EXPERIMENT) {
+                assertEquals("Glass menu retains the upstream 250dp panel width", 250 * density, menu.width, 1f)
+            } else {
+                assertTrue("Chrome-style menu leaves a visible strip of the page on the left", menu.width <= width * density * 0.74f)
+                assertTrue("Menu retains room for readable rows", menu.width >= width * density * 0.65f)
+            }
             for (tag in listOf("compact-page-navigation", "compact-page-menu-close", "compact-page-menu-handle"))
                 compose.onNodeWithTag(tag).assertDoesNotExist()
             val footer = compose.onNodeWithTag("compact-page-actions").assertIsDisplayed().fetchSemanticsNode().boundsInRoot

@@ -1,5 +1,11 @@
 package com.takeruf.nagi.ui.sidebar
 
+import com.takeruf.nagi.ui.glass.GlassTextField as OutlinedTextField
+
+import com.takeruf.nagi.ui.glass.GlassTextButton as TextButton
+
+import com.takeruf.nagi.ui.glass.GlassAlertDialog as AlertDialog
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,7 +46,8 @@ internal fun FavoriteEditor(favorite: Bookmark, favorites: List<Bookmark>, onDis
         if (valid && name.composition == null && url.composition == null)
             onSave(name.text.toString().trim(), requireNotNull(normalizedUrl))
     }
-    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("favorite-editor"),
+    AlertDialog(onDismissRequest = onDismiss, confirmEnabled = valid, bodyScrollable = false,
+        modifier = Modifier.testTag("favorite-editor"),
         title = { NagiSystemBars(); Text(strings(R.string.ui_edit_favorite)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

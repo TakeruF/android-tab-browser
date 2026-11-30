@@ -15,6 +15,7 @@ import coil3.compose.AsyncImage
 import com.takeruf.nagi.browser.newtab.NewTabPhotoStore
 import com.takeruf.nagi.domain.model.BrowserSettings
 import com.takeruf.nagi.domain.model.NewTabBackground
+import com.takeruf.nagi.ui.glass.glassEnvironment
 
 @Composable
 internal fun NewTabBackground(settings: BrowserSettings, modifier: Modifier = Modifier) {
@@ -22,7 +23,7 @@ internal fun NewTabBackground(settings: BrowserSettings, modifier: Modifier = Mo
     val base = MaterialTheme.colorScheme.surface
     Box(modifier.background(base).testTag("new-tab-background-${settings.newTabBackground.name}")) {
         when (settings.newTabBackground) {
-            NewTabBackground.DEFAULT -> Unit
+            NewTabBackground.DEFAULT -> Box(Modifier.matchParentSize().glassEnvironment())
             NewTabBackground.SOLID -> Box(Modifier.matchParentSize().background(color))
             NewTabBackground.GRADIENT -> Box(Modifier.matchParentSize().background(
                 Brush.linearGradient(listOf(color, Color(0xFF172C3A)))))

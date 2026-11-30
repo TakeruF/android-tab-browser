@@ -1,5 +1,9 @@
 package com.takeruf.nagi.ui.browser
 
+import com.takeruf.nagi.ui.glass.GlassTextButton as TextButton
+
+import com.takeruf.nagi.ui.glass.GlassAlertDialog as AlertDialog
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +48,7 @@ fun NewTabAppearanceDialog(settings: BrowserSettings, vm: BrowserViewModel, onDi
     val pickPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val photoActionLabel = strings(R.string.ui_new_tab_choose_photo)
     val colorActionLabel = strings(R.string.ui_background_color)
-    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("new-tab-appearance-dialog"),
+    AlertDialog(onDismissRequest = onDismiss, bodyScrollable = false, modifier = Modifier.testTag("new-tab-appearance-dialog"),
         title = { NagiSystemBars(); Text(strings(R.string.ui_new_tab_background)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(dimensions.sectionGap)) {

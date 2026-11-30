@@ -47,6 +47,11 @@ import com.takeruf.nagi.ui.components.AddressActionButton
 import com.takeruf.nagi.ui.components.NagiOverflowMenuItem
 import com.takeruf.nagi.ui.components.LocalNagiMenuDimensions
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
+import com.takeruf.nagi.ui.glass.liquidGlass
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
+import com.takeruf.nagi.ui.glass.rememberGlassFrame
+import com.takeruf.nagi.ui.glass.glassColor
+import com.takeruf.nagi.ui.glass.glassMaterial
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -97,11 +102,12 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
         state.settings.theme == com.takeruf.nagi.domain.model.ThemeMode.SYSTEM && isSystemInDarkTheme()
     val bottomSearchBar = compactWindow && state.settings.bottomSearchBar
     val uiDimensions = LocalNagiUiDimensions.current
+    val glassFrame = rememberGlassFrame(engine, page.url != "about:blank" && page.readerArticle == null && page.error == null)
     // Keep the native error document detached during retry so it cannot flash behind loading.
     var retainedError by remember(engine) { mutableStateOf<PageErrorKind?>(null) }
     val visibleError = if (page.error != null) page.errorKind else retainedError?.takeIf { page.isLoading }
     SideEffect { retainedError = visibleError }
-    Surface(shape = if (compactWindow) RectangleShape else NagiShapes.Rounded, color = MaterialTheme.colorScheme.surface,
+    Surface(shape = if (compactWindow) RectangleShape else NagiShapes.Rounded, color = glassColor(MaterialTheme.colorScheme.surface),
         border = if (split && focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = Modifier.fillMaxSize()) {
         @Composable
@@ -114,7 +120,8 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                 val inlineBlocking = !compactWindow && maxWidth >= 360.dp
                 Row(Modifier.fillMaxWidth().height(uiDimensions.toolbarHeight).testTag("browser-address-bar-${tab.id}")
                     .onGloballyPositioned { if (bottomSearchBar) pageMenuState.bottomBarBounds = it.boundsInWindow() }
-                    .then(if (bottomSearchBar) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier)
+                    .then(if (liquidGlassExperiment && bottomSearchBar) Modifier.liquidGlass(glassFrame, radius = 0.dp, extendPageEdges = true)
+                        else if (bottomSearchBar) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier)
                     .padding(start = if (bottomSearchBar) 8.dp else 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!compactWindow) ToolButton(NagiIcons.ArrowBack, strings(R.string.ui_back), page.canGoBack) { onFocus(); engine.goBack() }
                     if (bottomSearchBar) IconButton(onClick = { onFocus(); onCloseFind(); engine.loadUrl("about:blank") },
@@ -124,8 +131,10 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                     if (!split && !compact) ToolButton(NagiIcons.ArrowForward, strings(R.string.ui_forward), page.canGoForward) { onFocus(); engine.goForward() }
                     if (!compact) ToolButton(NagiIcons.RotateCw, strings(R.string.ui_reload)) { onFocus(); engine.reload() }
                     Surface(onClick = { onFocus(); onOmnibox() }, shape = NagiShapes.Pill,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface,
+                        color = if (liquidGlassExperiment) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f).height(if (bottomSearchBar) 44.dp else 40.dp)
+                            .liquidGlass(glassFrame, 22.dp, extendPageEdges = true)
                             .testTag("url-drop-${tab.id}")) {
                         // Measure the visible field, excluding Surface's larger touch target.
                         Box(Modifier.fillMaxSize().onGloballyPositioned { onAddressBarBounds(it.boundsInWindow()) }) {
@@ -189,7 +198,10 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                                         fun Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String,
                                             enabled: Boolean = true, tag: String, action: () -> Unit) {
                                             FilledTonalIconButton(onClick = { onFocus(); pageMenuState.tabId = null; action() }, enabled = enabled,
-                                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                colors = if (liquidGlassExperiment) IconButtonDefaults.filledTonalIconButtonColors(
+                                                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                                    disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+                                                else IconButtonDefaults.filledTonalIconButtonColors(
                                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                                                 modifier = Modifier.size(buttonSize).testTag(tag)) {
                                                 Icon(icon, label, Modifier.size(dimensions.iconSize))
@@ -230,7 +242,8 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                                         Icon(NagiIcons.Plus, strings(R.string.ui_page_zoom_in), Modifier.size(dimensions.iconSize))
                                     }
                                 }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                HorizontalDivider(color = if (liquidGlassExperiment) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                    else MaterialTheme.colorScheme.outlineVariant)
                             }
                             if (!compactWindow && !inlineShare) {
                                 NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Share, null) }, text = { Text(strings(R.string.ui_share_link)) }, enabled = canShareLink,
@@ -312,10 +325,12 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                 }
             }
         }
-        Column {
+        @Composable
+        fun PaneHeader() {
             if (!bottomSearchBar) AddressBar()
             // Keep page titles aligned across both split panes.
-            if (split) Row(Modifier.fillMaxWidth().height(uiDimensions.controlSize).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (split) Row(Modifier.fillMaxWidth().height(uiDimensions.controlSize).liquidGlass(glassFrame, 0.dp, extendPageEdges = true)
+                .padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(strings.tabTitle(tab), Modifier.weight(1f).testTag("split-title-${tab.id}").semantics { selected = focused },
                     style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onCloseTab, modifier = Modifier.size(uiDimensions.controlSize).testTag("close-split-tab:${tab.id}")) {
@@ -326,18 +341,22 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                 if (page.isLoading) LinearProgressIndicator(progress = { page.progress / 100f }, modifier = Modifier.fillMaxWidth().height(2.dp))
                 else HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
             }
-            val findOpen = showFind && focused
-            var findQuery by remember(findOpen) { mutableStateOf("") }
-            if (findOpen) {
-                LaunchedEffect(findQuery, page.readerArticle) { engine.findInPage(findQuery) }
-                DisposableEffect(engine) { onDispose { engine.clearFind() } }
-            }
             PageTranslationBar(page.translation, onRestore = engine::restoreOriginalPage)
             key(tab.id, engine) {
                 GoogleSignInRecoveryBar(page, onSwitchToMobile = { onFocus(); engine.retryGoogleSignInInMobileMode() })
                 HumanVerificationRecoveryBar(page,
                     onRetry = { onFocus(); engine.setDesktopMode(false) })
             }
+        }
+        val findOpen = showFind && focused
+        var findQuery by remember(findOpen) { mutableStateOf("") }
+        if (findOpen) {
+            LaunchedEffect(findQuery, page.readerArticle) { engine.findInPage(findQuery) }
+            DisposableEffect(engine) { onDispose { engine.clearFind() } }
+        }
+        Box {
+        Column {
+            PaneHeader()
             HistoryBackPreview(if (historyBackPreview?.engine === engine) historyBackPreview else trackpadPreview.state, engine,
                 Modifier.fillMaxWidth().weight(1f).testTag("browser-content-${tab.id}"),
                 newTab = { NewTabPage({}, compactWindow, state.settings, {}, requestInitialFocus = false) }) {
@@ -367,6 +386,7 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
             }
             if (bottomSearchBar && !WindowInsets.isImeVisible) AddressBar()
         }
+        }
     }
 }
 
@@ -377,8 +397,8 @@ private fun FindInPageBar(query: String, onQuery: (String) -> Unit, count: Strin
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val colors = MaterialTheme.colorScheme
-    Surface(shape = NagiShapes.Rounded, color = colors.surfaceBright, contentColor = colors.onSurface, shadowElevation = 6.dp,
-        modifier = modifier.padding(8.dp).widthIn(max = 420.dp).fillMaxWidth().testTag("find-in-page")) {
+    Surface(shape = NagiShapes.Rounded, color = glassColor(colors.surfaceBright), contentColor = colors.onSurface, shadowElevation = 6.dp,
+        modifier = modifier.padding(8.dp).widthIn(max = 420.dp).fillMaxWidth().glassMaterial(NagiShapes.Rounded, colors.surfaceBright).testTag("find-in-page")) {
         Row(Modifier.height(48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             // An unadorned field, like Chrome's: no filled container or underline inside the card.
             BasicTextField(query, onQuery, singleLine = true,

@@ -1,5 +1,16 @@
 package com.takeruf.nagi.ui.settings
 
+import com.takeruf.nagi.ui.glass.GlassSwitch as Switch
+import com.takeruf.nagi.ui.glass.GlassTextField as OutlinedTextField
+
+import com.takeruf.nagi.ui.glass.GlassTextButton as TextButton
+
+import com.takeruf.nagi.ui.glass.GlassSurface as Surface
+import com.takeruf.nagi.ui.glass.GlassAlertDialog as AlertDialog
+import com.takeruf.nagi.ui.glass.glassBackground
+import com.takeruf.nagi.ui.glass.liquidGlass
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
+
 import com.takeruf.nagi.ui.components.hardwareKeyboardConnected
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import kotlin.math.roundToInt
@@ -92,8 +103,9 @@ private fun SettingsCategoryRow(category: SettingsCategory, selected: Boolean, c
     }
     // Phone: each category is a card in a segmented list. Tablet: rows sit on the page; the selection is a pill.
     Row(Modifier.fillMaxWidth().testTag("settings-category-${category.name.lowercase()}").clip(shape ?: RoundedCornerShape(28.dp))
-        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer
-            else if (shape != null) MaterialTheme.colorScheme.surfaceBright else Color.Transparent)
+        .glassBackground(if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else if (shape != null || liquidGlassExperiment) MaterialTheme.colorScheme.surfaceBright else Color.Transparent,
+            shape ?: RoundedCornerShape(28.dp))
         .selectable(selected = selected, role = if (compact) Role.Button else Role.Tab, onClick = onClick)
         .heightIn(min = dimensions.categoryHeight).padding(horizontal = dimensions.sectionInset, vertical = dimensions.rowVerticalPadding), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(dimensions.sectionInset)) {
@@ -142,6 +154,7 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
     pendingSpacesEnabled?.let { enabled ->
         AlertDialog(
             onDismissRequest = { pendingSpacesEnabled = null },
+            bodyScrollable = false,
             modifier = Modifier.testTag("spaces-confirmation"),
             title = { NagiSystemBars(); Text(strings(if (enabled) R.string.ui_enable_spaces_title else R.string.ui_disable_spaces_title)) },
             text = { Text(strings(if (enabled) R.string.ui_enable_spaces_message else R.string.ui_disable_spaces_message),
@@ -157,7 +170,8 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
             },
         )
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).testTag("settings-screen")) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (liquidGlassExperiment) Color.Transparent
+        else MaterialTheme.colorScheme.surfaceContainer).testTag("settings-screen")) {
         val wide = maxWidth >= 760.dp
         val category = selectedCategory?.let { SettingsCategory.valueOf(it) } ?: SettingsCategory.GENERAL
         val categories = SettingsCategory.entries.filter { it != SettingsCategory.AUTOFILL || autofillAvailable }
@@ -475,12 +489,13 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
             }
         }
     }
-    if (clearSiteData) AlertDialog(onDismissRequest = { clearSiteData = false },
+    if (clearSiteData) AlertDialog(onDismissRequest = { clearSiteData = false }, destructiveConfirm = true,
         title = { Text(strings(R.string.ui_clear_site_data)) },
         text = { Text(strings(R.string.ui_clear_site_data_description)) },
         confirmButton = { TextButton(onClick = { clearSiteData = false; onClearSiteData() }) { Text(strings(R.string.ui_clear_data)) } },
         dismissButton = { TextButton(onClick = { clearSiteData = false }) { Text(strings(R.string.ui_cancel)) } })
-    if (clearHistory) AlertDialog(onDismissRequest = { clearHistory = false }, title = { NagiSystemBars(); Text(strings(R.string.ui_clear_browsing_history_199567)) },
+    if (clearHistory) AlertDialog(onDismissRequest = { clearHistory = false }, destructiveConfirm = true,
+        title = { NagiSystemBars(); Text(strings(R.string.ui_clear_browsing_history_199567)) },
         text = { Text(strings(R.string.ui_this_removes_saved_visits_from_this_device)) }, confirmButton = { TextButton(shape = NagiShapes.Rounded, onClick = { vm.clearHistory(); clearHistory = false }) { Text(strings(R.string.ui_clear_history)) } },
         dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = { clearHistory = false }) { Text(strings(R.string.ui_cancel)) } })
 }
@@ -657,13 +672,15 @@ internal fun SettingsSection(title: String, @Suppress("UNUSED_PARAMETER") icon: 
 }
 
 /** Corner radii of a segmented settings list: rounded ends, tight joints between rows. */
-private val SegmentOuter = 20.dp
+private val SegmentOuter get() = if (liquidGlassExperiment) 28.dp else 20.dp
 private val SegmentInner = 4.dp
-private val SegmentGap = 2.dp
+private val SegmentGap get() = if (liquidGlassExperiment) 0.dp else 2.dp
 
 private fun settingsSegmentShape(index: Int, count: Int) = RoundedCornerShape(
-    topStart = if (index == 0) SegmentOuter else SegmentInner, topEnd = if (index == 0) SegmentOuter else SegmentInner,
-    bottomStart = if (index == count - 1) SegmentOuter else SegmentInner, bottomEnd = if (index == count - 1) SegmentOuter else SegmentInner)
+    topStart = if (index == 0) SegmentOuter else if (liquidGlassExperiment) 0.dp else SegmentInner,
+    topEnd = if (index == 0) SegmentOuter else if (liquidGlassExperiment) 0.dp else SegmentInner,
+    bottomStart = if (index == count - 1) SegmentOuter else if (liquidGlassExperiment) 0.dp else SegmentInner,
+    bottomEnd = if (index == count - 1) SegmentOuter else if (liquidGlassExperiment) 0.dp else SegmentInner)
 
 /**
  * Lays out each visible row of a section as its own card, as in Chrome's settings: cards are
@@ -672,11 +689,12 @@ private fun settingsSegmentShape(index: Int, count: Int) = RoundedCornerShape(
 @Composable
 private fun SettingsSegments(content: @Composable () -> Unit) {
     val color = MaterialTheme.colorScheme.surfaceBright
+    val glassBorder = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     var segments by remember { mutableStateOf(emptyList<Pair<Int, Int>>()) }
     // Rows are clipped to their card here, so pressed/hover overlays follow the same corners.
     Layout(content = content, modifier = Modifier.fillMaxWidth().drawWithContent {
         val outer = SegmentOuter.toPx()
-        val inner = SegmentInner.toPx()
+        val inner = if (liquidGlassExperiment) 0f else SegmentInner.toPx()
         val cards = Path()
         segments.forEachIndexed { index, (top, bottom) ->
             val start = if (index == 0) outer else inner
@@ -685,10 +703,14 @@ private fun SettingsSegments(content: @Composable () -> Unit) {
                 topLeft = CornerRadius(start), topRight = CornerRadius(start),
                 bottomRight = CornerRadius(end), bottomLeft = CornerRadius(end)))
         }
-        drawPath(cards, color)
+        if (!liquidGlassExperiment) drawPath(cards, color)
         clipPath(cards) { this@drawWithContent.drawContent() }
-    }) { measurables, constraints ->
-        val gap = SegmentGap.roundToPx()
+        if (liquidGlassExperiment) segments.dropLast(1).forEach { (_, bottom) ->
+            drawLine(glassBorder, androidx.compose.ui.geometry.Offset(20.dp.toPx(), bottom.toFloat()),
+                androidx.compose.ui.geometry.Offset(size.width - 20.dp.toPx(), bottom.toFloat()), strokeWidth = 1f)
+        }
+    }.then(if (liquidGlassExperiment) Modifier.liquidGlass(shape = RoundedCornerShape(SegmentOuter), color = color) else Modifier)) { measurables, constraints ->
+        val gap = if (liquidGlassExperiment) 0 else SegmentGap.roundToPx()
         val rows = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else rows.maxOfOrNull { it.width } ?: 0
         val visible = rows.filter { it.height > 0 }

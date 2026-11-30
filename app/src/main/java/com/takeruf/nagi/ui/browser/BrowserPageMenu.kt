@@ -1,5 +1,7 @@
 package com.takeruf.nagi.ui.browser
 
+import com.takeruf.nagi.ui.glass.GlassSurface as Surface
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +21,8 @@ import com.takeruf.nagi.ui.components.LocalNagiMenuDimensions
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import com.takeruf.nagi.ui.components.NagiOverflowMenu
 import com.takeruf.nagi.ui.components.nagiMenuDimensions
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
+import com.takeruf.nagi.ui.glass.GlassPopupScene
 
 /** Shared by the pane and the compact footer; contains no native page references. */
 @Stable
@@ -51,10 +55,11 @@ internal fun BrowserPageMenu(
     val toolbar = with(density) { LocalNagiUiDimensions.current.toolbarHeight.roundToPx() }
     val gap = with(density) { 8.dp.roundToPx() }
     val overlap = with(density) { 12.dp.roundToPx() }
-    val menuWidth = with(density) { (windowSize.width.toDp() * 0.72f).coerceAtMost(280.dp) }
+    val menuWidth = with(density) { if (liquidGlassExperiment) dimensions.maxWidth.coerceAtMost(windowSize.width.toDp() - 16.dp)
+        else (windowSize.width.toDp() * 0.72f).coerceAtMost(280.dp) }
     val maxHeight = with(density) {
         (windowSize.height - topInset - bottomInset - toolbar - gap * 2)
-            .coerceAtLeast(1).toDp().coerceAtMost(640.dp)
+            .coerceAtLeast(1).toDp().coerceAtMost(if (liquidGlassExperiment) 520.dp else 640.dp)
     }
     val position = remember(topInset, bottomInset, toolbar, gap, overlap, bottomBarBounds, hostBounds) {
         object : PopupPositionProvider {
@@ -73,18 +78,21 @@ internal fun BrowserPageMenu(
     }
     Popup(popupPositionProvider = position, onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)) {
+        GlassPopupScene {
         CompositionLocalProvider(LocalNagiMenuDimensions provides dimensions,
             LocalMinimumInteractiveComponentSize provides dimensions.rowHeight) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            Surface(shape = RoundedCornerShape(if (liquidGlassExperiment) 32.dp else 24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 0.dp, shadowElevation = 6.dp,
                 modifier = Modifier.width(menuWidth).heightIn(max = maxHeight).testTag("compact-page-menu")) {
-                Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(if (liquidGlassExperiment) 10.dp else 8.dp)) {
                     Column(Modifier.fillMaxWidth().weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()).testTag("compact-page-tools"), content = content)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(color = if (liquidGlassExperiment) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                        else MaterialTheme.colorScheme.outlineVariant)
                     actions()
                 }
             }
+        }
         }
     }
 }

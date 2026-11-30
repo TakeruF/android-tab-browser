@@ -18,6 +18,9 @@ internal object LicenseCatalog {
 
     val entries = listOf(
         LicenseEntry("Nagi", "MIT", listOf("Nagi-MIT.txt"), "https://github.com/TakeruF/android-tab-browser"),
+        LicenseEntry("Liquid Glass (Android material, Alert and Menu port)", "Apache-2.0",
+            listOf("Liquid-Glass-NOTICE.txt", "Liquid-Glass-LICENSE.txt"),
+            "https://github.com/robinWongM/liquid-glass/tree/c87b06546329bc25f71a019664d728731d44813b"),
         LicenseEntry("Mozilla Readability 0.6.0", "Apache-2.0", listOf("Readability-LICENSE.txt"),
             "https://github.com/mozilla/readability/tree/0.6.0"),
         LicenseEntry("Brave adblock-rust 0.13.2 / Android wrapper 0.1.3", "MPL-2.0",

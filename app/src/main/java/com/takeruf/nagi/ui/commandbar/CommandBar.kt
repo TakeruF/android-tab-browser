@@ -1,5 +1,11 @@
 package com.takeruf.nagi.ui.commandbar
 
+import com.takeruf.nagi.ui.glass.GlassSurface as Surface
+import com.takeruf.nagi.ui.glass.glassBackground
+import com.takeruf.nagi.ui.glass.liquidGlass
+import com.takeruf.nagi.ui.glass.glassEnvironment
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
+
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import com.takeruf.nagi.ui.theme.NagiShapes
@@ -146,8 +152,9 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                 onDismiss()
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
-            if (phoneFullscreen) drawRect(phoneBackground.copy(alpha = phoneMotion.value))
+        BoxWithConstraints(Modifier.fillMaxSize().then(if (phoneFullscreen && liquidGlassExperiment)
+            Modifier.glassEnvironment() else Modifier).drawBehind {
+            if (phoneFullscreen && !liquidGlassExperiment) drawRect(phoneBackground.copy(alpha = phoneMotion.value))
         }.safeDrawingPadding().imePadding()) {
         val compact = maxWidth < 600.dp
         // The resting bottom-bar preference is retained. On phones the active
@@ -228,7 +235,8 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             translationX = ((phoneSource?.left ?: (safeLeft + 8.dp).toPx()) - safeLeft.toPx() - 8.dp.toPx()) * remaining
                             translationY = ((phoneSource?.top ?: (safeTop + 4.dp).toPx()) - safeTop.toPx() - 4.dp.toPx()) * remaining
                         } else Modifier).fillMaxWidth().height(inputHeight).testTag("command-input-row")
-                        .then(if (phoneFullscreen) Modifier.clip(RoundedCornerShape(inputHeight / 2)).background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier)
+                        .then(if (phoneFullscreen) Modifier.clip(RoundedCornerShape(inputHeight / 2))
+                            .glassBackground(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(inputHeight / 2)) else Modifier)
                         .padding(start = if (centered) 24.dp else 14.dp, end = if (centered) 12.dp else 6.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(NagiIcons.Search, null, Modifier.size(if (centered) 24.dp else 16.dp))

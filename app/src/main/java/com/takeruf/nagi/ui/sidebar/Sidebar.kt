@@ -1,5 +1,15 @@
 package com.takeruf.nagi.ui.sidebar
 
+import com.takeruf.nagi.ui.glass.GlassTextField as OutlinedTextField
+
+import com.takeruf.nagi.ui.glass.GlassTextButton as TextButton
+
+import com.takeruf.nagi.ui.glass.GlassSurface as Surface
+import com.takeruf.nagi.ui.glass.GlassAlertDialog as AlertDialog
+import com.takeruf.nagi.ui.glass.glassBackground
+import com.takeruf.nagi.ui.glass.liquidGlass
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
+
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 
@@ -208,9 +218,10 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
         // Continue the same gradient into the camera gutter without moving controls
         // or making the reserved camera area interactive.
         val extension = backgroundExtension.toPx()
-        if (extension > 0f) drawRect(sidebarBackground,
+        if (extension > 0f && !liquidGlassExperiment) drawRect(sidebarBackground,
             topLeft = Offset(-extension, 0f), size = Size(extension, size.height))
-    }.clip(NagiShapes.Sidebar).background(sidebarBackground)
+    }.clip(NagiShapes.Sidebar).then(if (liquidGlassExperiment) Modifier.liquidGlass(shape = NagiShapes.Sidebar,
+        color = palette.surfaceContainerLow) else Modifier.background(sidebarBackground))
         .sidebarSpaceSwipe(drag, enabled = spacesEnabled,
             onStart = { settling?.cancel(); gesturePage = selectedPage },
             onDrag = { delta ->
@@ -582,7 +593,9 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
         LaunchedEffect(previewId, name, icon, color, customColorEditor) {
             if (!customColorEditor) previewId?.let { vm.previewSpace(it, name, icon.trim(), color) }
         }
-        AlertDialog(onDismissRequest = { createSpace = false; editingSpace = null }, title = { NagiSystemBars(); Text(if (createSpace) strings(R.string.ui_new_space) else strings(R.string.ui_edit_space)) },
+        AlertDialog(onDismissRequest = { createSpace = false; editingSpace = null }, confirmEnabled = name.isNotBlank() && icon.isNotBlank(),
+            bodyScrollable = false,
+            title = { NagiSystemBars(); Text(if (createSpace) strings(R.string.ui_new_space) else strings(R.string.ui_edit_space)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(strings(R.string.ui_space_name)) }, singleLine = true)
                 SpaceIconPicker(icon, onSelect = { icon = it })
@@ -599,7 +612,8 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
             customColorEditor = false
         }
     }
-    deleteSpace?.let { space -> AlertDialog(onDismissRequest = { deleteSpace = null }, title = { NagiSystemBars(); Text(strings(R.string.ui_delete_1_s_137cdc, strings.spaceName(space))) },
+    deleteSpace?.let { space -> AlertDialog(onDismissRequest = { deleteSpace = null }, destructiveConfirm = true,
+        title = { NagiSystemBars(); Text(strings(R.string.ui_delete_1_s_137cdc, strings.spaceName(space))) },
         text = { Text(strings(R.string.ui_its_tabs_will_be_removed_shared_favorites_stay_available)) }, confirmButton = { TextButton(shape = NagiShapes.Rounded, onClick = { vm.deleteSpace(space.id); deleteSpace = null }) { Text(strings(R.string.ui_delete)) } },
         dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = { deleteSpace = null }) { Text(strings(R.string.ui_cancel)) } }) }
 }
@@ -695,7 +709,7 @@ private fun FavoriteTile(bookmark: Bookmark, modifier: Modifier, drag: SidebarDr
     val target = drag.destination?.takeIf { it.section == SidebarSection.FAVORITES && it.id == bookmark.id && drag.item?.favorite != true }
     Box(modifier) {
         Box(Modifier.fillMaxWidth().height(LocalNagiUiDimensions.current.favoriteHeight)
-            .clip(NagiShapes.Rounded).background(MaterialTheme.colorScheme.surfaceBright)
+            .clip(NagiShapes.Rounded).glassBackground(MaterialTheme.colorScheme.surfaceBright, NagiShapes.Rounded)
             .sidebarDraggable(drag, SidebarDragItem(bookmark.id, bookmark.title, bookmark.faviconUrl, true, bookmark.url))
             .hoverable(interaction).sidebarContextMenu { menu = true }
             .clickable(onClick = onOpen).semantics { contentDescription = strings(R.string.ui_favorite_1_s, bookmark.title)
@@ -757,7 +771,8 @@ private fun TabRow(tab: BrowserTab, state: BrowserUiState, vm: BrowserViewModel,
                 .background(palette.primary.copy(alpha = 0.28f).compositeOver(palette.surfaceContainerHigh), NagiShapes.Rounded))
         }
         Row(Modifier.fillMaxWidth().alpha(if (drag.item?.id == tab.id && drag.item?.pairRight == null) 0.3f else 1f)
-            .clip(NagiShapes.Rounded).background(if (splitTarget || replacementTarget) Color.Transparent else if (selected && !compact) palette.secondaryContainer else if (compact) palette.surfaceContainerHigh else Color.Transparent)
+            .clip(NagiShapes.Rounded).glassBackground(if (splitTarget || replacementTarget) Color.Transparent else if (selected && !compact) palette.secondaryContainer else if (compact) palette.surfaceContainerHigh else Color.Transparent,
+                NagiShapes.Rounded)
             .sidebarDraggable(drag, item).hoverable(interaction).sidebarContextMenu { menu = true }.clickable(onClick = onSelect)
             .heightIn(min = if (largeTouchTargets) 56.dp else dimensions.rowHeight).semantics { contentDescription = strings(R.string.ui_tab_1_s, strings.tabTitle(tab))
                 this.selected = selected

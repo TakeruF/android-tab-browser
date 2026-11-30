@@ -1,5 +1,7 @@
 package com.takeruf.nagi.ui.browser
 
+import com.takeruf.nagi.ui.glass.GlassSurface as Surface
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*

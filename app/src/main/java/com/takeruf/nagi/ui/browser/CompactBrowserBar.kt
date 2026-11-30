@@ -20,16 +20,24 @@ import com.takeruf.nagi.R
 import com.takeruf.nagi.ui.components.NagiIcons
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
+import com.takeruf.nagi.browser.engine.BrowserEngine
+import com.takeruf.nagi.ui.glass.liquidGlass
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
+import com.takeruf.nagi.ui.glass.rememberGlassFrame
 
 /** Cover-screen controls stay within thumb reach without reserving a sidebar column. */
 @Composable
 fun CompactBrowserBar(tabCount: Int, canGoBack: Boolean,
     onBack: () -> Unit, onHome: () -> Unit, onNewTab: () -> Unit,
     onSearch: (() -> Unit)?, onTabs: () -> Unit, onPageMenu: () -> Unit, pageMenuTag: String,
-    onBarBounds: (Rect) -> Unit = {}) {
+    onBarBounds: (Rect) -> Unit = {}, modifier: Modifier = Modifier, engine: BrowserEngine? = null) {
     val strings = rememberNagiStrings()
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    val frame = rememberGlassFrame(engine)
+    Surface(modifier = modifier, color = if (liquidGlassExperiment) androidx.compose.ui.graphics.Color.Transparent
+        else MaterialTheme.colorScheme.surfaceContainerLow) {
         Row(Modifier.fillMaxWidth().height(LocalNagiUiDimensions.current.toolbarHeight).testTag("compact-browser-bar")
+            .then(if (liquidGlassExperiment) Modifier.padding(horizontal = 8.dp, vertical = 4.dp) else Modifier)
+            .liquidGlass(frame, extendPageEdges = true)
             .onGloballyPositioned { onBarBounds(it.boundsInWindow()) },
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onHome, modifier = Modifier.weight(1f).fillMaxHeight().testTag("compact-home-button")) {

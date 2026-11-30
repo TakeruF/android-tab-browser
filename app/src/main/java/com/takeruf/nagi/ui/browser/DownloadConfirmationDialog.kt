@@ -27,10 +27,27 @@ import com.takeruf.nagi.browser.engine.DownloadConfirmation
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
 import com.takeruf.nagi.ui.theme.NagiSystemBars
+import com.takeruf.nagi.ui.glass.GlassAlertDialog
+import com.takeruf.nagi.ui.glass.GlassTextButton
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
 
 @Composable
 fun DownloadConfirmationDialog(request: DownloadConfirmation, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val strings = rememberNagiStrings()
+    if (liquidGlassExperiment) {
+        GlassAlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("download-confirmation"),
+            title = { NagiSystemBars(); Text(strings(R.string.ui_download_file)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(request.name)
+                request.size?.let { Text("${it / 1024} KB") }
+                Text(request.source)
+            } }, confirmButton = { GlassTextButton(onClick = onConfirm, modifier = Modifier.testTag("download-confirm")) {
+                Text(strings(R.string.ui_download))
+            } }, dismissButton = { GlassTextButton(onClick = onDismiss, modifier = Modifier.testTag("download-cancel")) {
+                Text(strings(R.string.ui_cancel))
+            } })
+        return
+    }
     val windowInfo = LocalWindowInfo.current
     val maxHeight = with(LocalDensity.current) { windowInfo.containerSize.height.toDp() } - 48.dp
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

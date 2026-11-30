@@ -24,6 +24,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["nagiAppLabel"] = "@string/app_name"
         buildConfigField("boolean", "PASSWORD_AUTOFILL_DIAGNOSTICS", "false")
+        buildConfigField("boolean", "LIQUID_GLASS_EXPERIMENT", "false")
     }
     flavorDimensions += "distribution"
     productFlavors {
@@ -57,12 +58,18 @@ android {
         debug {
             val autofillDiagnostics = providers.gradleProperty("nagiAutofillDiagnostics").orNull == "true"
             val sideBySide = providers.gradleProperty("nagiSideBySide").orNull == "true"
+            val liquidGlass = providers.gradleProperty("nagiLiquidGlass").orNull == "true"
             buildConfigField("boolean", "PASSWORD_AUTOFILL_DIAGNOSTICS", autofillDiagnostics.toString())
+            buildConfigField("boolean", "LIQUID_GLASS_EXPERIMENT", liquidGlass.toString())
             // A diagnostic install must not replace a user's Play workspace or signing identity.
             if (autofillDiagnostics) applicationIdSuffix = ".autofillqa"
             if (sideBySide) {
                 applicationIdSuffix = (applicationIdSuffix ?: "") + ".preview"
                 manifestPlaceholders["nagiAppLabel"] = "Nagi Test"
+            }
+            if (liquidGlass) {
+                applicationIdSuffix = (applicationIdSuffix ?: "") + ".glass"
+                manifestPlaceholders["nagiAppLabel"] = "Nagi Glass"
             }
         }
         release { signingConfig = signingConfigs.getByName("release"); isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }

@@ -128,6 +128,16 @@ class CommandBarDropdownUiTest {
     }
 
     private fun assertPhoneScreen(hasSuggestions: Boolean = true) {
+        // The native IME uses wall-clock frames while this motion test can freeze
+        // Compose's clock. Wait for parent/child geometry from a settled inset
+        // frame before retaining the original strict geometry assertions.
+        compose.waitUntil(5_000) {
+            if (!compose.mainClock.autoAdvance) compose.mainClock.advanceTimeByFrame()
+            val before = bounds("command-phone-screen")
+            val panelNow = bounds("command-panel")
+            val after = bounds("command-phone-screen")
+            before == after && kotlin.math.abs(after.bottom - panelNow.bottom) <= density
+        }
         val screen = bounds("command-phone-screen")
         val row = bounds("command-input-row")
         val panel = bounds("command-panel")

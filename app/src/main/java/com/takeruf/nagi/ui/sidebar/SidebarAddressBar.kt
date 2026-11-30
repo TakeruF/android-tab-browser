@@ -1,5 +1,7 @@
 package com.takeruf.nagi.ui.sidebar
 
+import com.takeruf.nagi.ui.glass.GlassSurface as Surface
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent

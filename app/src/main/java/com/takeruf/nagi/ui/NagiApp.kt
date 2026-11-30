@@ -1,5 +1,7 @@
 package com.takeruf.nagi.ui
 
+import com.takeruf.nagi.ui.glass.GlassTextButton as TextButton
+
 import com.takeruf.nagi.ui.theme.NagiShapes
 import com.takeruf.nagi.R
 import com.takeruf.nagi.browser.search.BrowserLaunchRequest
@@ -45,6 +47,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.RectangleShape
 import com.takeruf.nagi.ui.theme.NagiTheme
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
+import com.takeruf.nagi.ui.glass.*
+import com.takeruf.nagi.ui.glass.GlassAlertDialog as AlertDialog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -456,7 +460,9 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                 activity.window.navigationBarColor = navigationColor.toArgb()
             }
         }
-        Surface(color = windowColor,
+        val glassPage = rememberGlassSource(focusedEngine, route == "browser")
+        GlassScene(glassPage) {
+        Surface(color = glassColor(windowColor),
             contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize()) {
             if (systemPip) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
             else if (!state.ready) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -518,8 +524,10 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                             with(density) { contentInsets.getLeft(this, androidx.compose.ui.platform.LocalLayoutDirection.current).toDp() }
                         else 0.dp)
                 }
-                Column(Modifier.fillMaxSize()) {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                val compactBarVisible = sidebarAdaptation.compact && route == "browser" && !state.settings.bottomSearchBar && !WindowInsets.isImeVisible
+                Box(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxSize().padding(bottom = if (compactBarVisible)
+                        LocalNagiUiDimensions.current.toolbarHeight else 0.dp)) {
                         if (!sidebarAdaptation.compact && route != "settings") {
                             Box(Modifier.width(width).fillMaxHeight().padding(vertical = 8.dp).testTag("sidebar")) {
                                 SidebarContent(previewState)
@@ -529,7 +537,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                         val flatBrowser = sidebarAdaptation.compact && route == "browser"
                         Surface(shape = if (flatBrowser) RectangleShape else NagiShapes.Rounded, modifier = Modifier.weight(1f).fillMaxHeight()
                             .padding(if (sidebarAdaptation.compact) PaddingValues(0.dp) else PaddingValues(top = 8.dp, end = 8.dp, bottom = 8.dp)),
-                            color = if (settingsOpen) windowColor else MaterialTheme.colorScheme.surface,
+                            color = glassColor(if (settingsOpen) windowColor else MaterialTheme.colorScheme.surface),
                             shadowElevation = if (flatBrowser || settingsOpen) 0.dp else 1.dp) {
                             Box(Modifier.fillMaxSize()) {
                                 NavHost(navController = nav, startDestination = "browser") {
@@ -599,7 +607,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                             }
                         }
                     }
-                    if (sidebarAdaptation.compact && route == "browser" && !state.settings.bottomSearchBar && !WindowInsets.isImeVisible) {
+                    if (compactBarVisible) {
                         val focusedPage = pages[focusedTab?.id]
                         CompactBrowserBar(state.visibleTabs.size,
                             canGoBack = focusedPage?.readerArticle != null || focusedPage?.canGoBack == true || canCloseTabOnBack,
@@ -608,7 +616,8 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                             onSearch = if (state.settings.bottomSearchBar) null else { { openOmnibox() } },
                             onTabs = { setSidebarCollapsed(false) },
                             onPageMenu = { pageMenuState.toggle(focusedTab?.id) }, pageMenuTag = "page-menu-${focusedTab?.id}",
-                            onBarBounds = { pageMenuState.bottomBarBounds = it })
+                            onBarBounds = { pageMenuState.bottomBarBounds = it },
+                            modifier = Modifier.align(Alignment.BottomCenter), engine = focusedEngine)
                     }
                 }
                 if (!sidebarAdaptation.compact && route != "settings") {
@@ -627,6 +636,8 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                     }
                     ModalBottomSheet(onDismissRequest = { setSidebarCollapsed(true); sidebarDrag.cancel() },
                         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                        modifier = Modifier.glassMaterial(BottomSheetDefaults.ExpandedShape, MaterialTheme.colorScheme.surfaceContainerLow),
+                        containerColor = glassColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         sheetMaxWidth = 600.dp, dragHandle = null) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val density = LocalDensity.current
@@ -731,6 +742,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                     navigate("browser")
                 }
             } }
+        }
         }
     }
 }

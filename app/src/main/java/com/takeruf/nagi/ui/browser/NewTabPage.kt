@@ -1,5 +1,10 @@
 package com.takeruf.nagi.ui.browser
 
+import com.takeruf.nagi.ui.glass.GlassSurface as Surface
+import com.takeruf.nagi.ui.glass.NewTabGlassScene
+import com.takeruf.nagi.ui.glass.screenBounds
+import androidx.compose.ui.platform.LocalView
+
 import com.takeruf.nagi.ui.components.hardwareKeyboardConnected
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import com.takeruf.nagi.ui.theme.NagiShapes
@@ -65,13 +70,17 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
     requestInitialFocus: Boolean = true, onSearchBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {}) {
     val strings = rememberNagiStrings()
     val focus = remember { FocusRequester() }
+    val view = LocalView.current
+    var backgroundBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var pageFocused by remember { mutableStateOf(false) }
     LaunchedEffect(requestInitialFocus) {
         // A blank page has no native WebView to take focus. Keep Enter away from
         // the first toolbar button until the user explicitly navigates to it.
         if (requestInitialFocus) focus.requestFocus()
     }
+    NewTabGlassScene(settings, backgroundBounds) {
     BoxWithConstraints(Modifier.fillMaxSize().testTag("new-tab-page").focusRequester(focus)
+        .onGloballyPositioned { backgroundBounds = screenBounds(it.boundsInWindow(), view) }
         .onFocusChanged { pageFocused = it.isFocused }
         .onKeyEvent { pageFocused && it.key in setOf(Key.Enter, Key.NumPadEnter) }.focusable(),
         contentAlignment = Alignment.Center) {
@@ -130,5 +139,6 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
             .testTag("customize-new-tab")) {
             Icon(NagiIcons.Palette, strings(R.string.ui_new_tab_background))
         }
+    }
     }
 }

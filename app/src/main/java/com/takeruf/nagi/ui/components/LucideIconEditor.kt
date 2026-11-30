@@ -1,5 +1,11 @@
 package com.takeruf.nagi.ui.components
 
+import com.takeruf.nagi.ui.glass.GlassTextField as OutlinedTextField
+
+import com.takeruf.nagi.ui.glass.GlassTextButton as TextButton
+
+import com.takeruf.nagi.ui.glass.GlassAlertDialog as AlertDialog
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -21,7 +27,7 @@ internal fun LucideIconEditor(current: String, onDismiss: () -> Unit, onSelect: 
     val strings = rememberNagiStrings()
     var code by rememberSaveable { mutableStateOf(if (current.startsWith("lucide:")) current.removePrefix("lucide:") else "") }
     val resource = LucideIconCatalog.resource(code)
-    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("lucide-code-dialog"),
+    AlertDialog(onDismissRequest = onDismiss, confirmEnabled = resource != null, modifier = Modifier.testTag("lucide-code-dialog"),
         title = { NagiSystemBars(); Text(strings(R.string.ui_lucide_code_name)) },
         text = {
             OutlinedTextField(code, { code = it }, singleLine = true,

@@ -18,6 +18,9 @@ import com.takeruf.nagi.browser.engine.SitePermissionPrompt
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
 import com.takeruf.nagi.ui.theme.NagiSystemBars
+import com.takeruf.nagi.ui.glass.GlassAlertDialog
+import com.takeruf.nagi.ui.glass.GlassTextButton
+import com.takeruf.nagi.ui.glass.liquidGlassExperiment
 
 /** Shared notice-card styling, while Android's runtime permission UI remains system-owned. */
 @Composable
@@ -28,6 +31,17 @@ fun SitePermissionDialog(prompt: SitePermissionPrompt, onAllow: () -> Unit, onBl
         SitePermission.MICROPHONE -> R.string.ui_microphone
         SitePermission.LOCATION -> R.string.ui_location
     }) }
+    if (liquidGlassExperiment) {
+        GlassAlertDialog(onDismissRequest = onBlock, modifier = Modifier.testTag("site-permission-dialog"),
+            title = { NagiSystemBars(); Text(strings(R.string.ui_allow_site_access)) },
+            text = { Text(strings(R.string.ui_1_s_wants_to_use_your_2_s_access_lasts_for_this_request, prompt.origin, labels)) },
+            confirmButton = { GlassTextButton(onClick = onAllow, modifier = Modifier.testTag("site-permission-allow")) {
+                Text(strings(R.string.ui_allow))
+            } }, dismissButton = { GlassTextButton(onClick = onBlock, modifier = Modifier.testTag("site-permission-block")) {
+                Text(strings(R.string.ui_block))
+            } })
+        return
+    }
     val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } - 48.dp
     Dialog(onDismissRequest = onBlock, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         NagiSystemBars()
