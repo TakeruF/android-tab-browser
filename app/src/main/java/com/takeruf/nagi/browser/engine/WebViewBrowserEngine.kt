@@ -53,6 +53,12 @@ class WebViewBrowserEngine(
     private val secondaryClick = NativeSecondaryClick(context)
     private val webView: WebView = object : WebView(webTheme) {
         private var floatingSelectionMode: android.view.ActionMode? = null
+        // Only a tap can reach SPA click handlers. A scroll/fling release must not pay
+        // for a synchronous software draw of the whole viewport on the UI thread.
+        private val tapSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+        private var tapDownX = 0f
+        private var tapDownY = 0f
+        private var tapCandidate = false
         // Some touchpads send their mouse cursor/drag through generic motion.
         // Keep pixel/gesture scrolling on the original touchpad source.
         private fun mousePointer(event: android.view.MotionEvent): android.view.MotionEvent? =
@@ -67,9 +73,15 @@ class WebViewBrowserEngine(
             }
             if (secondaryClick.onMotion(event) { super.dispatchTouchEvent(it) }) return true
             val selectionRelease = pointerSelection.onMotion(event)
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { tapDownX = event.x; tapDownY = event.y; tapCandidate = true }
+                android.view.MotionEvent.ACTION_POINTER_DOWN, android.view.MotionEvent.ACTION_CANCEL -> tapCandidate = false
+                android.view.MotionEvent.ACTION_MOVE -> if (tapCandidate &&
+                    (kotlin.math.abs(event.x - tapDownX) > tapSlop || kotlin.math.abs(event.y - tapDownY) > tapSlop)) tapCandidate = false
+            }
             // A scaled software draw can change native selection-handle geometry.
             // Keep the existing snapshot while WebView owns a selection toolbar.
-            if (event.actionMasked == android.view.MotionEvent.ACTION_UP && floatingSelectionMode == null && !selectionRelease) historyPreviews.interaction()
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP && tapCandidate && floatingSelectionMode == null && !selectionRelease) historyPreviews.interaction()
             if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
                 nativeDragHost = if (nativePageDrag()) Uri.parse(state.value.url).host else null
                 zoomInteractionVersion++; cancelZoomWork(); cancelSnapshotPresentationRestore()
