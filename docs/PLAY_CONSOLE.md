@@ -1,6 +1,23 @@
 # Google Play release preparation
 
-## Current production submission — 2026-12-01
+## Current production submission — 2026-12-03
+
+**1.7.1 / code 29 is IN_REVIEW**, independently confirmed by the official
+production lifecycle on **2026-12-03 at 09:15:21 JST**. The verified AAB from clean
+source `84435f1` / immutable tag `v1.7.1` was accepted, validated and submitted
+for 100% rollout. The six approved notes describe the scrolling-stutter fix only.
+All 177 countries, listings and other tracks were preserved. **Public 1.7.1
+availability is not confirmed.** GitHub has a source-only draft without binary
+assets. Managed-publishing controls were not inspected. See
+[1.7.1 verification](RELEASE_1.7.1_VERIFICATION.md).
+
+## Latest production publication confirmed — 2026-12-03
+
+**1.7.0 / code 28 is PUBLISHED**, independently observed through the official
+production lifecycle. This is the observation date, not the precise publication
+time. Its accepted artifact and approved notes remain unchanged.
+
+## Historical production submission — 2026-12-01
 
 **1.7.0 / code 28 is IN_REVIEW**, independently confirmed by the official
 production lifecycle at **08:34:06 JST**. The exact verified AAB from clean
@@ -12,7 +29,7 @@ is a source-only draft without binary assets. Console browser access was
 unavailable, so managed-publishing controls were not inspected. See
 [1.7.0 verification](RELEASE_1.7.0_VERIFICATION.md).
 
-## Latest production publication confirmed — 2026-12-01
+## Historical production publication confirmed — 2026-12-01
 
 **1.6.3 / code 27 is PUBLISHED**, independently confirmed by the official
 production lifecycle. This is the observation date, not its precise publication
