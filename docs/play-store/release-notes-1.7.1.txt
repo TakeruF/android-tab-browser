@@ -1,0 +1,18 @@
+<en-US>
+Reduced stuttering during scrolling.
+</en-US>
+<es-ES>
+Se han reducido los tirones al desplazarse.
+</es-ES>
+<fr-FR>
+Réduction des saccades lors du défilement.
+</fr-FR>
+<ja-JP>
+スクロール時に動作が引っかかる問題を改善しました。
+</ja-JP>
+<zh-CN>
+改善了滚动时卡顿的问题。
+</zh-CN>
+<ko-KR>
+스크롤 중 끊김 현상을 개선했습니다.
+</ko-KR>
