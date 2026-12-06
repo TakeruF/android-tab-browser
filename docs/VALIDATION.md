@@ -1,5 +1,47 @@
 # Validation
 
+## Address-entry suggestion order (2026-12-06, post-draft development)
+
+The supplied `Record_2026-12-06-16-10-33` recording shows a recent search term
+above the ChatGPT visits and no current-page actions. Inspection found that the
+current-URL row depended on Search and URLs visibility, while search terms were
+added before ordinary history. No settings value was extracted from the video.
+
+Untouched address entry now lists the current URL with Share/Copy first, up to
+four newest distinct same-origin visits from the current Space next, then up to
+ten recent search terms. Other paths on the same origin qualify; scheme/host/
+effective-port boundaries, lookalikes and stale other-Space rows are excluded.
+Search and URLs can be off while the page actions remain available. The History
+switch hides both history groups; private entry hides both, even with a supplied
+normal-history snapshot. Typing/composition still hides page actions and returns
+to ordinary filtering. Home search retains its existing shortcuts and history.
+
+The final source passed all **358 JVM tests**, no failures/errors/skips; Debug
+lint passed with **0 errors, 98 warnings**. QA/test APK assembly passed. On the
+dedicated API-36 `emulator-5588`, WebView 133.0.6943.137, all **28 selected UI
+cases passed together**: current-page actions/history (10), private exclusion
+(2), native input (1), dropdown layouts/live-state retention (5), native selection
+menus (6), Japanese/Chinese/Korean IME (3), Android web-search delivery (1).
+Phone/light and tablet Split-right/dark screenshots were inspected. The Split
+case uses two local server origins and proves the tapped pane owns the related
+history and copied URL; the source page's live token and draft survive.
+
+The first 28-case batch passed 27 and failed the existing home-search motion
+geometry assertion (screen bottom 1592, panel bottom 1354). It fetched each
+rectangle separately while native IME animation could advance. The test now
+reads the compared bounds together on Main, retaining all strict assertions;
+the complete final batch passed. The final source also adds a no-selected-Space
+check to avoid exposing unowned legacy visits. Both attempts are retained.
+
+The delivered comparison APK is **Nagi Test**, `com.takeruf.nagi.preview`,
+1.7.2/code 30. Its SHA-256 matches the APK pulled from the tested installation:
+`e81eaef46e258b5cf2a595eba81febfb018a8a61fb7ab36e87ba691081ce3a3a`.
+Evidence and screenshots are under ignored
+`artifacts/address-entry-history-order-20261206/`. This is a local development
+revision after the saved Play code-30 draft; that accepted AAB and immutable
+`v1.7.2` tag were not replaced. No release/upload/submission was performed for
+this change. Physical-device and full connected-suite checks were not run.
+
 ## Current-page actions and recent searches (2026-12-06)
 
 The supplied Chrome search recording was inspected. The Command Bar now shows

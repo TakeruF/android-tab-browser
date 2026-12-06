@@ -241,6 +241,56 @@ class CommandBarPageActionsUiTest {
         waitFor { input.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text == sourceUrl }
         copy.assertDoesNotExist(); assertSource()
     }
+    @Test fun phoneAddressOrdersPageActionsSiteVisitsAndSearchHistoryWithSearchHidden() = addressContextOrder(false)
+    @Test fun splitAddressOrdersHistoryForTheTappedOriginInDarkTheme() = addressContextOrder(true)
+
+    private fun addressContextOrder(wide: Boolean) {
+        val second = FixtureServer()
+        try {
+            val activeUrl = if (wide) second.origin + "/two#right" else sourceUrl
+            val origin = if (wide) second.origin else server.origin
+            val target = if (wide) {
+                resize(1000)
+                runBlocking {
+                    container.settings.update { it.copy(theme = ThemeMode.DARK) }
+                    container.tabs.create(spaceId, activeUrl, select = false).also { container.tabs.pair(tabId, it) }
+                }.also { waitFor { readyPage(activeUrl) != null } }
+            } else tabId
+            val term = "ああ"
+            val now = System.currentTimeMillis() + 10_000
+            var newer = 0L
+            var older = 0L
+            var unrelated = 0L
+            runBlocking {
+                newer = container.workspace.dao.addHistory(HistoryEntry(url = "$origin/related/newer", title = "Newer site visit", visitedAt = now + 1, spaceId = spaceId).entity())
+                older = container.workspace.dao.addHistory(HistoryEntry(url = "$origin/related/older", title = "Older site visit", visitedAt = now, spaceId = spaceId).entity())
+                val otherOrigin = if (wide) server.origin else second.origin
+                unrelated = container.workspace.dao.addHistory(HistoryEntry(url = "$otherOrigin/unrelated", title = "Other origin visit", visitedAt = now + 2, spaceId = spaceId).entity())
+                container.library.recordSearch(term, InputResolver.search(engine, term).url, spaceId)
+                container.settings.update { it.copy(commandBar = it.commandBar.copy(showSearch = false)) }
+            }
+            openAddress(target)
+            waitFor { has("suggestion:history:$newer") && has("suggestion:recent-search:$term") }
+            val tags = listOf("suggestion:navigate", "suggestion:history:$newer", "suggestion:history:$older", "suggestion:recent-search:$term")
+            val tops = tags.map { compose.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInWindow.top }
+            assertTrue("Page URL, related visits and search terms keep their order", tops.zipWithNext().all { (first, next) -> first < next })
+            compose.onNodeWithTag("suggestion:history:$unrelated").assertDoesNotExist()
+            compose.onNodeWithTag("suggestion:tab:$target").assertDoesNotExist()
+            share.assertIsDisplayed(); copy.performClick()
+            var copied: String? = null
+            main { copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString() }
+            assertEquals(activeUrl, copied)
+            capture(if (wide) "ordered-split-dark" else "ordered-phone-light")
+            assertSource()
+            closeEditor()
+            runBlocking { container.settings.update { it.copy(commandBar = it.commandBar.copy(showHistory = false)) } }
+            openAddress(target)
+            copy.assertIsDisplayed()
+            compose.onNodeWithTag("suggestion:history:$newer").assertDoesNotExist()
+            compose.onNodeWithTag("suggestion:recent-search:$term").assertDoesNotExist()
+            closeEditor()
+        } finally { second.close() }
+    }
     @Test fun homeAndAddressShowHistoryAndArrowEditsWithoutSearching() {
         val term = "京都の天気"
         runBlocking {

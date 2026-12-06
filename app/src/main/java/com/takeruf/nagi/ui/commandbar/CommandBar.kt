@@ -134,7 +134,8 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     val pinnedIds = phonePinned.map { it.id }.toSet()
     val hasPhoneShortcuts = phoneWindow && query.isEmpty() && (phoneFavorites.isNotEmpty() || phonePinned.isNotEmpty())
     fun visibleSuggestions(value: String) = SuggestionProvider.suggestions(value, workspace, settings, strings::translate, splitEnabled,
-        recentSearchQuery = if (!allowSearchHistory) null else if (canUsePageLink() && value == pageLink) "" else value)
+        recentSearchQuery = if (!allowSearchHistory) null else if (canUsePageLink() && value == pageLink) "" else value,
+        currentPageUrl = pageLink.takeIf { canUsePageLink() }, allowHistory = allowSearchHistory)
         .filterNot { phoneWindow && value.isEmpty() && (it.action as? SuggestionAction.SelectTab)?.id in pinnedIds }
     val suggestions = remember(query, workspace, settings, strings, splitEnabled, phoneWindow, allowSearchHistory,
         pageLinkEdited, pageLink, input.composition) { visibleSuggestions(query) }

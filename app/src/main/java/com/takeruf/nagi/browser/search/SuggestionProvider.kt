@@ -1,6 +1,7 @@
 package com.takeruf.nagi.browser.search
 
 import com.takeruf.nagi.domain.model.*
+import java.net.URI
 
 enum class SuggestionCategory(val label: String) { SEARCH("Search"), TABS("Open tabs"), HISTORY("History"), SPACES("Spaces"), COMMANDS("Commands") }
 enum class BrowserCommand(val label: String, val hint: String, val shortcutKeys: String? = null) {
@@ -22,6 +23,13 @@ data class Suggestion(val id: String, val category: SuggestionCategory, val titl
     val recentSearch: Boolean = false)
 
 object SuggestionProvider {
+    private fun webOrigin(url: String): Triple<String, String, Int>? = runCatching {
+        if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) return null
+        val uri = URI(InputResolver.normalizeUrl(url) ?: return null)
+        Triple(uri.scheme, uri.host ?: return null,
+            uri.port.takeIf { it != -1 } ?: if (uri.scheme == "https") 443 else 80)
+    }.getOrNull()
+
     private fun spaceTitle(space: Space, localize: (String) -> String): String = when {
         space.id == "personal" && space.name == "Personal" -> localize(space.name)
         space.id == "work" && space.name == "Work" -> localize(space.name)
@@ -38,10 +46,36 @@ object SuggestionProvider {
     }
 
     fun suggestions(input: String, workspace: WorkspaceSnapshot, settings: BrowserSettings, localize: (String) -> String = { it },
-        splitEnabled: Boolean = true, recentSearchQuery: String? = null): List<Suggestion> {
+        splitEnabled: Boolean = true, recentSearchQuery: String? = null,
+        currentPageUrl: String? = null, allowHistory: Boolean = true): List<Suggestion> {
         val query = input.trim()
         val result = mutableListOf<Suggestion>()
         val visibility = settings.commandBar
+        val currentSpaceId = workspace.spaces.firstOrNull { it.id == settings.selectedSpaceId }?.id ?: workspace.spaces.firstOrNull()?.id
+        fun addRecentSearches() {
+            if (!allowHistory || !visibility.showHistory || recentSearchQuery == null) return
+            workspace.searchHistory.asSequence().filter { it.spaceId == currentSpaceId &&
+                it.query.contains(recentSearchQuery.trim(), true) &&
+                (it.url.startsWith("https://", true) || it.url.startsWith("http://", true)) && InputResolver.normalizeUrl(it.url) != null }
+                .sortedByDescending { it.searchedAt }.distinctBy { it.query }.take(10).forEach {
+                    result += Suggestion("recent-search:${it.query}", SuggestionCategory.HISTORY, it.query,
+                        action = SuggestionAction.Navigate(it.url), searchQuery = it.query, recentSearch = true)
+                }
+        }
+        // An untouched page-address entry offers page context, independently of
+        // typed-search visibility. It must not bury site visits below search terms.
+        val pageOrigin = currentPageUrl?.takeIf { input == it }?.let(::webOrigin)
+        if (currentPageUrl != null && pageOrigin != null) {
+            result += Suggestion("navigate", SuggestionCategory.SEARCH, localize("Open %1\$s").format(currentPageUrl),
+                localize("Website"), SuggestionAction.Navigate(currentPageUrl))
+            if (allowHistory && visibility.showHistory && currentSpaceId != null) workspace.history.asSequence()
+                .filter { it.spaceId == currentSpaceId && webOrigin(it.url) == pageOrigin }
+                .sortedByDescending { it.visitedAt }.distinctBy { it.url }.take(4).forEach {
+                    result += Suggestion("history:${it.id}", SuggestionCategory.HISTORY, it.title, it.url, SuggestionAction.Navigate(it.url))
+                }
+            addRecentSearches()
+            return result
+        }
         // ">" starts command mode only while commands are listed; otherwise it is ordinary text.
         val commandOnly = visibility.showCommands && query.startsWith('>')
         val match = if (commandOnly) query.removePrefix(">").trim() else query
@@ -74,16 +108,7 @@ object SuggestionProvider {
             }
         }
         if (!commandOnly) {
-            val currentSpaceId = workspace.spaces.firstOrNull { it.id == settings.selectedSpaceId }?.id ?: workspace.spaces.firstOrNull()?.id
-            if (visibility.showHistory && recentSearchQuery != null) {
-                workspace.searchHistory.asSequence().filter { it.spaceId == currentSpaceId &&
-                    it.query.contains(recentSearchQuery.trim(), true) &&
-                    (it.url.startsWith("https://", true) || it.url.startsWith("http://", true)) && InputResolver.normalizeUrl(it.url) != null }
-                    .sortedByDescending { it.searchedAt }.distinctBy { it.query }.take(10).forEach {
-                        result += Suggestion("recent-search:${it.query}", SuggestionCategory.HISTORY, it.query,
-                            action = SuggestionAction.Navigate(it.url), searchQuery = it.query, recentSearch = true)
-                    }
-            }
+            addRecentSearches()
             val searchAllSpaces = settings.spacesEnabled && query.isNotEmpty()
             workspace.tabs.filter { visibility.showTabs && (searchAllSpaces || it.spaceId == currentSpaceId) && it.closedAt == null && it.archivedAt == null &&
                 (query.isEmpty() || it.title.contains(query, true) || it.url.contains(query, true)) }.take(5).forEach {
@@ -92,7 +117,7 @@ object SuggestionProvider {
                 val subtitle = otherSpace?.let { space -> "${spaceTitle(space, localize)} · ${it.url}" } ?: it.url
                 result += Suggestion("tab:${it.id}", SuggestionCategory.TABS, (if (it.url == "about:blank") localize("New tab") else it.title), subtitle, SuggestionAction.SelectTab(it.id))
             }
-            if (visibility.showHistory && query.isNotEmpty()) workspace.history.filter { currentSpaceId != null && it.spaceId == currentSpaceId }
+            if (allowHistory && visibility.showHistory && query.isNotEmpty()) workspace.history.filter { currentSpaceId != null && it.spaceId == currentSpaceId }
                 .distinctBy { it.url }.filter { it.title.contains(query, true) || it.url.contains(query, true) }.take(4).forEach {
                 result += Suggestion("history:${it.id}", SuggestionCategory.HISTORY, it.title, it.url, SuggestionAction.Navigate(it.url))
             }
