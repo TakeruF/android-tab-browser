@@ -1,12 +1,22 @@
 # Google Play release preparation
 
-## Current release preparation — 2026-12-06
+## Current saved production draft — 2026-12-06
 
-**1.7.2 / code 30** is being prepared. Live preflight found highest uploaded code
-29 across bundles, APKs and all tracks, and independently confirmed production
-**1.7.1 / code 29 PUBLISHED**. This is the observation date. No code-30 upload,
-saved draft, review submission or public availability is confirmed yet.
-See [1.7.2 verification](RELEASE_1.7.2_VERIFICATION.md).
+**1.7.2 / code 30 is DRAFT**, independently confirmed by the official production
+lifecycle at **2026-12-06 15:48:11 JST**. The verified signed AAB from clean source
+`685dd8f` / immutable `v1.7.2` was accepted, validated and saved with six
+canonical note blocks. All 177 countries, listings and other tracks were
+preserved. Automatic approval review rejected review submission and 100%
+rollout because explicit authorization was not established; that operation was
+not executed. **Review submission and public availability are not confirmed.**
+GitHub has a source-only draft with no binary assets. Managed-publishing controls
+were not inspected. See [verification](RELEASE_1.7.2_VERIFICATION.md).
+
+## Latest production publication confirmed — 2026-12-06
+
+**1.7.1 / code 29 is PUBLISHED**, independently confirmed through the official
+production lifecycle. This is the observation date, not the publication time.
+Its accepted artifact and submitted notes are unchanged.
 
 ## Historical production submission — 2026-12-03
 
@@ -19,7 +29,7 @@ availability is not confirmed.** GitHub has a source-only draft without binary
 assets. Managed-publishing controls were not inspected. See
 [1.7.1 verification](RELEASE_1.7.1_VERIFICATION.md).
 
-## Latest production publication confirmed — 2026-12-03
+## Historical production publication confirmed — 2026-12-03
 
 **1.7.0 / code 28 is PUBLISHED**, independently observed through the official
 production lifecycle. This is the observation date, not the precise publication
