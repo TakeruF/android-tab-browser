@@ -1,5 +1,27 @@
 # Validation
 
+## Command Bar link icon and action order (2026-12-06, planned for 1.7.3)
+
+The initial current-page suggestion uses a chain-link Copy icon, followed by
+Share at the far right. The temporary copied check mark, accessible labels,
+native callbacks and existing row sizing remain intact.
+
+From the selected latest-main source, JDK 17 Debug/test APK assembly and
+Play Debug lint passed with `-PnagiSideBySide=true --no-parallel`; lint reports
+0 errors and 98 warnings. `git diff --check` passed. On dedicated API-36
+`emulator-5588`, all three selected `CommandBarPageActionsUiTest` cases passed:
+`phoneAddressActionsCopyShareAndPreserveLivePage`,
+`bottomAddressUsesSameActionsOnDarkPhone`, and
+`splitRightAddressCopiesThatPaneInWideDarkWindow`. Phone light/dark and wide
+Split dark screenshots were inspected. The fixtures check the clipboard URL,
+intercepted chooser payload and retained source WebView/draft. External chooser
+interaction, physical devices, full JVM/instrumentation suites and Release lint
+were not run for this display-only change. Logs and screenshots are in ignored
+`artifacts/` in the dedicated development worktree.
+
+This is planned 1.7.3 content, not a released artifact. Version metadata stays
+at 1.7.2/code 31; no tag, release draft, Play upload or publication was performed.
+
 ## Equal suggestion-row heights (2026-12-06, local development)
 
 The user's screenshot identified uneven current-URL, visit and recent-search

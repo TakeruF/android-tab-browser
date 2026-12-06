@@ -51,9 +51,9 @@ Category headings, engine keywords, trailing hints and the bottom
 keyboard guide are omitted. The close control uses an accessible X icon on
 both compact and wide windows; Escape and keyboard navigation still work.
 
-Tapping an open HTTP(S) page's address field also shows Share link and Copy link
-at the right of its initial Open suggestion, in that order. They act on the
-displayed page URL through the native host without navigating or dismissing
+Tapping an open HTTP(S) page's address field also shows Copy link (chain icon)
+and Share link at the right of its initial Open suggestion, from left to right.
+They act on the displayed page URL through the native host without navigating or dismissing
 the editor. Copy briefly shows a check mark. Typing, pasting or IME composition
 hides both actions for that editing session, including after restoring the
 original text. Selection-only changes keep them available. New-tab/home search,

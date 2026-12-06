@@ -480,15 +480,15 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             }
                             if (item.id == "navigate" && canUsePageLink()) {
                                 Row(Modifier.testTag("command-page-link-actions")) {
+                                    IconButton(onClick = { if (canUsePageLink()) { onCopyPageLink(pageLink!!); pageLinkCopied = true } },
+                                        modifier = Modifier.size(suggestionButtonSize).testTag("command-copy-page-link")) {
+                                        Icon(if (pageLinkCopied) NagiIcons.Check else NagiIcons.Link,
+                                            strings(if (pageLinkCopied) R.string.ui_link_copied else R.string.ui_copy_link),
+                                            Modifier.size(20.dp), tint = titleColor)
+                                    }
                                     IconButton(onClick = { if (canUsePageLink()) onSharePageLink(pageLink!!) },
                                         modifier = Modifier.size(suggestionButtonSize).testTag("command-share-page-link")) {
                                         Icon(NagiIcons.Share, strings(R.string.ui_share_link), Modifier.size(20.dp), tint = titleColor)
-                                    }
-                                    IconButton(onClick = { if (canUsePageLink()) { onCopyPageLink(pageLink!!); pageLinkCopied = true } },
-                                        modifier = Modifier.size(suggestionButtonSize).testTag("command-copy-page-link")) {
-                                        Icon(if (pageLinkCopied) NagiIcons.Check else NagiIcons.Copy,
-                                            strings(if (pageLinkCopied) R.string.ui_link_copied else R.string.ui_copy_link),
-                                            Modifier.size(20.dp), tint = titleColor)
                                     }
                                 }
                             }
