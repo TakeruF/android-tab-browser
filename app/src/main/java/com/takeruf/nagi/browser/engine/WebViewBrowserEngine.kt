@@ -14,6 +14,7 @@ import android.webkit.*
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.UserAgentMetadata
+import androidx.core.net.toUri
 import com.takeruf.nagi.browser.privacy.PrivateProfiles
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -23,6 +24,8 @@ import com.takeruf.nagi.browser.favicon.faviconOrigin
 import org.json.JSONArray
 import org.json.JSONObject
 import com.takeruf.nagi.browser.downloads.DownloadFilename
+import com.takeruf.nagi.browser.downloads.HttpDownloadIntent
+import com.takeruf.nagi.browser.downloads.safeDownloadName
 
 private class WebViewSnapshot(val bundle: Bundle, val scrollX: Int, val scrollY: Int, val url: String,
     val desktopMode: Boolean, val zoomBaseScale: Float = 0f,
@@ -184,7 +187,12 @@ class WebViewBrowserEngine(
     private val cookies = if (privateProfileName == null) CookieManager.getInstance()
         else PrivateProfiles.attach(webView, privateProfileName)
     private val pageVideo = PageVideo(webView, fullscreenHost, tabId)
-    private val pageDownloads = com.takeruf.nagi.browser.downloads.PageDownloads(webView, host)
+    private val pageDownloads = com.takeruf.nagi.browser.downloads.PageDownloads(webView, host) { url, name, finished ->
+        if (!canHandoffBeforeResponse(url)) false else {
+            offerHttpDownload(url, webView.settings.userAgentString, null, null, name) { finished() }
+            true
+        }
+    }
     private var mediaPermissionGranted = false
     private var fullscreenActive = false
     private var restoringScroll: Pair<Int, Int>? = null
@@ -231,7 +239,7 @@ class WebViewBrowserEngine(
         val blockedUrls: MutableSet<String> = linkedSetOf())
     @Volatile private var blockingDocument = BlockingDocument("about:blank")
     private var faviconJob: Job? = null
-    private var navigationGeneration = 0L
+    @Volatile private var navigationGeneration = 0L
     private var navigationRequestGeneration = 0L
     // Only explicit URL loads are known GETs. Native form submissions keep WebView's
     // reload/resubmission path, including while an older document remains in history.
@@ -264,7 +272,7 @@ class WebViewBrowserEngine(
     private var documentPage = mutableState.value
     private var downloadUrl: String? = null
     private var hasCommittedDocument = false
-    private var pendingDownloads = 0
+    private val pendingHttpDownloads = mutableMapOf<String, Any>()
     // Density-independent native page scales. Device DPI is not a user zoom.
     private var zoomBaseScale = 0f
     private var zoomBaselineGeneration = -1L
@@ -358,30 +366,65 @@ class WebViewBrowserEngine(
         webView.webViewClient = object : BrowserWebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val source = blockingDocument
-                if (!blockingActive(source.url)) return null
-                val response = adBlocker?.intercept(request, source.url) ?: return null
-                val count = source.count.incrementAndGet()
-                // Do not expose resource URLs from cross-origin child documents to
-                // the top page. Missing referrers rely on cosmetic evidence instead.
-                val referer = request.requestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value
-                if (referer != null && sameOrigin(referer, source.url)) synchronized(source.blockedUrls) {
-                    if (source.blockedUrls.size < 256) source.blockedUrls.add(request.url.toString())
-                }
-                scope.launch { if (blockingDocument === source) {
-                    update { it.copy(blockedRequests = count) }
-                    if (cosmeticRefreshJob?.isActive != true) cosmeticRefreshJob = scope.launch {
-                        delay(100)
-                        if (blockingDocument === source && !destroyed) installCosmeticFiltering()
+                val blocked = if (blockingActive(source.url)) adBlocker?.intercept(request, source.url) else null
+                if (blocked != null) {
+                    val count = source.count.incrementAndGet()
+                    // Do not expose cross-origin child resource URLs to the top page.
+                    val referer = request.requestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value
+                    if (referer != null && sameOrigin(referer, source.url)) synchronized(source.blockedUrls) {
+                        if (source.blockedUrls.size < 256) source.blockedUrls.add(request.url.toString())
                     }
-                } }
-                return response
+                    scope.launch { if (blockingDocument === source) {
+                        update { it.copy(blockedRequests = count) }
+                        if (cosmeticRefreshJob?.isActive != true) cosmeticRefreshJob = scope.launch {
+                            delay(100)
+                            if (blockingDocument === source && !destroyed) installCosmeticFiltering()
+                        }
+                    } }
+                    return blocked
+                }
+                if (!request.isForMainFrame && request.method.equals("GET", true) &&
+                    HttpDownloadIntent.isFrameNavigation(request.requestHeaders) &&
+                    !(request.url.scheme == "http" && source.url.toUri().scheme != "http")) {
+                    HttpDownloadIntent.navigationName(request.url.toString())?.let { name ->
+                        if (!canHandoffBeforeResponse(request.url.toString())) return null
+                        val generation = navigationGeneration
+                        val url = request.url.toString()
+                        // This callback runs on WebView's IO thread. The empty,
+                        // uncached response prevents the first network GET; all
+                        // WebView/host access and stale-document checks stay on Main.
+                        scope.launch {
+                            if (!destroyed && blockingDocument === source && navigationGeneration == generation)
+                                offerHttpDownload(url, view.settings.userAgentString, null, null, name)
+                        }
+                        return WebResourceResponse("text/html", "UTF-8", 204, "No Content",
+                            mapOf("Cache-Control" to "no-store"), java.io.ByteArrayInputStream(byteArrayOf()))
+                    }
+                }
+                return null
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                // Frame downloads go through request interception so blocking and
+                // mixed-content policy run before the native handoff.
                 if (!request.isForMainFrame) return false
+                if (request.method.equals("GET", true)) HttpDownloadIntent.navigationName(request.url.toString())?.let { name ->
+                    if (canHandoffBeforeResponse(request.url.toString())) {
+                        offerHttpDownload(request.url.toString(), view.settings.userAgentString, null, null, name,
+                            restoreDocument = request.isRedirect)
+                        return true
+                    }
+                }
                 val requestGeneration = ++navigationRequestGeneration
                 val url = request.url.toString()
                 val scheme = request.url.scheme?.lowercase()
-                if (request.hasGesture() && host.openExternalLink(url, ::loadUrl)) return true
+                if (request.hasGesture() && host.openExternalLink(url) { fallback ->
+                        // A popup's initial navigation can call us while Chromium is
+                        // still attaching its native contents. Re-entering loadUrl
+                        // here can terminate the process; finish this callback first.
+                        view.post {
+                            if (!destroyed && requestGeneration == navigationRequestGeneration) loadUrl(fallback)
+                        }
+                    }) return true
                 if (scheme == "http" || scheme == "https") {
                     if (request.hasGesture() && openLinksInNewTab() && !(isPopupWindow && !hasCommittedDocument)) {
                         eventChannel.trySend(EngineEvent.OpenTab(url)); return true
@@ -595,7 +638,9 @@ class WebViewBrowserEngine(
                 return true
             }
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-                if (destroyed || !isUserGesture || pendingPopups.size + popupChildren.size >= 2) return false
+                // Bound handoffs waiting for Room, not the user's already-open tabs.
+                // Connected children remain tracked to preserve opener/lifecycle behavior.
+                if (destroyed || !isUserGesture || pendingPopups.size >= 2) return false
                 val popupId = java.util.UUID.randomUUID().toString()
                 val child = WebViewBrowserEngine(context, host, fullscreenHost, openLinksInNewTab,
                     state.value.desktopMode, nativePageDrag, siteDisplayModes, defaultDesktopMode,
@@ -707,23 +752,8 @@ class WebViewBrowserEngine(
             }
         }
         webView.setDownloadListener { url, userAgent, disposition, mimeType, _ ->
-            // An attachment is not a document navigation. Keep the source page restorable.
-            downloadUrl = url
-            pendingExplicitLoad = null
-            update { documentPage.copy(isLoading = false, progress = 100, desktopMode = it.desktopMode,
-                translation = it.translation, visitBlockingExceptionSite = visitExceptionFor(documentPage.url)) }
-            metadata()
-            val offeredGeneration = navigationGeneration
-            if (url.startsWith("https://") || url.startsWith("http://")) pendingDownloads++
-            if (url.startsWith("https://") || url.startsWith("http://")) host.download(
-                DownloadRequest(url, userAgent, disposition, mimeType,
-                    cookies.getCookie(url), DownloadFilename.fromDisposition(disposition)
-                        ?: URLUtil.guessFileName(url, disposition, mimeType))) { result ->
-                pendingDownloads--
-                if (result != DownloadResult.FAILED && !destroyed && !hasCommittedDocument && navigationGeneration == offeredGeneration) {
-                    eventChannel.trySend(EngineEvent.DownloadHandledWithoutDocument)
-                }
-            }
+            if (url.startsWith("https://", true) || url.startsWith("http://", true))
+                offerHttpDownload(url, userAgent, disposition, mimeType, restoreDocument = state.value.url == url, includeCookies = true)
             else if (url.startsWith("blob:") || url.startsWith("data:")) pageDownloads.request(url,
                 DownloadFilename.fromDisposition(disposition) ?: URLUtil.guessFileName(url, disposition, mimeType))
             else host.showMessage(strings(R.string.ui_this_address_type_is_not_supported))
@@ -733,6 +763,45 @@ class WebViewBrowserEngine(
             blocker.status.first { it != "loading" }
             if (!destroyed) installCosmeticFiltering()
         } }
+    }
+
+    // Keep cookie-bearing first-hop navigations in WebView, including their
+    // authentication/redirect policy. DownloadManager custom Cookie headers
+    // cannot be scoped separately for each redirect destination.
+    private fun canHandoffBeforeResponse(url: String): Boolean = try {
+        cookies.getCookie(url).isNullOrEmpty()
+    } catch (_: RuntimeException) { false }
+
+    private fun offerHttpDownload(url: String, userAgent: String, disposition: String?, mimeType: String?,
+        suggestedName: String? = null, restoreDocument: Boolean = false, includeCookies: Boolean = false,
+        finished: (DownloadResult) -> Unit = {}) {
+        val key = url.substringBefore('#') // Fragments never distinguish HTTP requests.
+        if (destroyed || pendingHttpDownloads.containsKey(key) || pendingHttpDownloads.size >= 2) { finished(DownloadResult.FAILED); return }
+        val ticket = Any()
+        pendingHttpDownloads[key] = ticket
+        // A download never replaces the live document or its draft/history entry.
+        downloadUrl = url
+        if (restoreDocument) {
+            pendingExplicitLoad = null
+            loadingTimeout?.cancel()
+            update { documentPage.copy(isLoading = false, progress = 100, desktopMode = it.desktopMode,
+                translation = it.translation, visitBlockingExceptionSite = visitExceptionFor(documentPage.url)) }
+            metadata()
+        }
+        val offeredGeneration = navigationGeneration
+        val name = safeDownloadName(DownloadFilename.preferred(url, disposition, suggestedName)
+            ?: URLUtil.guessFileName(url, disposition, mimeType))
+        // Early handoffs never attach cookies, even if another page updates the
+        // profile between classification and native confirmation.
+        host.download(DownloadRequest(url, userAgent, disposition, mimeType,
+            if (includeCookies) cookies.getCookie(url) else null, name)) { result ->
+            // Native completion may race disposal or a duplicate callback.
+            if (pendingHttpDownloads[key] !== ticket) return@download
+            pendingHttpDownloads.remove(key)
+            if (result != DownloadResult.FAILED && !destroyed && !hasCommittedDocument && navigationGeneration == offeredGeneration)
+                eventChannel.trySend(EngineEvent.DownloadHandledWithoutDocument)
+            finished(result)
+        }
     }
     private fun update(change: (PageState) -> PageState) { if (!destroyed) mutableState.update(change) }
     override val supportsPageZoom: Boolean get() = true
@@ -994,6 +1063,10 @@ class WebViewBrowserEngine(
     private fun loadUrl(url: String, extraHeaders: Map<String, String>, preserveTranslation: Boolean = false) {
         if (destroyed) return
         if (url != "about:blank" && !url.startsWith("http://", true) && !url.startsWith("https://", true)) return
+        HttpDownloadIntent.navigationName(url)?.takeIf { canHandoffBeforeResponse(url) }?.let { name ->
+            offerHttpDownload(url, webView.settings.userAgentString, null, null, name)
+            return
+        }
         cancelPointerSelectionMenu()
         historyPreviews.leaving(traverse = false)
         val sameZoomDocument = isSameDocumentFragment(url)
@@ -1424,7 +1497,7 @@ class WebViewBrowserEngine(
 
     override fun canSuspend(result: (Boolean) -> Unit) {
         if (destroyed || keepsPopupAlive() || state.value.isLoading || restoringScroll != null || fileCallback != null || pendingPermissions.isNotEmpty() ||
-            mediaPermissionGranted || fullscreenActive || pendingDownloads > 0 || zoomJob?.isActive == true || restoredZoomPercent != null || pageDownloads.isBusy || pageTranslation.active) { result(false); return }
+            mediaPermissionGranted || fullscreenActive || pendingHttpDownloads.isNotEmpty() || zoomJob?.isActive == true || restoredZoomPercent != null || pageDownloads.isBusy || pageTranslation.active) { result(false); return }
         val generation = navigationGeneration
         webView.evaluateJavascript("""
             (function(){
@@ -1444,7 +1517,7 @@ class WebViewBrowserEngine(
         """.trimIndent()) { value -> result(!destroyed && generation == navigationGeneration && value == "true" &&
             !keepsPopupAlive() &&
             !state.value.isLoading && fileCallback == null && pendingPermissions.isEmpty() && !mediaPermissionGranted &&
-            !fullscreenActive && pendingDownloads == 0 && zoomJob?.isActive != true && restoredZoomPercent == null && !pageDownloads.isBusy && !pageTranslation.active) }
+            !fullscreenActive && pendingHttpDownloads.isEmpty() && zoomJob?.isActive != true && restoredZoomPercent == null && !pageDownloads.isBusy && !pageTranslation.active) }
     }
     override fun destroy() {
         observedIcon?.recycle()
@@ -1454,6 +1527,7 @@ class WebViewBrowserEngine(
         pointerSelection.destroy()
         pageTranslation.reset(restore = false)
         destroyed = true
+        pendingHttpDownloads.clear()
         historyPreviews.clear()
         if (privateProfileName == null) autofillManager?.let { WebViewAutofillCallbacks.unregister(it, webView) }
         humanVerification.destroy()

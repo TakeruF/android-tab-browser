@@ -14,12 +14,15 @@ class FixtureServer(private val rootIconAvailable: Boolean = true, private val h
     private val icons: Map<String, Int> = emptyMap(),
     private val iconDelaysMs: Map<String, Long> = emptyMap(),
     private val statusCodes: Map<String, Int> = emptyMap(), port: Int = 0,
-    private val pageDelaysMs: Map<String, Long> = emptyMap()) : AutoCloseable {
+    private val pageDelaysMs: Map<String, Long> = emptyMap(),
+    private val oneShotDownloads: Map<String, ByteArray> = emptyMap(), host: String = "127.0.0.1",
+    private val cookieProtectedDownloads: Set<String> = emptySet()) : AutoCloseable {
     private val socket = ServerSocket(port)
     private val executor = Executors.newCachedThreadPool()
-    val origin = "http://127.0.0.1:${socket.localPort}"
+    val origin = "http://$host:${socket.localPort}"
     data class Request(val path: String, val userAgent: String, val referer: String?, val mobileHint: String?)
     val requests = CopyOnWriteArrayList<Request>()
+    private val downloadAttempts = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
     init { executor.execute {
         while (!socket.isClosed) runCatching {
             val accepted = socket.accept()
@@ -36,6 +39,20 @@ class FixtureServer(private val rootIconAvailable: Boolean = true, private val h
                     headers[line.substringBefore(':').lowercase()] = line.substringAfter(':').trim()
                 }
                 requests.add(Request(path, headers["user-agent"].orEmpty(), headers["referer"], headers["sec-ch-ua-mobile"]))
+                if (path in cookieProtectedDownloads && !headers["cookie"].orEmpty().contains("nagi_download_auth=fixture")) {
+                    client.getOutputStream().write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    return@use
+                }
+                oneShotDownloads[path]?.let { data ->
+                    val first = downloadAttempts.computeIfAbsent(path) { java.util.concurrent.atomic.AtomicInteger() }.getAndIncrement() == 0
+                    val output = client.getOutputStream()
+                    if (first) {
+                        output.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n" +
+                            "Content-Disposition: attachment; filename=\"????.zip\"\r\nContent-Length: ${data.size}\r\nConnection: close\r\n\r\n").toByteArray())
+                        output.write(data)
+                    } else output.write("HTTP/1.1 400 Used Download\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    return@use
+                }
                 pageDelaysMs[path]?.let { Thread.sleep(it) }
                 redirects[path]?.let { destination ->
                     client.getOutputStream().write(("HTTP/1.1 302 Found\r\nLocation: $destination\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").toByteArray())

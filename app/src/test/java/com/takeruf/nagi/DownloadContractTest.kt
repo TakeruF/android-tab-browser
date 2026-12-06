@@ -82,4 +82,25 @@ class DownloadContractTest {
             assertEquals(0, shadowOf(activity.getSystemService(DownloadManager::class.java)).requestCount)
         } finally { host.dispose(); controller.pause().stop().destroy() }
     }
+
+    @Test @Config(sdk = [35]) fun confirmationAndSavedNameUseTheSameSanitization() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).create()
+        val activity = controller.get()
+        val host = NativeBrowserHost(activity)
+        controller.start().resume()
+        try {
+            host.download(request.copy(suggestedName = "  report\n/a?.zip  ")) {}
+            val confirmation = host.downloadConfirmations.value.single()
+            assertEquals("report__a_.zip", confirmation.name)
+            host.confirmDownload(confirmation)
+            val nativeManager = activity.getSystemService(DownloadManager::class.java)
+            val manager = shadowOf(nativeManager)
+            assertEquals(1, manager.requestCount)
+            val id = nativeManager.query(DownloadManager.Query()).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))
+            }
+            assertEquals("report__a_.zip", shadowOf(manager.getRequest(id)).title)
+        } finally { host.dispose(); controller.pause().stop().destroy() }
+    }
 }

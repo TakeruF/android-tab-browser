@@ -17,7 +17,7 @@ class DownloadService(private val context: Context, private val folder: () -> Ur
     fun usesChosenFolder(): Boolean = usableFolder() != null
 
     fun enqueue(download: DownloadRequest): Long {
-        val filename = download.suggestedName.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(160).ifBlank { "download" }
+        val filename = safeDownloadName(download.suggestedName)
         val request = DownloadManager.Request(Uri.parse(download.url))
             // A fixed description masks DownloadManager's remaining-time text.
             .setTitle(filename)
@@ -56,5 +56,4 @@ class DownloadService(private val context: Context, private val folder: () -> Ur
     private companion object { const val PENDING_DIRECTORY = "pending-downloads" }
 }
 
-fun safeDownloadName(name: String): String = name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
-    .trim().take(160).takeUnless { it.isBlank() || it == "." || it == ".." } ?: "download"
+fun safeDownloadName(name: String): String = DownloadFilename.sanitize(name)

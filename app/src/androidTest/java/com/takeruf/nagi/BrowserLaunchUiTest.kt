@@ -3,6 +3,7 @@ package com.takeruf.nagi
 import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -122,6 +123,59 @@ class BrowserLaunchUiTest {
             runBlocking { withTimeout(15_000) { appContainer.workspace.snapshot.first { workspace ->
                 workspace.tabs.any { it.spaceId == space && it.url == InputResolver.search(engine, query).url }
             } } }
+        }
+    }
+
+    @Test fun mimeTypedWebLinksOpenInNewTabsAndRetainTheLiveSource() {
+        val space = setup()
+        val activity = compose.activity
+        val originalIntent = activity.intent
+        val types = listOf(null, "text/html", "text/plain", "application/xhtml+xml")
+        FixtureServer(pages = types.indices.associate { index ->
+            "/typed-$index" to "<!doctype html><title>Typed link $index</title><h1>Received link</h1>"
+        }).use { server ->
+            try {
+                val sourceId = runBlocking { container.tabs.create(space, server.origin + "/one") }
+                awaitTitle(space, "Fixture One")
+                val source = page(server.origin + "/one")
+                script(source, "window.intentToken='live';document.getElementById('editor').value='保持する日本語';true")
+                for ((index, type) in types.withIndex()) {
+                    val intent = Intent(Intent.ACTION_VIEW).addCategory(Intent.CATEGORY_BROWSABLE)
+                        .setDataAndType(Uri.parse(server.origin + "/typed-$index"), type)
+                        .setPackage(activity.packageName)
+                    compose.runOnIdle { activity.startActivity(intent) }
+                    awaitTitle(space, "Typed link $index")
+                    assertEquals(1, server.requests.count { it.path == "/typed-$index" })
+                }
+                runBlocking { container.tabs.select(sourceId) }
+                awaitTitle(space, "Fixture One")
+                assertSame(source, page(server.origin + "/one"))
+                assertEquals("\"live\"", script(source, "window.intentToken"))
+                assertEquals("\"保持する日本語\"", script(source, "document.getElementById('editor').value"))
+                assertEquals(1, server.requests.count { it.path == "/one" })
+            } finally {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.intent = originalIntent }
+            }
+        }
+    }
+
+    @Test fun htmlTypedLinkIsHandledOnColdActivityLaunch() {
+        val space = setup()
+        val appContainer = container
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        FixtureServer().use { server ->
+            compose.activityRule.scenario.close()
+            val url = server.origin + "/two"
+            val intent = Intent(Intent.ACTION_VIEW).addCategory(Intent.CATEGORY_BROWSABLE)
+                .setDataAndType(Uri.parse(url), "text/html").setPackage(context.packageName)
+            ActivityScenario.launch<MainActivity>(intent).use {
+                // Advance the Compose test clock so the newly launched pane can
+                // render its WebView, rather than only waiting for the Room flow.
+                compose.waitUntil(15_000) { runBlocking {
+                    appContainer.workspace.dao.tabs(space).any { tab -> tab.url == url && tab.title == "Fixture Two" }
+                } }
+                assertEquals(1, server.requests.count { it.path == "/two" })
+            }
         }
     }
 

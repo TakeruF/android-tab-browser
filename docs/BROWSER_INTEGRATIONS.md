@@ -19,8 +19,11 @@ cookie policy and current privacy/display preferences. Destination-specific
 display choices still apply during navigation. Pending requests and connected
 opener/child engines are protected from suspension. Closing an opener cancels
 unclaimed windows and releases its link to already adopted children. Popups
-without user input are rejected; each opener permits at most two pending/live
-children. Provider login and Google embedded-OAuth eligibility remain separate
+without user input are rejected; each opener permits at most two pending
+handoffs. Once a child is adopted as a regular tab, it no longer consumes this
+limit, so successive user-initiated links can keep opening new tabs. Live
+children remain tracked for opener communication and lifecycle protection.
+Provider login and Google embedded-OAuth eligibility remain separate
 from preserving this native window connection.
 
 The exported browser Activity handles `ACTION_WEB_SEARCH` with
@@ -29,6 +32,39 @@ Both cold launch and delivery to the existing Activity open a new tab using
 the current default search engine. Selected text is a literal search query,
 including URL-shaped text and Nagi engine keywords; the source page stays alive.
 Empty or missing queries open no tab.
+
+Incoming HTTP(S) `ACTION_VIEW` links match both ordinary URL intents and a
+separate filter for `text/html`, `text/plain` and `application/xhtml+xml`.
+Some QR scanners/viewers attach these MIME types; a scheme-only filter does not
+match such typed links. The MIME filter stays separate because adding a type to
+the existing filter would stop ordinary untyped URLs from matching. Both paths
+use the existing URL parser and open a new tab in the current workspace.
+File/content URIs and PDF/other document MIME types are not claimed by these
+filters. Browser-category and web-search declarations remain.
+
+`BrowserIntentResolutionTest` checks the installed manifest independently of
+default-browser preference. `BrowserLaunchUiTest` verifies actual cold/warm
+typed-link delivery, normal links and retained live source/drafts. Eligibility
+for these standard Android intents does not establish inclusion in a vendor's
+own allowlisted picker. References: [Android intent data matching](https://developer.android.com/guide/topics/manifest/data-element),
+[Chromium's separate MIME and untyped link filters](https://chromium.googlesource.com/chromium/src/+/HEAD/chrome/android/java/AndroidManifest.xml).
+
+External-app links such as Google Play retain the existing launch/block policy.
+When a blocked or unavailable app falls back to a web page, the engine queues
+that load until `shouldOverrideUrlLoading` returns. A `target="_blank"` child can
+reach this callback while Chromium is still attaching its native popup contents;
+calling `loadUrl` synchronously there can terminate the app with a native
+`SIGTRAP`. A queued fallback is discarded if the engine is destroyed or a newer
+navigation supersedes it. The live opener and its unsent form values remain
+intact when the fallback opens in a new tab.
+
+`ExternalAppPopupUiTest` covers native link taps with `noopener noreferrer`,
+the Google Play fallback request, and completed local intent fallbacks for both
+blocking and an unavailable app. Same-tab links retain their tab. These checks
+do not establish completed Play Store launches or production login.
+Repeated fixture links keep five children open from the same live opener.
+The opt-in `nagiLivePortfolio=true` case opens the actual Google Play links on
+`https://takeruf.com/zh` in page order, twice, retaining every earlier tab.
 
 Sources: [WebView child-window contract](https://developer.android.com/reference/android/webkit/WebChromeClient#onCreateWindow(android.webkit.WebView,%20boolean,%20boolean,%20android.os.Message)),
 [Android web-search intents](https://developer.android.com/guide/components/intents-common#SearchWeb).
@@ -150,6 +186,70 @@ Unknown-length transfers use Android's indeterminate progress indicator. The
 system download notification channel must be enabled; its exact presentation
 depends on the Android version and device. Android may initially minimize this
 system notification; expand it to see its details.
+
+### HTTP download intent and one-use URLs
+
+HTTP downloads share one engine handoff across explicit URL loads, navigations,
+download attributes and the response-only DownloadListener fallback. There is no
+Box-specific host or endpoint rule. `HttpDownloadIntent` recognizes explicit
+attachment query metadata, named download/export routes and download flags.
+Archive/document extensions are used only within download/export routes; a
+shared-file preview or Office document URL is not classified by suffix alone.
+A filename parameter on an ordinary viewer
+page does not turn that page into a download; images, audio/video and ordinary
+PDF/JSON/text pages keep their existing navigation behavior.
+
+Known download intents without request cookies reach native confirmation before the first
+GET. Frame navigation is also checked in `shouldInterceptRequest` because
+WebView can omit its navigation callback for HTTP iframes. After the existing
+blocking decision, only a recognized frame/document request is intercepted;
+fetch/XHR and ordinary subresources continue normally. A local uncached 204
+response prevents the frame's network GET, and a generation-checked Main task
+offers the native confirmation. HTTPS pages do not gain an insecure HTTP-frame
+download bypass. Acceptance starts the original, unmodified URL through
+DownloadManager; cancellation makes no download GET. No HEAD/range probe,
+extra ZIP request, large Blob buffer or native proxy for normal pages is added.
+
+The document-start script forwards trusted, unmodified, same-origin
+`a[download]` clicks, including opaque URLs whose intent is only in the link.
+Cross-origin attributes and modified clicks retain browser handling. The native
+channel independently validates the main-frame source origin, HTTP(S) target,
+absence of URL credentials and payload bounds. Early handoffs carry no Cookie
+header, including when profile cookies change after classification. At most two native HTTP decisions
+are pending per engine, and duplicate URLs (ignoring fragments) share no extra
+prompt or transfer. These are pending-decision limits, not a limit on ongoing
+DownloadManager jobs. Source documents/drafts and the existing empty-child-tab
+close policy are retained; stale callbacks cannot release a newer request.
+
+Cookie-bearing first hops deliberately stay in WebView. When native early
+handoff is declined, the script resumes the link's browser default with its
+download attribute, target and referrer policy, without invoking site click
+handlers twice; response header filenames still take
+precedence there. This preserves authentication/redirect behavior rather than
+forwarding a first-hop Cookie header to a potentially different native redirect
+destination. Cookie values are not used as URL metadata or logged. Existing
+response-fallback authentication remains; this change does not implement a
+new origin-aware native redirect/cookie engine.
+
+Valid Content-Disposition names take precedence in the response fallback.
+RFC 5987 UTF-8 language tags and ISO-8859-1 names are decoded, with a basic-name
+fallback for invalid extended metadata. When a header has lost characters,
+recognized URL filename metadata can provide an intact candidate. Names shown
+by native confirmation and passed to storage use one sanitizer: invalid path
+characters/control codes are replaced, Unicode code points and extensions are
+preserved, and the result stays within 160 UTF-16 units and 224 UTF-8 bytes,
+leaving space for staging/collision suffixes. Signed URLs are never rewritten.
+Android's byte-based file-name validation is described in
+[FileUtils](https://android.googlesource.com/platform/frameworks/base/+/android13-release/core/java/android/os/FileUtils.java).
+
+This is not a universal response-stream API: an opaque attachment with no
+prior URL/link indication, or a cookie-bearing first hop, still reaches
+DownloadListener only after WebView has received its headers. Such a one-use endpoint can still require engine-level
+response ownership. POST bodies and authentication documents are not probed or
+replayed. `HttpDownloadUiTest` uses one-use local attachments to check no GET
+before acceptance, one GET after acceptance, cancellation, repeated frames,
+source drafts, ordinary viewer/iframe and fetch behavior, and rejected forged
+messages. Live-provider verification is recorded separately in `VALIDATION.md`.
 
 ### Download location
 
