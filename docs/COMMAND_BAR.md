@@ -32,8 +32,11 @@ stays in place when results become empty. Dialog-window animation is disabled.
 
 Suggestion density follows Settings → Appearance → Compact interface: Always
 off, With a physical keyboard (AUTO, the default), or Always on. Compact rows
-are at least 40 dp; standard phone rows are at least 48 dp and wide-window rows
-at least 56 dp. Multiline entries can grow. AUTO follows actual physical-keyboard
+share a 48 dp minimum; standard phone rows share 60 dp and wide-window rows
+64 dp at the default font size. The common minimum reserves action-button and
+two-line text space, so current-page, visit and search-term rows align. Larger
+fonts increase that shared minimum to fit both text lines. AUTO follows actual
+physical-keyboard
 availability, while explicit choices override it. Software keyboard visibility
 alone does not select density. Other [app menus](MENU_LAYOUT.md) share this
 policy, and shortcut hints still reflect actual hardware availability. Searching
