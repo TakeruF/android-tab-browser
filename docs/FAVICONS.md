@@ -38,6 +38,14 @@ they are never copied into both themed slots. Room's existing favicon paths and
 schema remain compatible. An exact variant takes priority over this fallback.
 When only the opposite variant is known, the normal globe placeholder is used.
 
+The shared icon view lets Coil draw a memory-cache hit in its first frame instead
+of covering it with a separate globe until an asynchronous success notification.
+While an icon source updates, its last successfully decoded painter can remain
+as the loading placeholder only for that same origin and effective app theme.
+Changing origin/theme or losing the source drops that painter; errors, missing
+icons and unknown theme variants retain the globe fallback. No extra website
+requests, opposite-theme fallback or private-mode cache sharing are introduced.
+
 ## Storage and limits
 
 - PNGs live in app-private `files/favicons`, surviving process restarts and Android
@@ -73,6 +81,10 @@ and [WebView dark themes](https://developer.android.com/develop/ui/views/layout/
 
 `FaviconDiskCacheTest` covers persistence, legacy indexes, placeholders, fixed-icon
 deduplication, origin/byte limits, garbage collection and missing/cleared files.
+`FaviconThemeCacheTest` inspects the first rendered frame of 14 successive
+native icon updates so a transient globe cannot cover the old or replacement
+image. It also checks that retaining a decoded painter does not carry it across
+an origin change, an unavailable theme variant or a removed source.
 `FaviconThemeUiTest` uses local `FixtureServer` pages for actual WebView callbacks,
 matching media, dynamic JavaScript updates, both cached variants, fixed icons,
 redirects, System mode, live Split/drafts, Activity recreation and narrow/wide

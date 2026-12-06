@@ -21,32 +21,33 @@ import com.takeruf.nagi.ui.theme.NagiShapes
 import com.takeruf.nagi.ui.theme.NagiSystemBars
 
 @Composable
-internal fun FavoriteEditor(favorite: Bookmark, favorites: List<Bookmark>, onDismiss: () -> Unit,
+internal fun FavoriteEditor(favorite: Bookmark?, favorites: List<Bookmark>, onDismiss: () -> Unit,
     onSave: (String, String) -> Unit) {
     val strings = rememberNagiStrings()
-    val name = rememberTextFieldState(initialText = favorite.title)
-    val url = rememberTextFieldState(initialText = favorite.url)
+    val name = rememberTextFieldState(initialText = favorite?.title.orEmpty())
+    val url = rememberTextFieldState(initialText = favorite?.url.orEmpty())
     val normalizedUrl = InputResolver.normalizeUrl(url.text.toString().trim())
     val duplicate = normalizedUrl != null && favorites.any {
-        it.id != favorite.id && InputResolver.normalizeUrl(it.url) == normalizedUrl
+        it.id != favorite?.id && InputResolver.normalizeUrl(it.url) == normalizedUrl
     }
+    val nameError = name.text.isBlank() && (favorite != null || name.text.isNotEmpty())
     val urlError = when {
-        normalizedUrl == null -> strings(R.string.ui_enter_valid_url)
+        normalizedUrl == null && (favorite != null || url.text.isNotEmpty()) -> strings(R.string.ui_enter_valid_url)
         duplicate -> strings(R.string.ui_favorite_url_exists)
         else -> null
     }
-    val valid = name.text.isNotBlank() && urlError == null
+    val valid = name.text.isNotBlank() && normalizedUrl != null && !duplicate && (favorite != null || favorites.size < 12)
     fun save() {
         if (valid && name.composition == null && url.composition == null)
             onSave(name.text.toString().trim(), requireNotNull(normalizedUrl))
     }
     AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("favorite-editor"),
-        title = { NagiSystemBars(); Text(strings(R.string.ui_edit_favorite)) },
+        title = { NagiSystemBars(); Text(strings(if (favorite == null) R.string.ui_add_favorite else R.string.ui_edit_favorite)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(state = name, label = { Text(strings(R.string.ui_name)) }, shape = NagiShapes.Rounded,
                     lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    isError = name.text.isBlank(), supportingText = if (name.text.isBlank()) {
+                    isError = nameError, supportingText = if (nameError) {
                         { Text(strings(R.string.ui_name_is_required)) }
                     } else null, modifier = Modifier.fillMaxWidth().testTag("favorite-name"))
                 OutlinedTextField(state = url, label = { Text(strings(R.string.ui_url)) }, shape = NagiShapes.Rounded,

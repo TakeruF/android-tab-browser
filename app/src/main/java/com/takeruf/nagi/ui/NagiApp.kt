@@ -230,7 +230,9 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         openFavorite = { url -> omniboxOpen = false; rightFocused = false; vm.newTab(url); navigate("browser") },
         editFavorite = vm::editFavorite, removeFavorite = vm::removeBookmark,
         reorderFavorite = vm::reorderFavorite, unpinTab = vm::togglePin,
-        closeTab = vm::closeTab, favoriteTab = { vm.favoriteTab(it) })
+        closeTab = vm::closeTab, favoriteTab = { vm.favoriteTab(it) },
+        addFavorite = vm::addFavorite, saveTabFavorite = vm::saveTabFavorite, pinTab = vm::pinTab,
+        availableTabs = state.workspace.tabs.filter { it.spaceId == state.currentSpace?.id && it.closedAt == null && it.archivedAt == null })
     fun dropFavoriteIntoPane(favoriteId: String, destination: SidebarDestination) {
         if (sidebarAdaptation.compact) return
         val toRight = destination.section == SidebarSection.SPLIT_RIGHT

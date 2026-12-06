@@ -62,6 +62,28 @@ class LibraryRepository(private val workspace: WorkspaceRepository) {
         }
     }
 
+    suspend fun addFavorite(title: String, url: String, favicon: String? = null) {
+        require(title.isNotBlank()) { "Name is required" }
+        val normalized = requireNotNull(InputResolver.normalizeUrl(url.trim())) { "Enter a valid http or https URL" }
+        workspace.ready.await()
+        workspace.database.withTransaction {
+            val favorites = dao.observeBookmarks().first().filter { it.isFavorite }
+            require(favorites.none { InputResolver.normalizeUrl(it.url) == normalized }) { "This URL is already in Favorites" }
+            require(favorites.size < 12) { "Keep up to 12 favorites" }
+            dao.putBookmark(Bookmark(UUID.randomUUID().toString(), normalized, title.trim(), favicon,
+                isFavorite = true, createdAt = maxOf(System.currentTimeMillis(), (favorites.maxOfOrNull { it.createdAt } ?: 0) + 1)).entity())
+        }
+    }
+
+    suspend fun addFavoriteFromTab(id: String) {
+        workspace.ready.await()
+        workspace.database.withTransaction {
+            val tab = dao.tab(id)?.takeIf { it.closedAt == null && it.archivedAt == null } ?: return@withTransaction
+            // Saving a shortcut must leave the live tab and its Split pair intact.
+            addFavorite(tab.title, tab.url, tab.faviconUrl)
+        }
+    }
+
     suspend fun removeBookmark(id: String) { workspace.ready.await(); dao.deleteBookmark(id) }
     suspend fun clearHistory() {
         workspace.ready.await()

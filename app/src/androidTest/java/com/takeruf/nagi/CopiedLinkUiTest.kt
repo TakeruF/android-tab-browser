@@ -23,6 +23,7 @@ class CopiedLinkUiTest {
     private val actions = mutableListOf<SuggestionAction>()
     private var shown by mutableStateOf(true)
     private var theme by mutableStateOf(ThemeMode.LIGHT)
+    private var favorites by mutableStateOf(emptyList<Bookmark>())
     private var settings by mutableStateOf(BrowserSettings(commandBar = CommandBarSettings(true, false, false, false, false)))
     private val clipboard = object : CopiedLinkClipboard {
         var stamp = 1L
@@ -59,7 +60,7 @@ class CopiedLinkUiTest {
         compose.setContent {
             NagiTheme(theme) {
                 CompositionLocalProvider(LocalCopiedLinkClipboard provides clipboard) {
-                    if (shown) CommandBar("", WorkspaceSnapshot(searchEngines = DefaultSearchEngines.all), settings,
+                    if (shown) CommandBar("", WorkspaceSnapshot(searchEngines = DefaultSearchEngines.all, bookmarks = favorites), settings,
                         onDismiss = { shown = false }, onExecute = { actions += it }, animateEntrance = false)
                 }
             }
@@ -74,6 +75,44 @@ class CopiedLinkUiTest {
             bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         bitmap.recycle()
+    }
+
+    @Test fun phoneFavoritesLeadCopiedLinkAndArrowsReachItBelowALargeGrid() = favoritesFirst(text = false)
+    @Test fun phoneDarkFavoritesLeadCopiedTextAndArrowsReachItBelowALargeGrid() = favoritesFirst(text = true)
+
+    private fun favoritesFirst(text: Boolean) {
+        FixtureServer().use { server ->
+            fun items(count: Int) = List(count) { Bookmark("copied-order-$it", "${server.origin}/favorite-$it",
+                listOf("Gmail", "ChatGPT", "GitHub")[it % 3], isFavorite = true) }
+            clipboard.textClip = text
+            if (text) clipboard.url = "asa"
+            favorites = items(3)
+            start(411, dark = text)
+            val input = compose.onNodeWithTag("command-input")
+            val tiles = compose.onNodeWithTag("phone-favorites-grid").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val copied = compose.onNodeWithTag("suggestion:clipboard").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("Favorites appear above copied text and links", tiles.bottom <= copied.top)
+            compose.onNodeWithTag("suggestion:clipboard").assertIsNotSelected()
+            input.performImeAction()
+            compose.runOnIdle { assertEquals(0, clipboard.reads); assertTrue(actions.isEmpty()) }
+            screenshot(if (text) "favorites-first-dark-text" else "favorites-first-light-link")
+            // Legacy collections can be larger than today's new-Favorite limit.
+            compose.runOnIdle { favorites = items(48) }
+            compose.onNodeWithTag("suggestion:clipboard").assertIsNotDisplayed()
+            input.performKeyInput { pressKey(Key.DirectionDown) }
+            compose.onNodeWithTag("suggestion:clipboard").assertIsSelected().assertIsDisplayed()
+            input.assertIsFocused()
+            compose.runOnIdle { assertEquals(0, clipboard.reads); assertTrue(actions.isEmpty()) }
+            input.performKeyInput { pressKey(Key.Enter) }
+            compose.runOnIdle { assertEquals(1, clipboard.reads); assertEquals(1, actions.size) }
+            assertEquals("", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            compose.runOnIdle { settings = settings.copy(commandBar = settings.commandBar.copy(showSearch = false)) }
+            compose.onNodeWithTag("phone-favorites-grid").assertDoesNotExist()
+            compose.onNodeWithTag("suggestion:clipboard").assertDoesNotExist()
+            compose.runOnIdle { settings = settings.copy(commandBar = settings.commandBar.copy(showSearch = true)) }
+            compose.onNodeWithTag("phone-favorite-copied-order-0").assertIsDisplayed()
+            compose.runOnIdle { assertEquals(1, clipboard.reads); assertEquals(1, actions.size) }
+        }
     }
 
     @Test fun phoneHiddenRevealHideAndReplacementNeverPasteOrOpenAutomatically() {

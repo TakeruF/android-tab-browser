@@ -94,4 +94,73 @@ class FavoriteEditingTest {
         assertEquals("https://example.org/new", rows.first { it.id == original.id }.url)
         assertEquals(ordinary.entity(), rows.first { it.id == ordinary.id })
     }
+
+    @Test fun manualAdditionNormalizesFieldsAndAppendsWithoutChangingExistingFavorites() = runBlocking {
+        val before = rows()
+        library.addFavorite("  Added 日本語  ", " EXAMPLE.ORG/new ")
+        val after = rows()
+        val added = after.single { it.id !in before.map { row -> row.id } }
+        assertEquals("Added 日本語", added.title)
+        assertEquals("https://example.org/new", added.url)
+        assertTrue(added.isFavorite)
+        assertNull(added.spaceId)
+        assertEquals(before, after.filter { it.id != added.id })
+        assertEquals(added.id, after.filter { it.isFavorite }.last().id)
+    }
+
+    @Test fun invalidOrDuplicateManualAdditionsCannotChangeTheLibrary() = runBlocking {
+        val before = rows()
+        for ((name, url) in listOf(" " to "example.org", "Name" to "javascript:alert(1)",
+                "Name" to "HTTPS://EXAMPLE.COM/a")) {
+            try { library.addFavorite(name, url); fail("Invalid or duplicate addition must fail") }
+            catch (_: IllegalArgumentException) { }
+            assertEquals(before, rows())
+        }
+        val results = coroutineScope { List(2) { async(Dispatchers.IO) {
+            runCatching { library.addFavorite("Concurrent", "example.org/concurrent") }.isSuccess
+        } }.awaitAll() }
+        assertEquals(1, results.count { it })
+        assertEquals(1, rows().count { it.url == "https://example.org/concurrent" && it.isFavorite })
+    }
+
+    @Test fun manualAdditionRetainsTheExistingFavoriteLimit() = runBlocking {
+        var count = rows().count { it.isFavorite }
+        while (count < 12) { library.addFavorite("Limit $count", "https://limit.test/$count"); count++ }
+        val before = rows()
+        try { library.addFavorite("Too many", "https://limit.test/extra"); fail("Keep the existing limit") }
+        catch (_: IllegalArgumentException) { }
+        assertEquals(before, rows())
+    }
+
+    @Test fun savingFromALiveTabKeepsItsPageAndSavedSplitPair() = runBlocking {
+        val space = db.browserDao().spaces().first().id
+        val left = tabs.create(space, "https://tab.test/left")
+        val right = tabs.create(space, "https://tab.test/right", select = false)
+        tabs.updatePage(left, "https://tab.test/left", "Live page", "/cached-tab.png")
+        tabs.pair(left, right)
+        val before = db.browserDao().tabs(space)
+        library.addFavoriteFromTab(left)
+        assertEquals(before, db.browserDao().tabs(space))
+        val saved = rows().single { it.url == "https://tab.test/left" && it.isFavorite }
+        assertEquals("Live page", saved.title)
+        assertEquals("/cached-tab.png", saved.faviconUrl)
+        val existing = rows()
+        tabs.close(right)
+        library.addFavoriteFromTab(right)
+        assertEquals(existing, rows())
+    }
+
+    @Test fun pinningFromTheHomePickerIsIdempotentAndRetainsTheSplit() = runBlocking {
+        val space = db.browserDao().spaces().first().id
+        val left = tabs.create(space, "https://pin.test/left")
+        val right = tabs.create(space, "https://pin.test/right", select = false)
+        tabs.pair(left, right)
+        tabs.pin(left)
+        val before = db.browserDao().tabs(space)
+        assertTrue(before.first { it.id == left }.isPinned)
+        assertTrue(before.first { it.id == right }.isPinned)
+        assertEquals(right, before.first { it.id == left }.splitRightTabId)
+        tabs.pin(left)
+        assertEquals(before, db.browserDao().tabs(space))
+    }
 }

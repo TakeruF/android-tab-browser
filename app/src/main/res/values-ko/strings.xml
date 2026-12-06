@@ -488,4 +488,12 @@
     <string name="ui_show_copied_text">복사한 텍스트 표시</string>
     <string name="ui_hide_copied_text">복사한 텍스트 숨기기</string>
     <string name="ui_clipboard_no_content">클립보드에 사용할 수 있는 텍스트나 웹 링크가 없습니다</string>
+    <string name="ui_add_shortcut">추가</string>
+    <string name="ui_edit_shortcuts">편집</string>
+    <string name="ui_add_favorite">즐겨찾기 추가</string>
+    <string name="ui_manage_favorites">즐겨찾기 편집</string>
+    <string name="ui_manage_pinned_tabs">고정 탭 편집</string>
+    <string name="ui_enter_favorite_url">URL 입력</string>
+    <string name="ui_no_shortcut_tabs">추가할 수 있는 탭이 없습니다. 먼저 웹사이트를 여세요.</string>
+    <string name="ui_favorites_limit">즐겨찾기는 최대 12개까지 추가할 수 있습니다</string>
 </resources>

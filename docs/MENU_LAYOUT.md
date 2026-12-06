@@ -3,6 +3,9 @@
 Other app surfaces share the same compact-view preference for
 [input-aware UI spacing](UI_DENSITY.md).
 
+Touch Pin/Unpin actions and Settings switches use brief platform
+[haptic feedback](HAPTICS.md). Ordinary menu opening and navigation stay quiet.
+
 App-owned Compose menus share `NagiOverflowMenu` and `NagiOverflowMenuItem`.
 This covers page actions, tabs, Spaces, Favorites, search-engine defaults,
 blocking controls, translation options, translation language selection, Theme

@@ -490,4 +490,12 @@
     <string name="ui_show_copied_text">Afficher le texte copié</string>
     <string name="ui_hide_copied_text">Masquer le texte copié</string>
     <string name="ui_clipboard_no_content">Aucun texte ni lien Web utilisable dans le presse-papiers</string>
+    <string name="ui_add_shortcut">Ajouter</string>
+    <string name="ui_edit_shortcuts">Modifier</string>
+    <string name="ui_add_favorite">Ajouter un favori</string>
+    <string name="ui_manage_favorites">Modifier les favoris</string>
+    <string name="ui_manage_pinned_tabs">Modifier les onglets épinglés</string>
+    <string name="ui_enter_favorite_url">Saisir une URL</string>
+    <string name="ui_no_shortcut_tabs">Aucun onglet disponible. Ouvrez d’abord un site Web.</string>
+    <string name="ui_favorites_limit">Vous pouvez ajouter jusqu’à 12 favoris</string>
 </resources>

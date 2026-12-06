@@ -13,6 +13,20 @@ actions also open the menu. Editing opens a dialog with the existing name and UR
 Cancel dismisses the draft; Save updates the existing entry. Draft text survives
 Activity recreation while the editor remains open.
 
+The phone home also has visible **Add** and **Edit** controls beside the Favorites
+heading, directly below search without an extra spacer. Add a Favorite by entering a name/HTTP(S) URL or choosing
+an open page from the current Space. Saving an open page copies a shortcut without
+closing, moving or reloading the tab or its saved Split pair. Duplicate normalized
+URLs are rejected and the existing 12-Favorite limit is retained. Validation and
+insertion occur together in a Room transaction. Manual-entry drafts survive
+Activity recreation.
+
+Edit opens a list with named edit/remove controls for Favorites.
+The heading and Add control remain when the section is empty, so deleting the
+last Favorite does not remove the creation path. Wide sidebars and empty-search
+tiles retain their existing presentation. Long-press actions and hold/drag
+reordering remain available as before; management does not require those gestures.
+
 Names must contain non-whitespace text. URLs use the browser's existing HTTP(S)
 normalizer, including adding `https://` to a scheme-less address. Invalid URLs
 and URLs already assigned to another Favorite disable Save. Validation also runs
@@ -26,10 +40,11 @@ menu, cancel/save, validation, draft restoration and opening the edited URL in a
 real WebView against `FixtureServer`, at phone/dark and tablet/light widths.
 Use a dedicated QA emulator following [VALIDATION.md](VALIDATION.md).
 
-The current Space's pinned tabs follow Favorites in the same three-column layout
-on phones. Selecting one resumes its existing session rather than creating a
-tab. Their menus retain Unpin, Add to favorites and Close. The tab sheet still
-lists every open tab, including pinned tabs, with their existing close and drag
+The phone home omits the pinned section. The current Space's pinned tabs instead
+appear first in the tab sheet, with a small pin marker and no extra heading.
+Selecting one resumes its existing session rather than creating a tab. Tap its
+favicon for Pin/Unpin; pinning leaves the current selection and saved Split
+grouping intact. The tab sheet lists every open tab with its existing close and drag
 actions. Its old persistent Favorites/Pinned section headers and empty hints
 are omitted; pin/Favorite conversion targets appear while dragging a tab.
 Wide sidebars keep their existing layout and drag destinations.

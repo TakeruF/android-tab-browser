@@ -488,4 +488,12 @@
     <string name="ui_show_copied_text">显示复制的文字</string>
     <string name="ui_hide_copied_text">隐藏复制的文字</string>
     <string name="ui_clipboard_no_content">剪贴板中没有可用的文字或网页链接</string>
+    <string name="ui_add_shortcut">添加</string>
+    <string name="ui_edit_shortcuts">编辑</string>
+    <string name="ui_add_favorite">添加收藏</string>
+    <string name="ui_manage_favorites">编辑收藏</string>
+    <string name="ui_manage_pinned_tabs">编辑固定标签页</string>
+    <string name="ui_enter_favorite_url">输入网址</string>
+    <string name="ui_no_shortcut_tabs">没有可添加的标签页，请先打开一个网站。</string>
+    <string name="ui_favorites_limit">最多可添加12个收藏</string>
 </resources>

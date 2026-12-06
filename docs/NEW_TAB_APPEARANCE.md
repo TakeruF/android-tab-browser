@@ -5,17 +5,29 @@ Changes apply immediately; Done closes the editor. A live preview shows the
 chosen background behind a search field, using the same readable surface as
 the new-tab page.
 
-The search field itself stays at the page area's horizontal and vertical center,
-independently of Favorite, pinned-tab or resume-link counts. Shortcuts occupy a
-separate scrollable area below it, leaving the field fixed while that area scrolls.
+The search field starts at the page area's horizontal and vertical center,
+independently of Favorite, pinned-tab or resume-link counts. It scrolls upward
+with the shortcuts in a full-page viewport, and returns to the center when the
+page is scrolled back to the start. No internal bands clip or fade the content
+around search or the palette, including on gradient/photo backgrounds. The
+palette button stays in front at the bottom right. Bottom padding lets every
+shortcut and management control scroll clear of that button.
 
-Below 600dp, shared Favorites appear under that search field in three columns,
-followed by the current Space's pinned tabs. The default three Favorites form
+Below 600dp, shared Favorites appear directly under that search field in three
+columns, without the extra 16/24dp gap. The default three Favorites form
 one row, with a favicon and name on each short tile. Hold a tile for actions;
 there is no visible ellipsis button. More entries wrap
-and the page scrolls above the palette control. Saved unpinned Split-member
+and the page scrolls beside the palette. Bottom content padding lets the
+last row scroll clear of the palette. Pinned tabs are shown first in the phone
+tab sheet with a small pin marker; the home has no pinned heading, tiles or
+empty controls. Saved unpinned Split-member
 resume links remain available individually. Wide new-tab pages retain their
 existing pinned/Split resume list and sidebar. See [Favorites](FAVORITES.md).
+
+The phone Favorites heading provides Add and Edit actions. Favorites can be added
+by URL or copied from an open page. The management list exposes editing/removal
+without a long press. The empty section retains Add. These controls occupy the scrollable
+shortcut area and do not change the search field's initial centered position.
 
 Default, Solid color, Gradient and Photo are arranged as two-column options
 with small background samples, a selected border and a check. Solid color and

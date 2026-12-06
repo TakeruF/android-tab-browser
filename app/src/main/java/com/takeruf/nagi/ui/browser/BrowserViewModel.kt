@@ -111,6 +111,9 @@ class BrowserViewModel(private val container: AppContainer) : ViewModel() {
     fun selectSpace(id: String) = action { container.spaces.select(id) }
     fun removeBookmark(id: String) = action { container.library.removeBookmark(id) }
     fun editFavorite(id: String, title: String, url: String) = action { container.library.editFavorite(id, title, url) }
+    fun addFavorite(title: String, url: String) = action { container.library.addFavorite(title, url) }
+    fun saveTabFavorite(id: String) = action { container.library.addFavoriteFromTab(id) }
+    fun pinTab(id: String) = action { container.tabs.pin(id) }
     fun clearHistory() = action { container.library.clearHistory() }
     fun deleteHistory(id: Long) = action { state.value.currentSpace?.let { container.library.deleteHistory(id, it.id) } }
     fun importNewTabPhoto(uri: android.net.Uri) {

@@ -49,11 +49,9 @@ import com.takeruf.nagi.ui.theme.themeColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
@@ -111,7 +109,6 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
         }
     }
     var mouseInput by remember { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
     val spacesEnabled = state.settings.spacesEnabled
     var spaceSwitcherExpanded by remember(collapsed, spacesEnabled) { mutableStateOf(false) }
     val spaces = if (spacesEnabled) state.workspace.spaces else listOfNotNull(state.currentSpace)
@@ -257,7 +254,7 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                 }
             }
         }
-        .sidebarDragHost(drag, { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, { drop() })) {
+        .sidebarDragHost(drag, {}, { drop() })) {
         Column(panelSize.padding(horizontal = if (collapsed) 8.dp else 12.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 // The panel glyph fills its whole frame, so it is drawn smaller to look the same size
@@ -383,7 +380,7 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                     }
                     val list = rememberLazyListState()
                     var viewport by remember { mutableStateOf(Rect.Zero) }
-                    // Phone sheets list every open tab; shortcuts live below the phone search fields.
+                    // Phone sheets keep pinned pages first, without a separate section header.
                     val pinnedTabs = listedTabs.filter { it.isPinned }
                     val openTabs = if (overlay) pinnedTabs + listedTabs.filterNot { it.isPinned } else listedTabs.filterNot { it.isPinned }
                     val selectedId = state.activeTab?.id
@@ -729,6 +726,7 @@ private fun TabRow(tab: BrowserTab, state: BrowserUiState, vm: BrowserViewModel,
     modifier: Modifier = Modifier, compact: Boolean = false, selectedOverride: Boolean? = null, suspended: Boolean = false,
     replacementRight: Boolean? = null, largeTouchTargets: Boolean = false, splitEnabled: Boolean = true) {
     val strings = rememberNagiStrings()
+    val haptics = rememberNagiHaptics()
     var menu by remember { mutableStateOf(false) }
     val dimensions = LocalNagiUiDimensions.current
     val actionSize = if (largeTouchTargets) 48.dp else if (dimensions.compact) dimensions.controlSize else 40.dp
@@ -764,9 +762,10 @@ private fun TabRow(tab: BrowserTab, state: BrowserUiState, vm: BrowserViewModel,
                     add(CustomAccessibilityAction(strings(if (tab.isPinned) R.string.ui_unpin_tab else R.string.ui_pin_tab)) { vm.togglePin(tab.id); true })
                     if (tab.url != "about:blank") add(CustomAccessibilityAction(strings(R.string.ui_add_to_favorites)) { vm.favoriteTab(tab.id); true })
                 } }, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).semantics { contentDescription = strings(R.string.ui_drag_1_s, strings.tabTitle(tab)) }
+            Box(Modifier.size(if (largeTouchTargets) 48.dp else 40.dp).semantics { contentDescription = strings(R.string.ui_drag_1_s, strings.tabTitle(tab)) }
                 .sidebarDraggable(drag, item, immediate = true)
-                .then(if (compact) Modifier.clickable { menu = true } else Modifier), contentAlignment = Alignment.Center) {
+                .then(if (compact || largeTouchTargets) Modifier.testTag("tab-actions-${tab.id}")
+                    .clickable(onClickLabel = strings(R.string.ui_show_actions)) { menu = true } else Modifier), contentAlignment = Alignment.Center) {
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else if (tab.url == "about:blank") Icon(NagiIcons.House, strings(R.string.ui_new_tab_home), Modifier.size(20.dp), tint = contentColor)
                 else Favicon(tab.faviconUrl, siteUrl = tab.url)
             }
@@ -774,11 +773,20 @@ private fun TabRow(tab: BrowserTab, state: BrowserUiState, vm: BrowserViewModel,
             Text(strings.tabTitle(tab), color = contentColor, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(end = if (compact) 8.dp else 0.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (largeTouchTargets && tab.isPinned) Icon(NagiIcons.Pin, strings(R.string.ui_pinned_tab),
-                Modifier.padding(horizontal = 4.dp).size(14.dp), tint = contentColor)
+                Modifier.padding(horizontal = 4.dp).size(14.dp).testTag("tab-pinned-${tab.id}"), tint = contentColor)
             if (suspended) Text("zZ", style = MaterialTheme.typography.labelSmall, color = palette.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = strings(R.string.ui_tab_suspended) })
             Box {
                 NagiOverflowMenu(menu, { menu = false }) {
+                    if (largeTouchTargets) NagiOverflowMenuItem(
+                        leadingIcon = { Icon(if (tab.isPinned) NagiIcons.PinOff else NagiIcons.Pin, null) },
+                        text = { Text(strings(if (tab.isPinned) R.string.ui_unpin_tab else R.string.ui_pin_tab)) },
+                        modifier = Modifier.testTag("tab-toggle-pin-${tab.id}").hapticToggleInput(haptics),
+                        onClick = {
+                            if (tab.isPinned) vm.togglePin(tab.id) else vm.pinTab(tab.id)
+                            haptics.toggle(!tab.isPinned)
+                            menu = false
+                        })
                     if (splitEnabled) NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Columns2, null) }, text = { Text(strings(R.string.ui_open_in_right_pane)) }, onClick = { onSplit(); menu = false })
                     state.workspace.spaces.filter { state.settings.spacesEnabled && it.id != tab.spaceId }.forEach { space ->
                         NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.ArrowForward, null) }, text = { Text(strings(R.string.ui_move_to_1_s, strings.spaceName(space))) }, onClick = { vm.moveTab(tab.id, space.id); menu = false })

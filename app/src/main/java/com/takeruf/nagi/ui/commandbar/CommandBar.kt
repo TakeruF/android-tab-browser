@@ -168,7 +168,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     LaunchedEffect(query, selected, suggestionCount, hasPhoneShortcuts) {
         if (suggestionCount > 0 && selected >= 0) {
             val row = selected.coerceIn(0, suggestionCount - 1)
-            list.scrollToItem(row + if (hasPhoneShortcuts && row >= copiedLinkOffset) 1 else 0)
+            list.scrollToItem(row + if (hasPhoneShortcuts) 1 else 0)
         }
     }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -327,19 +327,19 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                 if (!bottomSearchBar) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (hasSuggestions) LazyColumn(state = list, modifier = Modifier.weight(1f, fill = false).testTag("command-suggestions"),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = if (compactSuggestions) 4.dp else 8.dp)) {
-                    if (hasCopiedLink) item(key = "clipboard") {
-                        CopiedLinkRow(copiedLink.revealedContent, copiedLink.isLink, selected == 0, compactSuggestions, phoneFullscreen,
-                            onOpen = openCopiedLink, onToggle = {
-                                if (!copiedLink.toggleReveal()) Toast.makeText(context,
-                                    strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
-                            })
-                    }
                     if (hasPhoneShortcuts) item(key = "phone-shortcuts") {
                         Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                             PhoneShortcuts(phoneFavorites, phonePinned,
                                 phoneShortcutActions ?: PhoneShortcutActions(openFavorite = { onExecute(SuggestionAction.Navigate(it)) }),
                                 onSelectTab = { onExecute(SuggestionAction.SelectTab(it)) }, selectedTabId = space?.activeTabId)
                         }
+                    }
+                    if (hasCopiedLink) item(key = "clipboard") {
+                        CopiedLinkRow(copiedLink.revealedContent, copiedLink.isLink, selected == 0, compactSuggestions, phoneFullscreen,
+                            onOpen = openCopiedLink, onToggle = {
+                                if (!copiedLink.toggleReveal()) Toast.makeText(context,
+                                    strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
+                            })
                     }
                     itemsIndexed(suggestions, key = { _, item -> item.id }) { index, item ->
                         val active = selected == index + copiedLinkOffset

@@ -48,7 +48,7 @@ Category headings, engine keywords, trailing hints and the bottom
 keyboard guide are omitted. The close control uses an accessible X icon on
 both compact and wide windows; Escape and keyboard navigation still work.
 
-In phone windows below 600dp, empty input also shows shared Favorite tiles in
+In phone windows below 600dp, empty input starts with shared Favorite tiles in
 three columns, followed by the current Space's pinned tabs in the same layout.
 The default three Favorites form one row; additional entries wrap and scroll.
 Search and URLs controls Favorites, and Open tabs controls pinned tiles. Pinned
@@ -99,9 +99,11 @@ right click. Plain cursor placement and active IME composition do not request
 it; a new input gesture or changed selection cancels a queued request.
 See [selection menus](MENU_LAYOUT.md#page-text-selection).
 
-With empty input, **Copied text** or **Copied link** appears first when Search
-and URLs is enabled and clipboard metadata indicates text or a URI. It initially
-shows only a search/globe icon and label. The eye button reads the current
+With empty input, **Copied text** or **Copied link** appears below the phone
+shortcut block, before the ordinary suggestion rows, when Search and URLs is
+enabled and clipboard metadata indicates text or a URI. Without phone shortcuts,
+it remains the first suggestion. It initially shows only a search/globe icon
+and label. The eye button reads the current
 clipboard, reveals its text or address, and changes to a hide button. Unclassified
 plain text starts with the text label; after an explicit read, a valid web URL
 uses the link label. Revealing keeps the editor focused and does not paste,
@@ -127,8 +129,10 @@ in workspace data, preferences or saved editor state.
 
 The clipboard row starts without keyboard selection, so Go/Enter on the empty
 editor does not open or search it automatically. Use arrow keys to select it before Enter,
-or tap the row. CJK composition guards still apply. Both Command Bar layouts and
-all compact-spacing modes use the existing suggestion density.
+or tap the row. Arrow selection scrolls to the clipboard row beneath even a long
+Favorite grid, without reading it until activation. CJK composition guards still
+apply. Both Command Bar layouts and all compact-spacing modes use the existing
+suggestion density.
 
 Settings → Command Bar controls which suggestions appear:
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 internal data class NewTabShortcut(val tab: BrowserTab, val rightTab: BrowserTab? = null)
 
@@ -82,11 +83,17 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
         val compact = compactWindow || maxWidth < 320.dp
         val dimensions = LocalNagiUiDimensions.current
         val resumeShortcuts = if (compactWindow) shortcuts.filterNot { it.tab.isPinned } else shortcuts
-        val phoneShortcuts = compactWindow && (favorites.isNotEmpty() || pinnedTabs.isNotEmpty())
+        val phoneShortcuts = compactWindow
         val hasShortcuts = phoneShortcuts || resumeShortcuts.isNotEmpty()
         val content = Modifier.padding(horizontal = dimensions.gutter(!compact)).widthIn(max = 440.dp).fillMaxWidth()
-        // Center the field itself, independently of the amount of content below it.
-        Box(Modifier.align(Alignment.Center).then(content)) {
+        val searchTop = ((maxHeight - dimensions.toolbarHeight) / 2).coerceAtLeast(0.dp)
+        val shortcutScroll = rememberScrollState()
+        // The initial padding centers search at rest. It scrolls with the content;
+        // the viewport covers the full page, with no masking bands or alpha fades.
+        Column(Modifier.align(Alignment.TopCenter).then(content).fillMaxHeight()
+            .testTag("new-tab-shortcuts-scroll").verticalScroll(shortcutScroll)
+            .padding(top = searchTop, bottom = 80.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
             Surface(onClick = onSearch, modifier = Modifier.testTag("new-tab-search")
                 .onGloballyPositioned { onSearchBounds(it.boundsInWindow()) },
                 shape = NagiShapes.Pill, color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -98,14 +105,9 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
                     if (!compact && hardwareKeyboardConnected()) Text("Ctrl L", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-        val shortcutsTop = (maxHeight + dimensions.toolbarHeight) / 2 + if (dimensions.compact) 16.dp else 24.dp
-        if (hasShortcuts && shortcutsTop < maxHeight) Column(Modifier.align(Alignment.TopCenter)
-            .padding(top = shortcutsTop).then(content).fillMaxHeight().verticalScroll(rememberScrollState())
-            .padding(bottom = if (dimensions.compact) 48.dp else 64.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+            if (hasShortcuts && !phoneShortcuts) Spacer(Modifier.height(if (dimensions.compact) 16.dp else 24.dp))
             if (phoneShortcuts) {
-                PhoneShortcuts(favorites, pinnedTabs, phoneShortcutActions, onResumeTab)
+                PhoneShortcuts(favorites, pinnedTabs, phoneShortcutActions, onResumeTab, showManagement = true, showPinned = false)
             }
             if (resumeShortcuts.isNotEmpty()) {
                 if (phoneShortcuts) Spacer(Modifier.height(if (dimensions.compact) 16.dp else 24.dp))
@@ -140,7 +142,7 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
                 }
             }
         }
-        FilledTonalIconButton(onClick = onCustomize, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        FilledTonalIconButton(onClick = onCustomize, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).zIndex(2f)
             .testTag("customize-new-tab")) {
             Icon(NagiIcons.Palette, strings(R.string.ui_new_tab_background))
         }
