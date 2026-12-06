@@ -1,95 +1,113 @@
-# Nagi 1.7.2 verification
+# Nagi 1.7.2 / code 31 verification
 
-Observed on **2026-12-06 15:48:11 JST**: production **1.7.2 / code 30 is DRAFT**.
-The exact signed bundle was accepted, validated and saved with six-language
-notes. Independent readback matched its digest, all notes, 177 production
-countries, store listings and other tracks. **Review submission, rollout and
-public availability are not confirmed.** Code 29 / 1.7.1 is PUBLISHED.
+**1.7.2 / code 31 is IN_REVIEW**, independently observed on **2026-12-06 17:40:28 JST**.
+The exact signed bundle was accepted, saved with the approved notes, validated
+and submitted for **100% production rollout**. Public 1.7.2 availability is not yet confirmed.
+The user explicitly requested publication with the five Japanese points below;
+the earlier authorization block for code 30 no longer applies to this request.
 
-## Source and artifacts
+## Source and artifact identity
 
-- Binary source: `685dd8f9eb1fbab881b2354c91009a1e55adfbf2`; immutable tag `v1.7.2`.
-- Source PR: [#23](https://github.com/TakeruF/android-tab-browser/pull/23).
-- Built from a clean isolated worktree based on current `origin/main`; changes
-  were split into phone/icons, links/downloads and current-page/search commits.
-- AAB SHA-256: `a6ce5fdb7760cb4aaecebb393c6da4c8bd2c961f94fc5af2f2786a3fdcf72101`.
-- Local signed QA APK SHA-256: `5ae7c5d7eb4bcaa57dcbc105b2cd5587035508affb62fc70e8a70811245be56d`.
-- Package `com.takeruf.nagi`; version 1.7.2/code 30; minSdk 26, targetSdk 36;
-  non-debuggable. Bundletool validation, AAB/APK signatures and zip alignment pass.
-- Accepted code-29 baseline AAB matches its live Play digest. Upload certificate
-  SHA-256 remains `a36f6aa66c975c3fc2d2b2d4c424dbb911cbef08b4e16532eba82acd6d7468cc`.
-  Play's app-signing certificate differs; no signing keys were changed.
-- Permissions/device declarations match 1.7.1. No debug IME/autofill/passkey
-  providers, legacy APK updater or install permission are present. Bundled
-  notices match source. Bundle config and native ELF/ZIP alignment pass the
-  16KB packaging checks; 16KB runtime execution was not tested.
+- Binary source: `0072ba659f411c0e08b758e3e77dfa6e3b424208`; immutable tag `v1.7.2-code31`.
+- Source PR: [#26](https://github.com/TakeruF/android-tab-browser/pull/26).
+- Base: latest main including address-entry order and equal-height refinements.
+  The original dirty development checkout remains unchanged.
+- AAB SHA-256: `eb7a060a887fb78d3388b81ceb061f46d632393e673354feaff814a6ee659142` (74285053 bytes).
+- Local signed QA APK SHA-256: `f8ca02d32bec3d548de90810679565bb6fb229a82d97cf6aa95cb8ed72832793` (84606146 bytes).
+- Package `com.takeruf.nagi`, 1.7.2/code31, minSdk26/targetSdk36, non-debuggable.
+- Bundletool validation, AAB/APK signatures, ZIP alignment and bundled notice
+  identity pass. Permissions/device declarations match the published 1.7.1
+  baseline. No debug IME/autofill/passkey providers, legacy installer or update
+  transport is in the Release manifest.
+- Accepted code-30 digest matches its saved signed bundle; the new accepted code31
+  digest exactly matches this clean-source AAB. Upload certificate SHA-256 remains
+  `a36f6aa66c975c3fc2d2b2d4c424dbb911cbef08b4e16532eba82acd6d7468cc`.
+  Play-generated baseline APKs use a different app-signing role; no key was changed.
+- Bundle config and native ELF/ZIP alignment pass the 16KB packaging checks.
+  This does not establish 16KB runtime execution.
 
-## Candidate checks
+The existing `v1.7.2` remains on the earlier accepted code-30 draft source. It
+was not moved. Code31 supersedes that production draft; the historical record
+is retained in [code-30 verification](RELEASE_1.7.2_CODE30_VERIFICATION.md).
 
-JDK 17 / SDK 36, included Gradle Wrapper, no parallel tasks:
+## Checks on the selected clean source
+
+JDK17, Android SDK36, included Wrapper, no parallel Gradle tasks:
 
 ```sh
 ./gradlew :app:testPlayDebugUnitTest :app:lintPlayDebug :app:lintPlayRelease :app:assemblePlayDebug :app:assemblePlayDebugAndroidTest --no-parallel -PnagiSideBySide=true
 ./gradlew :app:bundlePlayRelease :app:assemblePlayRelease --no-parallel
 ```
 
-All **353 JVM tests** pass, with no failures/errors/skips. Debug/Release lint
-passes with **0 errors and 98/97 warnings**. Both QA APKs and signed Release
-artifacts build successfully. Query repository, suggestion and exported v4 → v5
-migration cases cover scope, caps, ordering, exact destinations, deletion and
-existing workspace preservation.
+All **358 JVM tests** pass, with zero failures/errors/skips. Debug/Release lint
+passes with **0 errors, 98/97 warnings**. QA/test and signed artifacts build.
+Exported Room v4 → v5 migration coverage preserves existing workspace records;
+there is no destructive migration and the database remains `orbit.db`.
 
-On dedicated API-36 `emulator-5588`, WebView 133.0.6943.137, **25 distinct selected
-UI cases passed** on the clean-source 1.7.2/code-30 `.preview` build. The first
-batch ran 24 and passed 23: the existing home-search motion test observed screen
-bottom 1592 versus panel bottom 1495. That unchanged test passed on focused
-rerun, together with the Android web-search case missed by the first selector's
-incorrect method name. The transient coordinate mismatch's root cause is not
-established; the initial failure is retained. The earlier matching development
-source also passed all 25 together. This is not a full connected-suite result.
+Dedicated API36 `emulator-5588`, WebView133.0.6943.137: **28 selected standard-font
+UI cases** pass together, plus **two additional geometry cases at font scale1.5**.
+They cover current-page sharing/copying, address provenance, related visits before
+recent searches, equal row sizes, private exclusion, repeat/edit/remove, layouts,
+real native selection, Japanese/Chinese/Korean composition and Android web-search
+delivery. The inspected development revisions and retained failures leading to
+the final geometry are documented in [validation](VALIDATION.md). This final
+code31 run has no failures or skips. It is not the full connected-device suite.
 
-Native phone top/light, bottom/dark, copied feedback, home recent searches and
-wide Split/right-pane/dark screenshots were inspected. Selected tests cover
-actual address-entry provenance, copy/share intents without source navigation,
-hiding actions after edits/composition, private exclusion, search persistence,
-repeat/edit/remove, native selection menus and Japanese/Chinese/Korean IME.
-Earlier matching native-download/icon inputs passed 32 focused download cases
-and 7 icon cases; the supplied live Box ZIP result and limits are recorded in
-[validation](VALIDATION.md).
+Native download/popup and manifest inputs are byte-identical to the earlier
+code-30 source whose local one-use fixtures and supplied live Box ZIP were
+verified; those earlier runtime results are not relabeled as fresh code31 live
+provider checks. No production host exception was added for Box.
 
-## Signed in-place update
+## Signed update and native UI
 
-The dedicated QA device had no normal package initially. The verified saved
-signed 1.7.1/code-29 APK was installed as a synthetic baseline without clearing
-any app data. One local fixture request seeded Cookie/localStorage. The actual
-signed 1.7.2/code-30 APK then updated it with `adb install -r`.
+The existing signed code30 QA installation, UID and APK digest were verified
+before updating. Its fixture page, Cookie and localStorage already existed from
+the earlier run. No app was uninstalled, no data was cleared, and the fixture
+seed URL was requested **zero times** in this run.
 
-UID, selected fixture tab, all five custom Command Bar choices, bottom-search
-setting, Cookie and localStorage survived the update and cold restart. The
-installed code-30 APK hash matches the verified signed artifact; the seed URL
-was requested exactly once. This checks local signed APKs, not Play-delivered
-installation or a physical device. Only this task's server/reverse/emulator
-were stopped; original 1080×2400 size and existing 320dpi override were retained.
+`adb install -r` updated the actual non-debuggable package from code30 to31.
+The selected fixture page, UID, five custom Command Bar choices, bottom-search
+setting, Cookie and localStorage survived update and cold restart. The installed
+APK hash equals the signed QA artifact above. A native smoke check on that signed
+APK then confirmed current-page Share/Copy with search suggestions disabled,
+exercised Copy, hid actions after editing, and retained the source document.
+No share target was selected or message sent.
 
-## Store state and remaining action
+This is a local signed code30 →31 check, not direct signed code29 →31, a
+Play-delivered update or a physical-device test. The full Room migration chain
+was tested separately. All QA display/font settings were restored; only the task's
+server, reverse and emulator were stopped, with app data and old fixtures retained.
 
-Live preflight found highest uploaded code **29** across bundles, APKs and every
-track. Code 30 was accepted with the exact AAB digest above. The saved production
-draft has the [canonical six notes](play-store/release-notes-1.7.2.txt), each under
-500 characters. Independent readback verified unchanged countries, listings and
-other tracks, and official lifecycle **DRAFT**. GitHub has a source-only draft
-with no binary assets. Console UI/managed-publishing controls were not inspected.
+## Approved release notes and Play state
 
-Automatic approval review rejected the attempted **review submission and 100%
-production rollout** because explicit authorization for those actions was not
-established. The command was not executed. The next action is explicit user
-approval to submit this saved code-30 draft for review and request 100% rollout.
-Do not describe the saved draft as submitted or publicly available.
+Japanese text is byte-for-byte equal to the user's five sentences:
 
-Opaque/cookie-bearing one-use endpoints remain a download compatibility limit;
-the physical ColorOS Xiaobu QR chooser and the older combined icon theme/Split/
-recreation test remain unverified/incomplete. See [validation](VALIDATION.md).
+- アドレスバーから現在のページを共有・リンクコピーできるようになりました。
+- ホームやアドレスバーから最近の検索履歴を開けるようになりました。
+- アドレスバーの候補表示と、スマートフォンのホーム画面・お気に入り・固定タブの操作を改善しました。
+- 外部リンクの安定性と、他のアプリからリンクを開く際の互換性を改善しました。
+- ダウンロード処理とファイル名の表示を改善しました。
 
-Compact build, signature, runtime, failed/retry UI and Play readback evidence is
-kept in ignored `artifacts/1.7.2-20261206/`. The original dirty development work
-was preserved byte-for-byte across all 73 snapshotted paths.
+All six locale blocks contain equivalent five-point content and are within
+500 characters. The icon-flicker item is omitted from public notes as requested;
+its implementation remains included in source. Exact saved and submitted blocks
+match [the canonical file](play-store/release-notes-1.7.2.txt).
+
+Live preflight found maximum code30 across bundles/APKs/all tracks. Code31 was
+accepted, saved as production draft and independently reread. Submission uses
+`changesInReviewBehavior=ERROR_IF_IN_REVIEW`; no other review was cancelled.
+Independent final readback matches the accepted digest, canonical notes, all
+177 countries, store listings and other tracks, with 100% requested and lifecycle
+**IN_REVIEW**. Public 1.7.2 availability is not yet confirmed. Console UI and current managed-publishing controls
+were not inspected. GitHub remains a source-only draft without binary assets.
+
+## Limits and retained evidence
+
+Opaque/cookie-bearing one-use download endpoints remain a compatibility limit.
+The physical ColorOS Xiaobu QR chooser, full physical-device suite and old combined
+system-theme/Split/recreation icon case remain unverified/incomplete. These are
+separate from the passing focused cases. The earlier source checkout's 73
+snapshotted dirty paths remain byte-identical.
+
+Compact source, build, signatures, screenshots, signed update/smoke and official
+Play readback records are in ignored `artifacts/1.7.2-publish-20261206/`.

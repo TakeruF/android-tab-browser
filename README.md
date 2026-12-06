@@ -19,8 +19,8 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 Version 1.7.2 adds current-page sharing and link copying in the address field,
 Space-specific recent searches, and phone shortcut improvements. It also
 improves external links, downloads and icon refresh continuity. The verified
-Play upload is saved as a production draft; review submission and public
-availability are not confirmed. See
+code31 bundle is submitted for 100% production rollout and is IN_REVIEW.
+Public 1.7.2 availability is not yet confirmed. See
 [1.7.2 notes](docs/releases/1.7.2.md).
 
 Version 1.7.1 improves stuttering during scrolling. Google Play publication

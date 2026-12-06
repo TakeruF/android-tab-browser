@@ -1,48 +1,42 @@
 <en-US>
 Share or copy the current page link from the address bar.
 Access recent searches from home or the address bar.
-Improved external-link stability, downloads and filename display.
-Reduced icon flicker during refresh.
-Improved phone Favorites controls and layout.
-Improved link compatibility with other apps.
+Improved address-bar suggestions and phone home, Favorites and pinned-tab controls.
+Improved external-link stability and compatibility when opening links from other apps.
+Improved downloads and filename display.
 </en-US>
 <es-ES>
 Comparte o copia el enlace de la página actual desde la barra de direcciones.
 Accede a búsquedas recientes desde el inicio o la barra de direcciones.
-Mejoramos la estabilidad de enlaces externos, las descargas y los nombres de archivo.
-Reducimos el parpadeo de los iconos al actualizarse.
-Mejoramos los controles y el diseño de Favoritos en móviles.
-Mejoramos la compatibilidad de enlaces con otras aplicaciones.
+Mejoramos las sugerencias y el inicio, los favoritos y las pestañas fijadas en móviles.
+Mejoramos la estabilidad de los enlaces externos y su apertura desde otras aplicaciones.
+Mejoramos las descargas y los nombres de archivo.
 </es-ES>
 <fr-FR>
-Partagez ou copiez le lien de la page depuis la barre d’adresse.
+Partagez ou copiez le lien de la page actuelle depuis la barre d’adresse.
 Retrouvez vos recherches récentes depuis l’accueil ou la barre d’adresse.
-Stabilité des liens externes, téléchargements et noms de fichiers améliorés.
-Réduction du scintillement des icônes lors de leur actualisation.
-Commandes et disposition des favoris améliorées sur téléphone.
-Meilleure compatibilité des liens avec les autres applications.
+Amélioration des suggestions et, sur téléphone, de l’accueil, des favoris et des onglets épinglés.
+Amélioration de la stabilité des liens externes et de leur ouverture depuis d’autres applications.
+Amélioration des téléchargements et de l’affichage des noms de fichiers.
 </fr-FR>
 <ja-JP>
 アドレスバーから現在のページを共有・リンクコピーできるようになりました。
 ホームやアドレスバーから最近の検索履歴を開けるようになりました。
-外部リンクの安定性、ダウンロード処理、ファイル名の表示を改善しました。
-アイコン更新時のちらつきを抑えました。
-スマートフォンのホーム画面と、お気に入り・固定タブの操作を改善しました。
-他のアプリからリンクを開く際の互換性を改善しました。
+アドレスバーの候補表示と、スマートフォンのホーム画面・お気に入り・固定タブの操作を改善しました。
+外部リンクの安定性と、他のアプリからリンクを開く際の互換性を改善しました。
+ダウンロード処理とファイル名の表示を改善しました。
 </ja-JP>
 <zh-CN>
 现在可从地址栏分享或复制当前页面的链接。
 现在可从主页或地址栏查看最近的搜索记录。
-改进了外部链接的稳定性、文件下载和文件名显示。
-减少了图标刷新时的闪烁。
-改进了手机主页、收藏和固定标签页的操作。
-提升了从其他应用打开链接时的兼容性。
+改进了地址栏建议的显示，以及手机主页、收藏和固定标签页的操作。
+提升了外部链接的稳定性及从其他应用打开链接时的兼容性。
+改进了文件下载和文件名显示。
 </zh-CN>
 <ko-KR>
 주소창에서 현재 페이지 링크를 공유하거나 복사할 수 있습니다.
 홈이나 주소창에서 최근 검색 기록을 확인할 수 있습니다.
-외부 링크 안정성, 다운로드 및 파일 이름 표시를 개선했습니다.
-아이콘을 새로 고칠 때의 깜박임을 줄였습니다.
-휴대전화의 홈 화면과 즐겨찾기·고정 탭 조작을 개선했습니다.
-다른 앱에서 링크를 열 때의 호환성을 개선했습니다.
+주소창 추천 표시와 휴대전화의 홈 화면·즐겨찾기·고정 탭 조작을 개선했습니다.
+외부 링크 안정성과 다른 앱에서 링크를 열 때의 호환성을 개선했습니다.
+다운로드 처리와 파일 이름 표시를 개선했습니다.
 </ko-KR>
