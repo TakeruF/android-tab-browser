@@ -128,9 +128,15 @@ class CommandBarDropdownUiTest {
     }
 
     private fun assertPhoneScreen(hasSuggestions: Boolean = true) {
-        val screen = bounds("command-phone-screen")
-        val row = bounds("command-input-row")
-        val panel = bounds("command-panel")
+        // Each semantics fetch may idle across a native IME-animation frame.
+        // Read geometry together on Main so this compares a single layout.
+        val tags = listOf("command-phone-screen", "command-input-row", "command-panel") +
+            if (hasSuggestions) listOf("command-suggestions") else emptyList()
+        val nodes = tags.associateWith { compose.onNodeWithTag(it).fetchSemanticsNode() }
+        val frame = compose.runOnIdle { nodes.mapValues { it.value.boundsInWindow } }
+        val screen = frame.getValue("command-phone-screen")
+        val row = frame.getValue("command-input-row")
+        val panel = frame.getValue("command-panel")
         assertEquals("The phone panel fills the safe viewport", screen.left, panel.left, density)
         assertEquals(screen.top, panel.top, density)
         assertEquals(screen.right, panel.right, density)
@@ -139,7 +145,7 @@ class CommandBarDropdownUiTest {
         assertEquals(screen.left + 8 * density, row.left, density)
         assertEquals(screen.right - 8 * density, row.right, density)
         assertEquals("Touch input keeps its 48dp height", 48 * density, row.height, density)
-        if (hasSuggestions) assertTrue("Phone results follow the input", bounds("command-suggestions").top >= row.bottom)
+        if (hasSuggestions) assertTrue("Phone results follow the input", frame.getValue("command-suggestions").top >= row.bottom)
     }
 
     @Test fun phoneLightDropdownStaysAtTopAsResultsChange() = exerciseTop(411, ThemeMode.LIGHT)

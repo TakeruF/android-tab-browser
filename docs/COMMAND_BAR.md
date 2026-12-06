@@ -58,9 +58,18 @@ the separate search control and keyboard-shortcut entry do not offer these page
 actions. Split uses the address field of the pane that was tapped; layout/theme
 changes retain the same editing buffer and action visibility.
 
+Untouched page-address entry has a fixed order: the current URL with Share/Copy,
+then the current Space's latest four distinct visits to the same HTTP(S) origin,
+then recent search terms. Related visits match scheme, host and effective port,
+including other paths on that origin; URL-prefix lookalikes are excluded. The
+current-page row remains available when Search and URLs suggestions are disabled.
+Open-tab duplicates, unrelated sites, Spaces and commands do not interrupt this
+initial page context. Editing resumes the ordinary filtered suggestions. The
+history visibility switch applies to both history groups; private mode hides both.
+
 Opening home search or a current page's address field also offers recent search
 terms below the phone shortcuts. The initial page-address entry shows unfiltered
-recent searches beneath its Open row; typing filters them. Rows use a history
+recent searches beneath the related visits; typing filters them. Rows use a history
 icon, newest first, with up to ten distinct terms from the current Space. Tap a
 row to repeat its last chosen search destination; tap its trailing arrow to put
 the term into the editor with the cursor at the end, without searching. Long
