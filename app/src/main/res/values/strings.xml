@@ -103,7 +103,7 @@
     <string name="ui_private_browsing_and_content_blocking_are_planned_for_a_later_release">"Private browsing and content blocking are planned for a later release."</string>
     <string name="ui_nagi_0_1_0_made_for_a_little_more_room">"Nagi 0.1.0  ·  Made for a little more room."</string>
     <string name="ui_clear_browsing_history_199567">"Clear browsing history?"</string>
-    <string name="ui_this_removes_saved_visits_from_this_device">"This removes saved visits from all Spaces on this device."</string>
+    <string name="ui_this_removes_saved_visits_from_this_device">This removes saved visits and search history from all Spaces on this device.</string>
     <string name="ui_clear_history">"Clear history"</string>
     <string name="ui_edit_search_engine">"Edit search engine"</string>
     <string name="ui_name">"Name"</string>
@@ -491,4 +491,13 @@
     <string name="ui_show_copied_text">Show copied text</string>
     <string name="ui_hide_copied_text">Hide copied text</string>
     <string name="ui_clipboard_no_content">No usable text or web link is available in the clipboard</string>
+    <string name="ui_add_shortcut">Add</string>
+    <string name="ui_edit_shortcuts">Edit</string>
+    <string name="ui_add_favorite">Add favorite</string>
+    <string name="ui_manage_favorites">Edit favorites</string>
+    <string name="ui_manage_pinned_tabs">Edit pinned tabs</string>
+    <string name="ui_enter_favorite_url">Enter a URL</string>
+    <string name="ui_no_shortcut_tabs">No available tabs. Open a website first.</string>
+    <string name="ui_favorites_limit">Keep up to 12 favorites</string>
+    <string name="ui_edit_search_query">Edit search: %1$s</string>
 </resources>

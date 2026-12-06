@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -128,10 +129,16 @@ class PhoneShortcutsUiTest {
         assertTrue(tiles[0].right < tiles[1].left && tiles[1].right < tiles[2].left)
         assertEquals(tiles[0].width, tiles[2].width, 1f)
         assertTrue("Phone shortcuts have a shorter vertical footprint", tiles[0].height <= 72 * compose.activity.resources.displayMetrics.density + 1)
-        if (!search) assertEquals("The search field itself stays centered",
-            compose.onNodeWithTag("new-tab-page").fetchSemanticsNode().boundsInRoot.center.y, field.center.y, 1f)
+        if (!search) {
+            assertEquals("The search field itself starts centered",
+                compose.onNodeWithTag("new-tab-page").fetchSemanticsNode().boundsInRoot.center.y, field.center.y, 1f)
+            val heading = compose.onNodeWithTag("home-add-favorite").fetchSemanticsNode().boundsInRoot
+            assertTrue("No spacer below phone search", heading.top - field.bottom <= 8 * compose.activity.resources.displayMetrics.density)
+            compose.onNodeWithTag("home-add-pin").assertDoesNotExist()
+            compose.onNodeWithTag("home-edit-pins").assertDoesNotExist()
+        }
         node("phone-shortcut-actions-favorite-${ids[0]}", search).assertDoesNotExist()
-        node("phone-pinned-$pin", search).assertIsDisplayed()
+        if (search) node("phone-pinned-$pin", true).assertIsDisplayed() else node("phone-pinned-$pin").assertDoesNotExist()
         node("phone-pinned-$otherPin", search).assertDoesNotExist()
     }
 
@@ -171,6 +178,10 @@ class PhoneShortcutsUiTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("compact-tabs-button").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("compact-tabs-button").performClick()
         compose.onNodeWithTag("sidebar-tab-$pin").assertIsDisplayed()
+        compose.onNodeWithTag("tab-pinned-$pin", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue("Pinned pages lead the phone tab list",
+            compose.onNodeWithTag("sidebar-tab-$pin").fetchSemanticsNode().boundsInRoot.top <
+                compose.onNodeWithTag("sidebar-tab-$home").fetchSemanticsNode().boundsInRoot.top)
         compose.onNodeWithTag("favorites-grid").assertDoesNotExist()
         compose.onNodeWithTag("sidebar-pinned-drop").assertDoesNotExist()
         capture(if (bottom) "dark-tabs" else "light-tabs")
@@ -187,11 +198,128 @@ class PhoneShortcutsUiTest {
         compose.waitUntil(15_000) { server.requests.any { it.path == "/ua-shortcut-0" } }
         assertEquals(before, favorites().map { Triple(it.id, it.title, it.url) })
         runBlocking { container.tabs.select(home) }
-        compose.waitUntil(10_000) { shown("phone-pinned-$pin") }
-        node("phone-pinned-$pin").performTouchInput { down(center); advanceEventTime(650); up() }
-        compose.onNodeWithText("Unpin tab").performClick()
+        compose.waitUntil(10_000) { shown("phone-favorites-grid") }
+        compose.onNodeWithTag("compact-tabs-button").performClick()
+        compose.onNodeWithTag("tab-actions-$pin").performClick()
+        compose.onNodeWithTag("tab-toggle-pin-$pin").performClick()
         compose.waitUntil(10_000) { runBlocking { container.workspace.dao.tab(pin)?.isPinned == false } }
+        compose.onNodeWithTag("tab-pinned-$pin", useUnmergedTree = true).assertDoesNotExist()
+        assertNull(runBlocking { container.workspace.dao.tab(pin)!!.closedAt })
+        closeTabSheet()
         node("phone-pinned-$pin").assertDoesNotExist()
+    }
+
+    @Test fun phoneLightHomeCanAddEditRemoveAndPinWithoutLongPress() = manageHome(ThemeMode.LIGHT)
+    @Test fun phoneDarkHomeCanAddEditRemoveAndPinWithoutLongPress() = manageHome(ThemeMode.DARK)
+
+    private fun homeControl(tag: String): SemanticsNodeInteraction = compose.onNodeWithTag(tag).performScrollTo().also {
+        val bounds = it.fetchSemanticsNode().boundsInRoot
+        val palette = compose.onNodeWithTag("customize-new-tab").fetchSemanticsNode().boundsInRoot
+        if (bounds.right > palette.left && bounds.bottom > palette.top) {
+            compose.onNodeWithTag("new-tab-shortcuts-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { scroll ->
+                scroll(0f, bounds.bottom - palette.top + 8 * compose.activity.resources.displayMetrics.density)
+            }
+        }
+    }
+
+    private fun closeTabSheet() {
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_close_1_s,
+            compose.activity.getString(R.string.ui_tabs))).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("compact-tab-sheet").fetchSemanticsNodes().isEmpty() }
+    }
+
+    private fun manageHome(theme: ThemeMode) {
+        runBlocking { container.settings.update { it.copy(theme = theme) } }
+        val tabsBefore = runBlocking { container.workspace.dao.tabs(space).map { it.id }.toSet() }
+        compose.onNodeWithTag("home-add-favorite").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("home-enter-favorite-url").performClick()
+        compose.onNodeWithTag("save-favorite").assertIsNotEnabled()
+        compose.onNodeWithTag("favorite-name").performTextReplacement("Added 日本語")
+        compose.onNodeWithTag("favorite-url").performTextReplacement("javascript:alert(1)")
+        compose.onNodeWithTag("save-favorite").assertIsNotEnabled()
+        compose.onNodeWithTag("favorite-url").performTextReplacement("${server.origin}/ua-shortcut-0")
+        compose.onNodeWithTag("save-favorite").assertIsNotEnabled()
+        val url = "${server.origin}/ua-added-from-home"
+        compose.onNodeWithTag("favorite-url").performTextReplacement(url)
+        capture("${theme.name.lowercase()}-add-editor")
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("favorite-editor").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNodeWithTag("favorite-name").assertTextContains("Added 日本語")
+        compose.onNodeWithTag("favorite-url").assertTextContains(url)
+        compose.onNodeWithTag("save-favorite").performClick()
+        compose.waitUntil(10_000) { favorites().any { it.url == url } }
+        val added = favorites().single { it.url == url }
+        homeControl("home-edit-favorites").performClick()
+        compose.onNodeWithTag("home-rename-favorite-${added.id}").performScrollTo().performClick()
+        compose.onNodeWithTag("favorite-name").performTextReplacement("Renamed favorite")
+        compose.onNodeWithTag("save-favorite").performClick()
+        compose.waitUntil(10_000) { favorites().any { it.id == added.id && it.title == "Renamed favorite" } }
+        assertEquals(tabsBefore, runBlocking { container.workspace.dao.tabs(space).map { it.id }.toSet() })
+
+        // Saving an open page creates a shortcut without converting/closing its live tab.
+        runBlocking { container.tabs.select(pin) }
+        compose.waitUntil(15_000) { view("${server.origin}/ua-retained-pin") != null }
+        val live = view("${server.origin}/ua-retained-pin")!!
+        js(live, "window.managementToken='live';document.getElementById('draft').value='保持する入力';true")
+        runBlocking { container.tabs.select(home) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("home-add-favorite").fetchSemanticsNodes().isNotEmpty() }
+        homeControl("home-add-favorite").performClick()
+        compose.onNodeWithTag("home-add-tab-$pin").performScrollTo().performClick()
+        compose.waitUntil(10_000) { favorites().any { it.url == "${server.origin}/ua-retained-pin" } }
+        assertNull(runBlocking { container.workspace.dao.tab(pin)!!.closedAt })
+        assertEquals(home, runBlocking { container.workspace.dao.spaces().first { it.id == space }.activeTabId })
+        runBlocking { container.tabs.select(pin) }
+        compose.waitUntil(15_000) { view("${server.origin}/ua-retained-pin") != null }
+        assertSame(live, view("${server.origin}/ua-retained-pin"))
+        assertEquals("\"live\"", js(live, "window.managementToken"))
+        assertEquals("\"保持する入力\"", js(live, "document.getElementById('draft').value"))
+        runBlocking { container.tabs.select(home) }
+        compose.waitUntil(10_000) { shown("phone-favorites-grid") }
+        compose.onNodeWithTag("home-add-pin").assertDoesNotExist()
+        compose.onNodeWithTag("home-edit-pins").assertDoesNotExist()
+
+        val newPin = runBlocking { container.tabs.create(space, "${server.origin}/ua-home-pin", select = false) }
+        compose.onNodeWithTag("compact-tabs-button").performClick()
+        val pinActions = compose.onNodeWithTag("tab-actions-$newPin")
+        assertTrue("Phone tab actions keep a full touch target", pinActions.fetchSemanticsNode().boundsInRoot.width >=
+            48 * compose.activity.resources.displayMetrics.density)
+        pinActions.performClick()
+        compose.onNodeWithTag("tab-toggle-pin-$newPin").performClick()
+        compose.waitUntil(10_000) { runBlocking { container.workspace.dao.tab(newPin)?.isPinned == true } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("tab-pinned-$newPin", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("Pinned pages stay above the selected ordinary home tab",
+            compose.onNodeWithTag("sidebar-tab-$newPin").fetchSemanticsNode().boundsInRoot.top <
+                compose.onNodeWithTag("sidebar-tab-$home").fetchSemanticsNode().boundsInRoot.top)
+        assertEquals(home, runBlocking { container.workspace.dao.spaces().first { it.id == space }.activeTabId })
+        capture("${theme.name.lowercase()}-sheet-pins")
+        compose.onNodeWithTag("tab-actions-$newPin").performClick()
+        compose.onNodeWithTag("tab-toggle-pin-$newPin").performClick()
+        compose.waitUntil(10_000) { runBlocking { container.workspace.dao.tab(newPin)?.isPinned == false } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("tab-pinned-$newPin", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        closeTabSheet()
+        assertNull(runBlocking { container.workspace.dao.tab(newPin)!!.closedAt })
+        homeControl("home-edit-favorites").performClick()
+        compose.onNodeWithTag("home-remove-favorite-${added.id}").performScrollTo().performClick()
+        compose.waitUntil(10_000) { favorites().none { it.id == added.id } }
+        compose.onNodeWithText("Done").performClick()
+        capture("${theme.name.lowercase()}-home-management")
+
+        runBlocking { favorites().forEach { container.library.removeBookmark(it.id) } }
+        compose.waitUntil(10_000) { favorites().isEmpty() }
+        homeControl("home-add-favorite").assertIsEnabled()
+        compose.onNodeWithTag("home-edit-favorites").assertIsNotEnabled()
+        compose.onNodeWithTag("home-add-favorite").performClick()
+        compose.onNodeWithTag("home-enter-favorite-url").performClick()
+        compose.onNodeWithTag("favorite-name").performTextReplacement("Recovered empty home")
+        compose.onNodeWithTag("favorite-url").performTextReplacement("${server.origin}/ua-empty-recovery")
+        compose.onNodeWithTag("save-favorite").performClick()
+        compose.waitUntil(10_000) { favorites().any { it.title == "Recovered empty home" } }
+        compose.onNodeWithTag("new-tab-shortcuts-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -100_000f) }
+        assertEquals("Home search returns to the center at rest",
+            compose.onNodeWithTag("new-tab-page").fetchSemanticsNode().boundsInRoot.center.y,
+            compose.onNodeWithTag("new-tab-search").fetchSemanticsNode().boundsInRoot.center.y, 1f)
     }
 
     @Test fun favoriteDragReordersAcrossColumnsAndCancelKeepsTheOrder() {
@@ -231,6 +359,9 @@ class PhoneShortcutsUiTest {
             compose.onNodeWithTag("new-tab-search").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("suggestion:clipboard").fetchSemanticsNodes().isNotEmpty() }
             node("phone-favorites-grid", search = true).assertIsDisplayed()
+            assertTrue("Favorites lead the copied-link candidate",
+                node("phone-favorites-grid", search = true).fetchSemanticsNode().boundsInRoot.bottom <=
+                    compose.onNodeWithTag("suggestion:clipboard").fetchSemanticsNode().boundsInRoot.top)
             compose.onNodeWithTag("command-input").performImeAction()
             compose.runOnIdle { assertFalse(server.requests.any { it.path == "/ua-copied-with-tiles" }) }
             instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
@@ -258,7 +389,9 @@ class PhoneShortcutsUiTest {
         }
         try {
             compose.onNodeWithTag("new-tab-search").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("suggestion:clipboard").fetchSemanticsNodes().isNotEmpty() }
+            // The copied-link row follows this legacy collection and starts offscreen.
+            compose.onNodeWithTag("command-suggestions").performScrollToNode(hasTestTag("suggestion:clipboard"))
+            compose.onNodeWithTag("suggestion:clipboard").assertIsDisplayed()
             // Cold IME binding can outlast synthetic long-press time. Compare positions
             // in the same keyboard viewport rather than before/after its first appearance.
             compose.waitUntil(10_000) {
@@ -273,6 +406,9 @@ class PhoneShortcutsUiTest {
                 }
                 ready && compose.onNodeWithTag("command-panel").fetchSemanticsNode().boundsInRoot.bottom <= keyboardTop + 2
             }
+            // Scrolling back from the copied-link row can align the last row at the
+            // viewport's top. Keep its earlier drag destination visible as well.
+            val previousTile = node("phone-favorite-phone-qa-scroll-21", search = true).performScrollTo().assertIsDisplayed()
             val tile = node("phone-favorite-$last", search = true).performScrollTo().assertIsDisplayed()
             val before = tile.fetchSemanticsNode().boundsInRoot
             tile.performTouchInput { down(center); advanceEventTime(650); up() }
@@ -287,7 +423,7 @@ class PhoneShortcutsUiTest {
             compose.waitForIdle(); instrumentation.waitForIdleSync(); android.os.SystemClock.sleep(300)
             capture("scrolled-menu-closed")
             assertEquals("Closing actions retains the tile's scroll position", before.top, tile.fetchSemanticsNode().boundsInRoot.top, 2f)
-            val previous = node("phone-favorite-phone-qa-scroll-21", search = true).fetchSemanticsNode().boundsInRoot
+            val previous = previousTile.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val source = tile.fetchSemanticsNode().boundsInRoot
             val start = Offset(source.width / 2, source.height / 2)
             tile.performTouchInput { down(start); advanceEventTime(650); moveTo(start + previous.center - source.center, delayMillis = 120); up() }

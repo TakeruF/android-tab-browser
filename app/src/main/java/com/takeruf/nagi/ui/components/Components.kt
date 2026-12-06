@@ -14,7 +14,11 @@ import android.content.ContextWrapper
 import com.takeruf.nagi.browser.favicon.FaviconStore
 import com.takeruf.nagi.browser.favicon.faviconOrigin
 import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import java.io.File
 import java.net.URI
 
@@ -91,15 +95,21 @@ fun Favicon(path: String?, modifier: Modifier = Modifier, siteUrl: String? = nul
     val source = remember(path, sharedPath, variants) {
         faviconSource(if (variants != null) sharedPath else path?.takeIf { !it.startsWith('/') }, null)
     }
-    var loaded by remember(source) { mutableStateOf(false) }
+    val globe = rememberVectorPainter(NagiIcons.Globe)
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val placeholder = remember(globe, tint) { object : Painter() {
+        override val intrinsicSize: Size get() = globe.intrinsicSize
+        override fun DrawScope.onDraw() { with(globe) { draw(size, colorFilter = ColorFilter.tint(tint)) } }
+    } }
+    // Retain a decoded image only within the same origin/theme and while a source exists.
+    // Coil can draw a memory hit in its first frame even when its state is still Empty;
+    // a separate globe overlay would cover that image until another composition.
+    var previous by remember(origin, dark, source != null) { mutableStateOf<Painter?>(null) }
     // Chrome-style: the favicon sits directly on its row or tile, without a backing plate.
     Box(modifier.size(maxOf(24.dp, iconSize + 6.dp)),
         contentAlignment = androidx.compose.ui.Alignment.Center) {
         AsyncImage(model = source, contentDescription = null, modifier = Modifier.size(iconSize),
-            onState = { loaded = it is AsyncImagePainter.State.Success })
-        if (!loaded) {
-            // Sites without an icon get the same globe everywhere (tabs, favorites, drag previews).
-            Icon(NagiIcons.Globe, null, modifier = Modifier.size(iconSize - 2.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+            placeholder = previous ?: placeholder, error = placeholder, fallback = placeholder,
+            onSuccess = { previous = it.painter })
     }
 }

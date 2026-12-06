@@ -28,6 +28,25 @@ consume this limit. Individual history-screen removals check the current Space.
 Settings → Privacy → Clear history remains a device-wide privacy action; its
 six-language confirmation explicitly says that all Spaces are affected.
 
+## Recent search terms
+
+The Command Bar shows recent search terms below Favorites from both home
+search and an existing page's address field. Tapping a term repeats it with its
+saved destination/search engine. The trailing arrow fills the input for editing
+without executing; a long press offers removal. Typing filters the list. Empty
+input never executes a recent term merely by pressing Go.
+
+Only explicitly executed searches are recorded, including Android web-search
+requests. Page visits, URL navigation and suggestion display do not create
+search terms. The newest 200 unique terms are kept per Space, separately from
+visited-page history. Repeating a term updates its destination and position.
+Deleting a Space removes its search terms; private browsing neither records nor
+shows them. Clear history removes both visits and search terms across all Spaces.
+
+Room schema v5 adds `search_history` through the non-destructive v4 → v5
+migration. Earlier URLs are not converted into inferred search terms. Existing
+users start with an empty recent-search list and retain their workspace data.
+
 ## Upgrade preservation
 
 Room schema v4 retains `orbit.db` and adds `history.spaceId`, an indexed foreign

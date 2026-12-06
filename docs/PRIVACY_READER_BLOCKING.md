@@ -29,6 +29,13 @@ after page load; it also hides subsequently inserted matching ad containers.
 The unmodified AdGuard Japanese filter supplements EasyList/EasyPrivacy,
 including rules that remove the outer Asahi banner's reserved height.
 
+Normal-mode executed search terms and their chosen HTTP(S) destinations are
+stored locally per Space, with at most 200 terms each. Merely opening search or
+filling a term for editing does not record or send a search. Search history is
+not recorded or displayed in private browsing. A long press can remove a single
+term; history clearing removes both saved visits and search terms within its
+existing global/Space scope.
+
 Page menu > Private browsing opens a separate secure Activity with its own
 tabs and Spaces. The banner closes the whole private workspace. Normal tabs
 stay alive behind it. Private tabs do not enter normal history, favorites,

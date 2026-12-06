@@ -65,6 +65,8 @@ import com.takeruf.nagi.ui.components.ThemeColorEditor
 import com.takeruf.nagi.ui.components.ThemeColorPicker
 import com.takeruf.nagi.ui.components.NagiOverflowMenu
 import com.takeruf.nagi.ui.components.NagiOverflowMenuItem
+import com.takeruf.nagi.ui.components.hapticToggleInput
+import com.takeruf.nagi.ui.components.rememberNagiHaptics
 import com.takeruf.nagi.ui.theme.NagiSystemBars
 import java.util.UUID
 
@@ -753,10 +755,15 @@ private fun <T : Enum<T>> SettingChoice(title: String, value: T, options: List<T
 }
 
 @Composable
-private fun SettingToggle(title: String, subtitle: String?, value: Boolean, modifier: Modifier = Modifier,
+internal fun SettingToggle(title: String, subtitle: String?, value: Boolean, modifier: Modifier = Modifier,
     enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val dimensions = LocalNagiUiDimensions.current
-    Row(modifier.fillMaxWidth().toggleable(value = value, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+    val haptics = rememberNagiHaptics()
+    Row(modifier.fillMaxWidth().hapticToggleInput(haptics)
+        .toggleable(value = value, enabled = enabled, role = Role.Switch, onValueChange = { next ->
+            onChange(next)
+            haptics.toggle(next)
+        })
         .heightIn(min = dimensions.settingsRowHeight).padding(horizontal = dimensions.rowHorizontalPadding,
             vertical = dimensions.rowVerticalPadding), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 20.dp).alpha(if (enabled) 1f else 0.38f)) {

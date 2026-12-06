@@ -7,9 +7,9 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(entities = [SpaceEntity::class, TabEntity::class, SearchEngineEntity::class,
-    HistoryEntity::class, BookmarkEntity::class], version = 4, exportSchema = true,
+    HistoryEntity::class, BookmarkEntity::class, SearchHistoryEntity::class], version = 5, exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3),
-        AutoMigration(from = 3, to = 4, spec = HistorySpaceMigration::class)])
+        AutoMigration(from = 3, to = 4, spec = HistorySpaceMigration::class), AutoMigration(from = 4, to = 5)])
 abstract class NagiDatabase : RoomDatabase() { abstract fun browserDao(): BrowserDao }
 
 /** Earlier versions did not record ownership; retain their visits in one existing Space. */

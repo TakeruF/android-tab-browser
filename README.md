@@ -16,8 +16,16 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
-Version 1.7.1 improves stuttering during scrolling. Google Play production
-submission is IN_REVIEW; public availability is not yet confirmed. See
+Version 1.7.2 adds current-page sharing and link copying in the address field,
+Space-specific recent searches, and phone shortcut improvements. It also
+improves external links, downloads and icon refresh continuity. The verified
+Play upload is saved as a production draft; review submission and public
+availability are not confirmed. See
+[1.7.2 notes](docs/releases/1.7.2.md).
+
+Version 1.7.1 improves stuttering during scrolling. Google Play publication
+was confirmed through the official production lifecycle on 2026-12-06; this is
+the observation date. See
 [1.7.1 notes](docs/releases/1.7.1.md).
 
 Version 1.7.0 adds copied-text/link suggestions, phone Favorites and pinned

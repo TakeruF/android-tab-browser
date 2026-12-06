@@ -220,9 +220,10 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
     }
     override fun download(request: DownloadRequest) = download(request) {}
     override fun download(request: DownloadRequest, result: (DownloadResult) -> Unit) {
-        showDownloadConfirmation(request.suggestedName, Uri.parse(request.url).host.orEmpty(), null, result) { finish ->
+        val normalized = request.copy(suggestedName = com.takeruf.nagi.browser.downloads.safeDownloadName(request.suggestedName))
+        showDownloadConfirmation(normalized.suggestedName, Uri.parse(normalized.url).host.orEmpty(), null, result) { finish ->
             fun enqueue() {
-                runCatching { downloads.enqueue(request) }.onSuccess {
+                runCatching { downloads.enqueue(normalized) }.onSuccess {
                     showMessage(strings(R.string.ui_download_started))
                     finish(DownloadResult.ACCEPTED)
                 }.onFailure {

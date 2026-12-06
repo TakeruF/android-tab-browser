@@ -197,6 +197,7 @@ class NagiStrings(private val context: Context) {
         "Name is required" -> invoke(R.string.ui_name_is_required)
         "Enter a valid http or https URL" -> invoke(R.string.ui_enter_valid_url)
         "This URL is already in Favorites" -> invoke(R.string.ui_favorite_url_exists)
+        "Keep up to 12 favorites" -> invoke(R.string.ui_favorites_limit)
         "Keyword must use lowercase letters, numbers, - or _" -> invoke(R.string.ui_keyword_must_use_lowercase_letters_numbers_or)
         "Search URL must contain {query}" -> invoke(R.string.ui_search_url_must_contain_query)
         "Use a valid https search URL" -> invoke(R.string.ui_use_a_valid_https_search_url)

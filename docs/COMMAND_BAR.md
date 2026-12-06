@@ -48,7 +48,38 @@ Category headings, engine keywords, trailing hints and the bottom
 keyboard guide are omitted. The close control uses an accessible X icon on
 both compact and wide windows; Escape and keyboard navigation still work.
 
-In phone windows below 600dp, empty input also shows shared Favorite tiles in
+Tapping an open HTTP(S) page's address field also shows Share link and Copy link
+at the right of its initial Open suggestion, in that order. They act on the
+displayed page URL through the native host without navigating or dismissing
+the editor. Copy briefly shows a check mark. Typing, pasting or IME composition
+hides both actions for that editing session, including after restoring the
+original text. Selection-only changes keep them available. New-tab/home search,
+the separate search control and keyboard-shortcut entry do not offer these page
+actions. Split uses the address field of the pane that was tapped; layout/theme
+changes retain the same editing buffer and action visibility.
+
+Opening home search or a current page's address field also offers recent search
+terms below the phone shortcuts. The initial page-address entry shows unfiltered
+recent searches beneath its Open row; typing filters them. Rows use a history
+icon, newest first, with up to ten distinct terms from the current Space. Tap a
+row to repeat its last chosen search destination; tap its trailing arrow to put
+the term into the editor with the cursor at the end, without searching. Long
+press a row to remove that term. Empty input never automatically executes a
+recent search on Enter; select a row explicitly. The existing Browsing history
+suggestion switch governs visibility. Private browsing neither displays nor
+records search history.
+
+Only explicitly executed search/AI actions and searches of copied plain text
+record terms; typing, revealing clipboard text, displaying suggestions and using
+the edit arrow do not. Search keywords resolve normally, while copied text keeps
+its existing verbatim search policy. The stored destination preserves the engine
+chosen for that execution; filling a term for editing uses current search
+settings on the next execution. Up to 200 terms are stored per Space. Removing a
+Space or clearing its history removes its search terms too; Settings' global
+history clear removes terms from every Space. Search history starts with searches
+executed after this feature is added; existing visited URLs are preserved.
+
+In phone windows below 600dp, empty input starts with shared Favorite tiles in
 three columns, followed by the current Space's pinned tabs in the same layout.
 The default three Favorites form one row; additional entries wrap and scroll.
 Search and URLs controls Favorites, and Open tabs controls pinned tiles. Pinned
@@ -99,9 +130,11 @@ right click. Plain cursor placement and active IME composition do not request
 it; a new input gesture or changed selection cancels a queued request.
 See [selection menus](MENU_LAYOUT.md#page-text-selection).
 
-With empty input, **Copied text** or **Copied link** appears first when Search
-and URLs is enabled and clipboard metadata indicates text or a URI. It initially
-shows only a search/globe icon and label. The eye button reads the current
+With empty input, **Copied text** or **Copied link** appears below the phone
+shortcut block, before the ordinary suggestion rows, when Search and URLs is
+enabled and clipboard metadata indicates text or a URI. Without phone shortcuts,
+it remains the first suggestion. It initially shows only a search/globe icon
+and label. The eye button reads the current
 clipboard, reveals its text or address, and changes to a hide button. Unclassified
 plain text starts with the text label; after an explicit read, a valid web URL
 uses the link label. Revealing keeps the editor focused and does not paste,
@@ -127,8 +160,10 @@ in workspace data, preferences or saved editor state.
 
 The clipboard row starts without keyboard selection, so Go/Enter on the empty
 editor does not open or search it automatically. Use arrow keys to select it before Enter,
-or tap the row. CJK composition guards still apply. Both Command Bar layouts and
-all compact-spacing modes use the existing suggestion density.
+or tap the row. Arrow selection scrolls to the clipboard row beneath even a long
+Favorite grid, without reading it until activation. CJK composition guards still
+apply. Both Command Bar layouts and all compact-spacing modes use the existing
+suggestion density.
 
 Settings → Command Bar controls which suggestions appear:
 

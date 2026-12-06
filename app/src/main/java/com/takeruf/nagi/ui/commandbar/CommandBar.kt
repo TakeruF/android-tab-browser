@@ -19,6 +19,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -38,9 +39,12 @@ import com.takeruf.nagi.ui.components.NagiIcons
 import com.takeruf.nagi.ui.components.AddressActionButton
 import com.takeruf.nagi.ui.components.SpaceIcon
 import com.takeruf.nagi.ui.components.Favicon
+import com.takeruf.nagi.ui.components.NagiOverflowMenu
+import com.takeruf.nagi.ui.components.NagiOverflowMenuItem
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import com.takeruf.nagi.ui.components.menuAfterPointerSelection
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
@@ -88,7 +92,12 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     phoneEntryBounds: Rect? = null, animateEntrance: Boolean = true,
     onLayoutChange: ((CommandBarLayout) -> Unit)? = null,
     onDismissLayoutNotice: (() -> Unit)? = null,
-    phoneShortcutActions: PhoneShortcutActions? = null) {
+    phoneShortcutActions: PhoneShortcutActions? = null,
+    currentPageUrl: String? = null,
+    onCopyPageLink: (String) -> Unit = {}, onSharePageLink: (String) -> Unit = {},
+    allowSearchHistory: Boolean = true,
+    onSearchSubmitted: (String, String) -> Unit = { _, _ -> },
+    onRemoveSearchHistory: (String) -> Unit = {}) {
     val strings = rememberNagiStrings()
     val dimensions = LocalNagiUiDimensions.current
     val compactSuggestions = dimensions.compact
@@ -105,31 +114,59 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     val context = LocalContext.current
     val contextMenu = remember { CommandBarTextContextMenu() }
     val query = input.text.toString()
+    val pageLink = currentPageUrl?.takeIf { it == initialValue &&
+        (it.startsWith("https://", true) || it.startsWith("http://", true)) && InputResolver.normalizeUrl(it) != null }
+    var pageLinkEdited by rememberSaveable(currentPageUrl, initialValue) { mutableStateOf(false) }
+    var pageLinkCopied by remember(currentPageUrl) { mutableStateOf(false) }
+    LaunchedEffect(query, input.composition, pageLink) {
+        if (pageLink != null && (query != pageLink || input.composition != null)) pageLinkEdited = true
+    }
+    LaunchedEffect(pageLinkCopied) {
+        if (pageLinkCopied) { kotlinx.coroutines.delay(1_500); pageLinkCopied = false }
+    }
+    // Read the editing buffer again on action so an IME edit cannot use a stale row.
+    fun canUsePageLink() = pageLink != null && !pageLinkEdited &&
+        input.text.toString() == pageLink && input.composition == null
     val space = workspace.spaces.firstOrNull { it.id == settings.selectedSpaceId } ?: workspace.spaces.firstOrNull()
     val phoneFavorites = workspace.bookmarks.filter { it.isFavorite && settings.commandBar.showSearch }
     val phonePinned = workspace.tabs.filter { settings.commandBar.showTabs && it.spaceId == space?.id &&
         it.isPinned && it.closedAt == null && it.archivedAt == null }
     val pinnedIds = phonePinned.map { it.id }.toSet()
     val hasPhoneShortcuts = phoneWindow && query.isEmpty() && (phoneFavorites.isNotEmpty() || phonePinned.isNotEmpty())
-    fun visibleSuggestions(value: String) = SuggestionProvider.suggestions(value, workspace, settings, strings::translate, splitEnabled)
+    fun visibleSuggestions(value: String) = SuggestionProvider.suggestions(value, workspace, settings, strings::translate, splitEnabled,
+        recentSearchQuery = if (!allowSearchHistory) null else if (canUsePageLink() && value == pageLink) "" else value)
         .filterNot { phoneWindow && value.isEmpty() && (it.action as? SuggestionAction.SelectTab)?.id in pinnedIds }
-    val suggestions = remember(query, workspace, settings, strings, splitEnabled, phoneWindow) { visibleSuggestions(query) }
+    val suggestions = remember(query, workspace, settings, strings, splitEnabled, phoneWindow, allowSearchHistory,
+        pageLinkEdited, pageLink, input.composition) { visibleSuggestions(query) }
+    val hasRecentSearches = suggestions.any { it.recentSearch }
     val hasCopiedLink = settings.commandBar.showSearch && query.isEmpty() && copiedLink.available
     val copiedLinkOffset = if (hasCopiedLink) 1 else 0
     val suggestionCount = suggestions.size + copiedLinkOffset
     // A hidden clipboard candidate requires an explicit tap or arrow-key selection.
-    var selected by remember(query, hasCopiedLink, hasPhoneShortcuts, copiedLink.revision) {
-        mutableIntStateOf(if (hasCopiedLink || hasPhoneShortcuts) -1 else 0)
+    var selected by remember(query, hasCopiedLink, hasPhoneShortcuts, hasRecentSearches, copiedLink.revision) {
+        mutableIntStateOf(if (hasCopiedLink || hasPhoneShortcuts || query.isEmpty() && hasRecentSearches) -1 else 0)
     }
+    var recentSearchMenu by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     var inputFocused by remember { mutableStateOf(false) }
     var clipboardOffered by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val expanded = remember { MutableTransitionState(false).apply { targetState = true } }
+    fun executeSuggestion(suggestion: Suggestion) {
+        if (input.composition != null) return
+        suggestion.searchQuery?.let { term ->
+            (suggestion.action as? SuggestionAction.Navigate)?.let { if (allowSearchHistory) onSearchSubmitted(term, it.url) }
+        }
+        onExecute(suggestion.action)
+    }
     val openCopiedLink = {
         if (input.composition == null) {
-            val url = copiedLink.readContent()?.let { CopiedLinkPolicy.destination(it, workspace.searchEngines, settings) }
-            if (url != null) onExecute(SuggestionAction.Navigate(url))
+            val content = copiedLink.readContent()
+            val url = content?.let { CopiedLinkPolicy.destination(it, workspace.searchEngines, settings) }
+            if (content != null && url != null) {
+                if (allowSearchHistory && content.url == null) onSearchSubmitted(content.text, url)
+                onExecute(SuggestionAction.Navigate(url))
+            }
             else Toast.makeText(context, strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
         }
     }
@@ -142,11 +179,14 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                 val fresh = visibleSuggestions(committed)
                 val offset = if (clipboardIsCurrent) 1 else 0
                 val suggestion = fresh.getOrNull((selected - offset).coerceAtMost(fresh.lastIndex))
-                if (suggestion != null) onExecute(suggestion.action)
+                if (suggestion != null) executeSuggestion(suggestion)
                 else if (!(settings.commandBar.showCommands && committed.trimStart().startsWith('>'))) {
                     when (val value = InputResolver.resolve(committed, workspace.searchEngines, settings)) {
                         is ResolvedInput.Navigate -> onExecute(SuggestionAction.Navigate(value.url))
-                        is ResolvedInput.Search -> onExecute(SuggestionAction.Navigate(value.url))
+                        is ResolvedInput.Search -> {
+                            if (allowSearchHistory) onSearchSubmitted(value.query, value.url)
+                            onExecute(SuggestionAction.Navigate(value.url))
+                        }
                         is ResolvedInput.Invalid -> Unit
                     }
                 }
@@ -168,7 +208,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     LaunchedEffect(query, selected, suggestionCount, hasPhoneShortcuts) {
         if (suggestionCount > 0 && selected >= 0) {
             val row = selected.coerceIn(0, suggestionCount - 1)
-            list.scrollToItem(row + if (hasPhoneShortcuts && row >= copiedLinkOffset) 1 else 0)
+            list.scrollToItem(row + if (hasPhoneShortcuts) 1 else 0)
         }
     }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -327,19 +367,19 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                 if (!bottomSearchBar) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (hasSuggestions) LazyColumn(state = list, modifier = Modifier.weight(1f, fill = false).testTag("command-suggestions"),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = if (compactSuggestions) 4.dp else 8.dp)) {
-                    if (hasCopiedLink) item(key = "clipboard") {
-                        CopiedLinkRow(copiedLink.revealedContent, copiedLink.isLink, selected == 0, compactSuggestions, phoneFullscreen,
-                            onOpen = openCopiedLink, onToggle = {
-                                if (!copiedLink.toggleReveal()) Toast.makeText(context,
-                                    strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
-                            })
-                    }
                     if (hasPhoneShortcuts) item(key = "phone-shortcuts") {
                         Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                             PhoneShortcuts(phoneFavorites, phonePinned,
                                 phoneShortcutActions ?: PhoneShortcutActions(openFavorite = { onExecute(SuggestionAction.Navigate(it)) }),
                                 onSelectTab = { onExecute(SuggestionAction.SelectTab(it)) }, selectedTabId = space?.activeTabId)
                         }
+                    }
+                    if (hasCopiedLink) item(key = "clipboard") {
+                        CopiedLinkRow(copiedLink.revealedContent, copiedLink.isLink, selected == 0, compactSuggestions, phoneFullscreen,
+                            onOpen = openCopiedLink, onToggle = {
+                                if (!copiedLink.toggleReveal()) Toast.makeText(context,
+                                    strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
+                            })
                     }
                     itemsIndexed(suggestions, key = { _, item -> item.id }) { index, item ->
                         val active = selected == index + copiedLinkOffset
@@ -349,7 +389,10 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             androidx.compose.ui.graphics.Color.Transparent, NagiShapes.Rounded)
                             .testTag("suggestion:${item.id}")
                             .semantics { this.selected = active }
-                            .clickable { onExecute(item.action) }.heightIn(min = if (compactSuggestions) 40.dp else if (phoneFullscreen) 48.dp else 56.dp)
+                            .then(if (item.recentSearch) Modifier.combinedClickable(onClick = { executeSuggestion(item) },
+                                onLongClick = { if (input.composition == null) recentSearchMenu = item.id })
+                                else Modifier.clickable { executeSuggestion(item) })
+                            .heightIn(min = if (compactSuggestions) 40.dp else if (phoneFullscreen) 48.dp else 56.dp)
                             .padding(horizontal = 12.dp, vertical = if (compactSuggestions) 4.dp else if (phoneFullscreen) 6.dp else 8.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
@@ -386,9 +429,47 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(item.title, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                                if (item.category == SuggestionCategory.TABS || item.category == SuggestionCategory.HISTORY)
+                                if (item.category == SuggestionCategory.TABS || item.category == SuggestionCategory.HISTORY && !item.recentSearch)
                                     Text(item.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall,
                                         color = detailColor)
+                            }
+                            if (item.recentSearch) Box {
+                                IconButton(onClick = {
+                                    if (input.composition == null) {
+                                        input.edit {
+                                            replace(0, length, item.title)
+                                            selection = TextRange(length)
+                                        }
+                                        focus.requestFocus()
+                                        keyboard?.show()
+                                    }
+                                }, enabled = input.composition == null,
+                                    modifier = Modifier.size(if (compactSuggestions) 40.dp else 48.dp)
+                                        .testTag("edit-${item.id}")) {
+                                    Icon(NagiIcons.ArrowUpLeft, strings(R.string.ui_edit_search_query, item.title), Modifier.size(20.dp), tint = detailColor)
+                                }
+                                NagiOverflowMenu(recentSearchMenu == item.id, { recentSearchMenu = null }) {
+                                    NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Trash2, null) },
+                                        text = { Text(strings(R.string.ui_remove_1_s, item.title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        modifier = Modifier.testTag("remove-${item.id}"), onClick = {
+                                            recentSearchMenu = null
+                                            onRemoveSearchHistory(item.title)
+                                        })
+                                }
+                            }
+                            if (item.id == "navigate" && canUsePageLink()) {
+                                Row(Modifier.testTag("command-page-link-actions")) {
+                                    IconButton(onClick = { if (canUsePageLink()) onSharePageLink(pageLink!!) },
+                                        modifier = Modifier.size(if (compactSuggestions) 40.dp else 48.dp).testTag("command-share-page-link")) {
+                                        Icon(NagiIcons.Share, strings(R.string.ui_share_link), Modifier.size(20.dp), tint = titleColor)
+                                    }
+                                    IconButton(onClick = { if (canUsePageLink()) { onCopyPageLink(pageLink!!); pageLinkCopied = true } },
+                                        modifier = Modifier.size(if (compactSuggestions) 40.dp else 48.dp).testTag("command-copy-page-link")) {
+                                        Icon(if (pageLinkCopied) NagiIcons.Check else NagiIcons.Copy,
+                                            strings(if (pageLinkCopied) R.string.ui_link_copied else R.string.ui_copy_link),
+                                            Modifier.size(20.dp), tint = titleColor)
+                                    }
+                                }
                             }
                         }
                     }

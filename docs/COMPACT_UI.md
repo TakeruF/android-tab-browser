@@ -6,9 +6,11 @@ provides Home, Back, New tab, Search, a tab-count button, and the page menu. For
 is available inside the page menu. The optional
 bottom-address layout combines its controls into one row, described below.
 The tab button opens all current open tabs and the Spaces interface in a
-modal bottom sheet. Pinned tabs remain selectable and closable in that list,
-with a small pin marker. Shared Favorites and pinned shortcuts instead appear
-below the new-tab search field and the empty Command Bar, in three columns.
+modal bottom sheet. Pinned tabs appear first in that list, remain selectable and
+closable, and have a small pin marker. Tap a row's favicon to open its Pin/Unpin
+menu; the target is 48dp. Shared Favorites appear directly below the new-tab search
+field in three columns, without an extra spacer. The home has no pinned section
+or empty pinned hint. The empty Command Bar retains Favorite and pinned shortcuts.
 The default three Favorites occupy one row. The sheet omits their persistent
 section headers and empty hints; pin/Favorite conversion targets appear while
 dragging a tab. Favorite editing, removal and reordering are available from the

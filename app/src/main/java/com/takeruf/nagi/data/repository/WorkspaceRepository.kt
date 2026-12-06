@@ -13,17 +13,22 @@ import java.util.UUID
 class WorkspaceRepository(val database: NagiDatabase, private val settings: SettingsStore) {
     val dao = database.browserDao()
     val ready = CompletableDeferred<Unit>()
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val currentHistory = combine(dao.observeSpaces(), settings.settings) { spaces, prefs ->
+    private val historySpace = combine(dao.observeSpaces(), settings.settings) { spaces, prefs ->
         spaces.firstOrNull { it.id == prefs.selectedSpaceId }?.id ?: spaces.firstOrNull()?.id
-    }.distinctUntilChanged().flatMapLatest { spaceId ->
+    }.distinctUntilChanged()
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val currentHistory = historySpace.flatMapLatest { spaceId ->
         if (spaceId == null) flowOf(emptyList()) else dao.observeHistoryForSpace(spaceId)
+    }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val currentSearchHistory = historySpace.flatMapLatest { spaceId ->
+        if (spaceId == null) flowOf(emptyList()) else dao.observeSearchHistoryForSpace(spaceId)
     }
     val snapshot = combine(dao.observeSpaces(), dao.observeTabs(), dao.observeEngines(),
         currentHistory, dao.observeBookmarks()) { spaces, tabs, engines, history, bookmarks ->
         WorkspaceSnapshot(spaces.map { it.model() }, tabs.map { it.model() },
             SearchEngineOrder.sorted(engines.map { it.model() }) { it.id }, history.map { it.model() }, bookmarks.map { it.model() })
-    }
+    }.combine(currentSearchHistory) { workspace, searches -> workspace.copy(searchHistory = searches.map { it.model() }) }
 
     suspend fun initialize(initialEngines: List<SearchEngine>? = null) {
         try {

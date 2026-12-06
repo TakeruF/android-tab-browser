@@ -47,12 +47,18 @@ data class PhoneShortcutActions(
     val unpinTab: (String) -> Unit = {},
     val closeTab: (String) -> Unit = {},
     val favoriteTab: (String) -> Unit = {},
+    val addFavorite: (String, String) -> Unit = { _, _ -> },
+    val saveTabFavorite: (String) -> Unit = {},
+    val pinTab: (String) -> Unit = {},
+    val availableTabs: List<BrowserTab> = emptyList(),
 )
 
 @Composable
 internal fun PhoneShortcuts(favorites: List<Bookmark>, pinned: List<BrowserTab>,
-    actions: PhoneShortcutActions, onSelectTab: (String) -> Unit, selectedTabId: String? = null) {
+    actions: PhoneShortcutActions, onSelectTab: (String) -> Unit, selectedTabId: String? = null,
+    showManagement: Boolean = false, showPinned: Boolean = true) {
     val strings = rememberNagiStrings()
+    val haptics = rememberNagiHaptics()
     val dimensions = LocalNagiUiDimensions.current
     val density = LocalDensity.current
     val tileHeight = (if (dimensions.compact) 48.dp else 56.dp) + (16 * density.fontScale).dp
@@ -62,6 +68,8 @@ internal fun PhoneShortcuts(favorites: List<Bookmark>, pinned: List<BrowserTab>,
     var favoriteViewport by remember { mutableStateOf(Rect.Zero) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var menuId by remember { mutableStateOf<String?>(null) }
+    var management by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(drag) { onDispose { drag.cancel() } }
     LaunchedEffect(dimensions.compact, density.fontScale) { drag.cancel() }
     fun drop() {
@@ -78,7 +86,9 @@ internal fun PhoneShortcuts(favorites: List<Bookmark>, pinned: List<BrowserTab>,
     Box(Modifier.fillMaxWidth().testTag("phone-shortcuts")
         .onGloballyPositioned { origin = it.positionInRoot() }
         .sidebarDragHost(drag, onStart = {}, onDrop = ::drop)) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (showManagement) 4.dp else 16.dp)) {
+            if (showManagement) ShortcutSectionHeader(pinned = false, canAdd = favorites.size < 12,
+                canEdit = favorites.isNotEmpty(), onAdd = { management = "add-favorite" }, onEdit = { management = "favorites" })
             if (favorites.isNotEmpty()) {
                 val ids = favorites.map { it.id }
                 SideEffect { drag.syncFavorites(ids) }
@@ -126,8 +136,11 @@ internal fun PhoneShortcuts(favorites: List<Bookmark>, pinned: List<BrowserTab>,
                     }
                 }
             }
-            if (pinned.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(strings(R.string.ui_pinned_tabs), style = MaterialTheme.typography.labelLarge,
+            if (showPinned && (pinned.isNotEmpty() || showManagement)) Column(Modifier.padding(top = if (showManagement) 12.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showManagement) ShortcutSectionHeader(pinned = true, canAdd = true, canEdit = pinned.isNotEmpty(),
+                    onAdd = { management = "add-pin" }, onEdit = { management = "pins" })
+                else Text(strings(R.string.ui_pinned_tabs), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.testTag("phone-pinned-grid"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     pinned.chunked(3).forEach { row ->
@@ -138,7 +151,8 @@ internal fun PhoneShortcuts(favorites: List<Bookmark>, pinned: List<BrowserTab>,
                                     onClick = { onSelectTab(tab.id) }, menuId = menuId,
                                     onMenuChange = { menuId = it }) { close ->
                                     NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.PinOff, null) }, text = { Text(strings(R.string.ui_unpin_tab)) },
-                                        onClick = { close(); actions.unpinTab(tab.id) })
+                                        modifier = Modifier.hapticToggleInput(haptics),
+                                        onClick = { haptics.toggle(false); close(); actions.unpinTab(tab.id) })
                                     if (tab.url != "about:blank") NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Star, null) },
                                         text = { Text(strings(R.string.ui_add_to_favorites)) }, onClick = { close(); actions.favoriteTab(tab.id) })
                                     NagiOverflowMenuItem(destructive = true, leadingIcon = { Icon(NagiIcons.X, null) },
@@ -162,6 +176,14 @@ internal fun PhoneShortcuts(favorites: List<Bookmark>, pinned: List<BrowserTab>,
                 Text(item.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+    management?.let { screen ->
+        PhoneShortcutManager(screen, favorites, pinned, actions, onDismiss = { management = null },
+            onEnterUrl = { management = null; creating = true }, onEdit = { management = null; editing = it })
+    }
+    if (creating) key("new-favorite") {
+        FavoriteEditor(null, favorites, onDismiss = { creating = false },
+            onSave = { name, url -> actions.addFavorite(name, url); creating = false })
     }
     editing?.let { id -> favorites.firstOrNull { it.id == id }?.let { favorite ->
         key(id) { FavoriteEditor(favorite, favorites, onDismiss = { editing = null },

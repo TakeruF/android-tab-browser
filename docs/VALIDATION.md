@@ -1,5 +1,546 @@
 # Validation
 
+## Current-page actions and recent searches (2026-12-06)
+
+The supplied Chrome search recording was inspected. The Command Bar now shows
+recent search terms below Favorites from home and untouched existing-page
+address entry. Current-page Share/Copy appear only after an actual page address
+tap, and remain hidden after any text edit or IME composition in that session.
+Search terms are scoped to the current Space, stored only on explicit search,
+and excluded from private browsing. The exported v4 → v5 Room migration adds
+the query table without replacing the existing workspace or inferring old queries.
+
+The development source passed all **353 JVM tests**, with no failures/errors/
+skips, and Debug/Release lint with **0 errors, 98/97 warnings**. Debug and test
+APK assembly passed. The final focused API-36 / WebView 133.0.6943.137 run on
+dedicated `emulator-5588` passed **25 instrumentation cases** together: eight
+page-action/history UI cases, private-history exclusion, native input, five
+dropdown cases, six native selection-menu cases, Japanese/Chinese/Korean IME
+composition, and warm Android web search. The latter also checks query recording.
+New repository/suggestion/migration tests cover ordering, deduplication, saved
+destinations, limits, scope, deletion, restart and existing-data preservation.
+
+Native screenshots were inspected for phone top/light, bottom/dark, copied
+feedback, home history and tablet Split/right-pane/dark. Test setup failures
+(off-main WebView inspection and a placeholder-sensitive empty-text assertion)
+were corrected before the final run; they are retained in the logs. This is a
+selected device run, not the full connected suite or a physical-device check.
+Evidence is under ignored `artifacts/home-search-history-20261206/`, including
+`delivery-build-checks.log`, `delivery-ui-25.log` and `screenshots/`.
+
+The tested development package is `com.takeruf.nagi.preview`, still 1.7.0/code
+28. Source identity was checked when transferring all app inputs into the clean
+1.7.2 candidate; signed-candidate and Play results are recorded separately in
+[1.7.2 release verification](RELEASE_1.7.2_VERIFICATION.md).
+
+## Favicon refresh continuity (2026-12-06, local)
+
+The supplied `VID_20261206_132703.mp4` was inspected at its recorded 50fps:
+715 frames show a globe drawn over the still-present orange favicon for one
+frame near each one-second refresh (including 0.88s, 1.90s and 2.90s).
+The pending shared `Favicon` change already removes that asynchronous-state
+overlay, uses Coil's placeholder and retains the last decoded image within the
+same origin/theme while a source exists. That product change was preserved,
+and is included in the exact `36a62b...` comparison APK below; no further
+product changes were needed for this request.
+
+Two new `FaviconThemeCacheTest` cases add pixel checks for the first frame of
+14 consecutive native icon replacements and for releasing retained images
+when the origin, theme or source changes. The final selected run passed all
+7 cases together: 6 cache/rendering cases and the actual-WebView dynamic/media
+favicon case. Product APK and installed APK hashes still match the download-
+verified artifact. These checks do not prove the user's physical-device result.
+
+The existing combined system-theme/Split/narrow-window/recreation case is not
+counted as passed: two 8-case attempts passed 7 and failed on its obsolete
+phone Favorites route. A further attempt reached the actual phone search
+Favorites and displayed the correct black icon, but stopped in
+`captureToImage` / `waitForNextChoreographerFrame` / Espresso idle waiting.
+A read-only debugger inspection found Main idle; the debugger was resumed and
+its forward removed. That run was stopped only on the dedicated QA app.
+Temporary test-route changes were restored. This legacy combined check remains
+incomplete, rather than a claim that all device tests passed.
+
+Video crops, frame analysis, retained failed/interrupted attempts, the final
+7-case result and fixture/state notes are in ignored
+`artifacts/favicon-refresh-20261206/`. The earlier 344 JVM tests, both lints,
+32 download regressions and live Box result below cover the same product APK;
+Debug lint was repeated after these test additions.
+
+## Shared HTTP download handling (2026-12-06, local fix)
+
+The confirmed Box failure was a consumed one-use URL: WebView received the ZIP
+before native confirmation, then DownloadManager retried the same URL and got
+HTTP 400. The repair uses shared download intent handling for HTTP navigations,
+download/export routes, explicit attachment metadata and same-origin download
+attributes. There is no production Box host/path exception. Recognized,
+cookie-free intents reach native confirmation before their first network GET;
+cancelled requests are not consumed. Ordinary viewer pages, fetch/XHR, images,
+media and unrecognized iframes retain browser handling. Valid header names still
+win in the response fallback; intact URL/link metadata can recover a lost name,
+and confirmation/storage share a Unicode- and byte-aware sanitizer.
+
+The final side-by-side Debug APK is `com.takeruf.nagi.preview`, label Nagi Test,
+1.7.0/code 28, built from the current dirty workspace based on `a9c8986`.
+It includes the earlier external-popup/MIME-link fixes and existing unrelated
+pending work. No version bump, commit, push, release or Play upload was done.
+APK SHA-256:
+`36a62b0a52a9561684a9617b168de96eba17ec3f38e1c6fea15df26ce04a3def`.
+
+On dedicated API-36 `emulator-5588`, WebView 133.0.6943.137, ordinary
+DownloadManager scheduling was used without forcing jobs or changing provider
+or network configuration. Final checks:
+
+- All 344 Play Debug JVM tests passed, with no failures or skips. Debug/Release
+  lint passed with zero errors and 98/97 warnings; Debug/test APK assembly passed.
+- Tablet 2560×1600 / 320dpi, dark app theme: 23 selected instrumentation cases
+  passed (`HttpDownloadUiTest` 9, existing `DownloadUiTest` 12, external fallback
+  lifecycle checks 2). Phone 1080×2400 / 320dpi, light app theme: the 9 common
+  HTTP cases passed. These are focused regressions, not the full device suite.
+- Local one-use ZIP fixtures verify zero GETs before acceptance, one GET after
+  acceptance, cancel/retry, duplicate frames, same-name collision preservation,
+  correct saved bytes, a retained source document/draft, and exclusion of
+  ordinary viewers/iframes/fetches and forged cross-origin/credentialed messages.
+  A cookie-protected fixture verifies the browser first hop, header filename and
+  completed native download; site click handlers run only once. Existing checks
+  cover Blob/data output, empty child tabs, background selection and saved Split
+  pairs/drafts.
+- The supplied public Box folder was then opened in the final APK's real
+  WebView. Native taps accepted its ordinary confirmation. A read-only CDP
+  observer installed no Fetch interception; the browser received the app's
+  local uncached 204 instead of consuming the ZIP. DownloadManager row 74
+  succeeded with the identical original-URL SHA-256 and 44,709,288 saved bytes.
+  Confirmation showed `配布資料（Handouts）.zip`; storage preserved the existing
+  file and created `配布資料（Handouts）-1.zip`. ZIP CRC validation passed, with
+  10 PDF entries totaling 47,691,947 uncompressed bytes. Entry names, CRCs and
+  sizes match the earlier successful Android Chrome download. The same live
+  source document marker and visible page were retained after completion.
+
+An intermediate run exposed WebView's omitted iframe navigation callback;
+request-stage frame detection fixed both failing local cases. Another batch
+ended after OS DownloadProvider crashed updating a removed MediaStore item;
+Nagi's exit reason was dependency death. Test cleanup now waits for the system
+completion broadcast before removing its own fixture jobs and preserves any
+unfinished jobs. The isolated case and both final batches passed. This is a
+test cleanup correction, not a claim that Android's provider bug was repaired.
+
+Cookie-bearing first hops deliberately remain in WebView to preserve its
+authentication/redirect handling. An opaque attachment with no prior URL/link
+intent, or a cookie-bearing one-use endpoint, can still reach DownloadListener
+after headers and needs a separate response-ownership solution. No universal
+provider compatibility, physical ColorOS/Xiaobu chooser outcome or Play-build
+verification is claimed. Compact evidence, screenshots, ZIP validation and the
+comparison APK are under ignored `artifacts/http-download-fix-20261206/`.
+
+## Box folder ZIP investigation before the shared fix (2026-12-05–06)
+
+The user-supplied public Box folder was opened in the real QA Nagi WebView.
+Its ten items total 47,691,947 bytes, and the page metadata permits folder/file
+downloads. One normal folder-ZIP action received HTTP 200 in WebView; after
+about 22 seconds at Nagi's confirmation, the new DownloadManager row failed
+with HTTP reason 400 and zero saved bytes. The system failure notification was
+also inspected. This reproduced on API 36 / WebView 133 with the combined APK
+below, not the user's physical device or Play-delivered binary.
+
+On 2026-12-06, Chrome 133.0.6943.137 on the same API-36 QA emulator
+successfully saved a 47,702,102-byte ZIP. Its CRC check passed, with ten PDF
+entries totaling the same 47,691,947 uncompressed bytes. Chrome's Downloads UI
+was also inspected. Mac Chrome success is separately user-reported. The new
+comparison used 1080×2400 with the already-present 320dpi override; the earlier
+Nagi observation used 420dpi. Neither browser/provider nor scheduler settings
+were changed for this comparison.
+
+A fresh Nagi ZIP request received HTTP 200 at 10:57:52.387 JST. A native tap
+accepted its confirmation 0.40 seconds later; DownloadManager row 16 became
+RUNNING and then failed with reason 400 and zero bytes at 10:57:54.297. Thus
+the earlier 22-second confirmation delay alone does not explain the failure.
+The same installed APK hash below was verified. A separate filename-only
+observation, cancelled at the confirmation, showed Chromium already receiving
+`filename="?????Handouts?.zip"` with no `filename*` parameter. Nagi displayed
+that value; Chrome's saved filename was `_____Handouts_.zip`. The header no
+longer carries the Japanese characters to recover by decoding. The file naming
+issue does not establish the HTTP 400 cause.
+
+Further controls on the same frozen product APK intercepted the Box request
+before Chromium sent its first GET, then handed its unmodified URL to the
+existing `DownloadService`. DownloadManager saved a valid 44,709,288-byte ZIP
+both immediately and after retaining an unused URL for 25 seconds. Each ZIP
+passed CRC checks; its ten entry names, CRCs and uncompressed sizes matched the
+Chrome download exactly. Captured and stored URL SHA-256 values matched. The
+controls used ordinary DownloadManager scheduling, no cookies and no additional
+Referer header, with no provider/network configuration changes.
+
+The real endpoint was `/zip_download/zip_download`, distinct from Box's modern
+ZIP API. Expanded fixed-word classification of the original failed row's
+30-byte HTTP-400 response found `download`, `already` and `used`. Combined with
+the controls above, this establishes the faulty stage: Nagi first consumes
+the ZIP URL in WebView, then attempts to consume it again in DownloadManager.
+The 22-second delay, missing Cookie/Referer and local file naming are not
+supported as explanations for this reproduction. The old modern-API URL-lifetime
+reference was a hypothesis, not proof of this endpoint's contract.
+
+The original `ZipFileName` query parameter still contained
+`配布資料（Handouts）.zip`, including in the actual failed row 16. It provides
+a recoverable filename candidate without modifying the signed URL. Any future
+compatibility change needs to restrict when that provider-specific metadata
+is trusted, preserve valid header filenames and sanitize the local name.
+
+`BoxDownloadDiagnosticTest` is opt-in only. Its new control accepts one scoped
+Box URL through a test-only loopback socket and uses the real DownloadService;
+CDP selects the visible folder and aborts the browser request before network
+consumption. Signed URLs/cookies remain in memory; artifacts contain hashes,
+status, fixed diagnostic classifications and the public filename. Six valid
+diagnostic test executions completed, including both verified download controls.
+An initial CDP connection before page readiness and one delayed-control setup
+that selected a hidden tab were invalid; the latter timed out without enqueueing
+and is excluded. Artifacts retain these attempts. The corrected selection checks
+actual document visibility and the folder's Download button. Test APK assembly
+and Play Debug lint passed. Product download code was not changed, and normal
+Nagi confirmation/download behavior is still unfixed. No Play release ran.
+The detailed investigation, timing, screenshots, remaining controls and repair
+options are in ignored `artifacts/crash-record-20261205/box-investigation/INVESTIGATION.md`.
+
+## MIME-typed web links in app pickers (2026-12-05, local)
+
+The installed app matched ordinary HTTP(S) links but not those carrying
+`text/html`, `text/plain` or `application/xhtml+xml`. Package-scoped Android
+resolver queries reproduced this independently of the selected default browser.
+The new separate MIME filter matches these web links while retaining the
+ordinary no-MIME filter, browser application category and web-search handling.
+It does not claim file/content URIs or PDF documents.
+
+On dedicated API-36 `emulator-5588`, all eight final
+`BrowserIntentResolutionTest` / `BrowserLaunchUiTest` cases passed: installed
+manifest matching/exclusions, browser classification, actual cold/warm typed
+links, ordinary links, retained source WebView/Japanese draft, web searches and
+native popup return. The initial cold HTML-link test waited only on a Room flow
+and timed out twice while the Compose test clock did not render the new pane.
+Changing that test to `compose.waitUntil` advances the test frames; the final
+run verifies the fixture's completed native page title, without changing app
+startup behavior or removing an assertion.
+
+All 336 Play Debug JVM tests, Debug/Release lint (zero errors; 98/97 warnings)
+and Debug/test APK assembly passed. Debug lint was repeated after the test-only
+synchronization correction. The actual ColorOS Xiaobu QR intent and its picker
+have not been captured on the user's physical device, so this fixes a confirmed
+standard-Intent compatibility gap without proving the vendor picker outcome.
+
+The combined side-by-side development APK includes the earlier popup fixes and
+existing pending work; metadata remains 1.7.0/code 28. SHA-256:
+`6afe86e35d8cac5e2c2c8c1ed104100d5c27884485c2626973c24220874d8e93`.
+Evidence is in ignored `artifacts/crash-record-20261205/browser-chooser-*.json`,
+`chooser-*.log` and `nagi-links-and-chooser-fix-preview.apk`.
+No release, version bump or default-browser preference change was performed.
+
+## Repeated Google Play links on the actual portfolio (2026-12-05, local)
+
+Following the crash fix below, a separate live Nagi WebView test of
+`https://takeruf.com/zh` reproduced two successful child tabs followed by refusal
+to open the third Google Play link. `onCreateWindow` was counting already-adopted
+children toward its two-request limit. It now limits only pending handoffs;
+user-gesture checks and connected-child lifecycle/opener tracking remain.
+
+On dedicated API-36 `emulator-5588` / WebView 133.0.6943.137, the fixed APK opened
+all four actual links in page order twice: Hanlu, Hanlu Dict, Per-App Language
+and Nagi, for eight distinct child tabs. Every store page reached native loading
+completion with its matching document title. Earlier tabs stayed open, and the
+same portfolio document token survived all returns. The eighth visible store
+page and saved link-by-link screenshots were inspected. This establishes Play
+web-page rendering, not a launch of the external Play Store app.
+
+All 336 Play Debug JVM tests, Debug/Release lint (zero errors; 98/97 warnings),
+and Debug/test APK assembly passed. All 13 selected fixture/engine/auth-popup
+cases and the one opt-in live case passed across the staged runs. The initial
+13-case batch passed 12: the single-Play-link arrival assertion timed out;
+its isolated rerun passed on the unchanged APK. No crash occurred in that batch,
+and the timeout's cause was not established. The first phone batch passed three
+of five cases: a previous external-app notice could cover the fixture's link.
+The test host now dismisses that notice explicitly and waits for native visual
+readiness before tapping; all five phone cases passed on the unchanged product
+APK. One interim rerun was invalidated by overlapping instrumentation runners
+and is not counted. The final execution of all 14 distinct cases
+passed, with no skips. They cover five simultaneous children from one live
+opener, original drafts, same-tab fallbacks, stale/disposed work, native popup
+opener/messages/close/POST and cancellation.
+
+The prior APK's live test failed specifically at link three; its two successful
+records and failure log are retained separately. No physical-device check,
+full instrumentation suite, version bump, commit/push or release ran.
+Existing pending work and version 1.7.0/code 28 remain. The updated side-by-side
+development APK includes the existing working-tree changes and both fixes.
+Its build/installed/delivery SHA-256 is
+`dda6a071a338d312e199d91e30dec925d76720209654d5893e57980633412cd9`.
+Evidence and the updated APK are under ignored `artifacts/crash-record-20261205/`;
+`repeated-live-before/`, `repeated-live-after/` and the `repeated-*.log` files
+distinguish the two stages. `git diff --check` passed.
+
+## External-app popup crash (2026-12-05, local)
+
+A native tap on a Google Play `target="_blank"` link with `noopener noreferrer`
+and external-app blocking enabled reproduced a process-ending `SIGTRAP` before
+the fix. The native stack passes through `shouldOverrideUrlLoading`,
+`NativeBrowserHost.openExternalLink` / `stayInBrowser`, and `WebView.loadUrl` while
+Chromium completes popup creation. The engine now posts the web fallback after
+that callback and rejects it after destruction or a superseding navigation.
+The same regression passes on the fixed APK.
+
+JDK 17 / SDK 36, dedicated `Nagi_171_Scroll_QA_20261203` / `emulator-5588`,
+API 36 / WebView 133.0.6943.137, side-by-side `com.takeruf.nagi.preview`:
+
+- All 336 Play Debug JVM tests passed with no failures, errors or skips.
+  Play Debug/Release lint passed with zero errors and 98/97 warnings.
+  Debug and instrumentation APK assembly passed; Debug lint was repeated after
+  adding the final instrumentation cases.
+- All 14 distinct focused instrumentation cases passed: four
+  `ExternalAppPopupUiTest`, two `ExternalFallbackNavigationTest`, six existing
+  authentication-popup cases and two `BottomBrowserNoticeUiTest`. The four
+  external-popup cases also passed at phone width (18 executions total).
+  Coverage includes light/dark, unavailable apps, completed local fallbacks,
+  same-tab identity, retained live opener/Japanese draft, stale/destroyed queued
+  work, popup opener/messages/close/POST and existing wide Split notice placement.
+- The initial scroll investigation ran 12 existing scroll/history cases before
+  the trigger was clarified: 11 passed; the positive horizontal mouse-wheel
+  assertion timed out at `BrowserScrollTest.kt:127`, as previously documented in
+  [history gestures](HISTORY_GESTURES.md). That test and scrolling code were not
+  changed. This was a test timeout, separate from the reproduced popup crash.
+
+The literal Play-link case verifies the native fallback request; completed
+fallback rendering uses loopback fixtures. Actual Play Store launches, the
+recording's physical device/provider and the full instrumentation suite remain
+unverified. Existing pending work and version 1.7.0/code 28 were preserved.
+No commit, push, version bump or release action ran. `git diff --check` passed.
+Evidence and the matching installed/development APK (SHA-256
+`9fa35295cc32e007eea4bb16f942408ba887a20be6ccfd84b6d4196aa1bfa67d`)
+are retained in ignored `artifacts/crash-record-20261205/`.
+
+## Restrained touch haptics (2026-12-01, local)
+
+Touch/stylus tab and Favorite lifts now request one platform LongPress pulse
+from the shared gesture host, including home/search shortcuts. The sidebar's old
+separate pulse was removed. Pinned shortcut menus keep their single Compose
+long-press pulse. Explicit touch Pin/Unpin and Settings switch actions request
+ToggleOn/ToggleOff. Pointer observation does not consume input; mouse/keyboard
+activation, ordinary taps, drag motion, drop, cancellation and state emissions
+do not gain app pulses. Each control limits app pulses to one per 150ms.
+See [haptics policy](HAPTICS.md) for system settings and hardware limits.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- All **11 selected JVM tests** passed: three `NagiHapticsTest`, three
+  `FavoriteDragStateTest`, and five `TabSplitDragStateTest`; no failures/skips.
+  Debug/test APK assembly and Play Debug/Release lint passed: zero errors,
+  98/97 warnings. Debug lint was repeated after test-only corrections.
+- **12 distinct focused UI cases** passed across the 12-case run (11 passed)
+  and a one-case rerun: three `HapticsUiTest`, both `CompactTabDragUiTest`,
+  both `CollapsedSidebarDragUiTest`, both `CompactUiSettingUiTest`, plus the
+  phone Favorite drag and light/dark home-management cases. Counts cover one
+  lift without motion/cancel pulses, no duplicate pinned long press, touch
+  toggle on/off, quiet mouse/keyboard/disabled/cancelled interactions and state
+  updates. Existing reorder/cancel, pin/unpin, live WebViews, saved Split pairs
+  and Japanese drafts passed on phone/wide and light/dark states.
+- Initial keyboard assertions failed because synthetic Compose key injection
+  left the switch unfocused in Android touch mode. The corrected harness requests
+  keyboard input mode and asserts focus before Space. That case passes on the
+  unchanged product APK; no action or pulse-count assertion was removed.
+- Phone home in both themes and a wide Split capture were inspected; fixture
+  icons use deliberate colors. Build, installed and delivered APK SHA-256:
+  `6923639765f16c47d73c35b7ce27d17444b00b52fa1a73fcc8acb55efdec332f`.
+  Evidence is in ignored `artifacts/haptics-20261201/`.
+
+Existing pending work, clipboard policy, six locales, version 1.7.0/code 28 and
+release notes were preserved. `git diff --check` passed. These checks record
+haptic requests, not physical strength/comfort or OEM behavior. No full JVM or
+connected suite, physical-device check, commit, push or release is included.
+
+## Favorites before copied text and links (2026-12-01, local)
+
+Empty phone search now starts with the shared Favorite/pinned shortcut block,
+followed by copied text/links and ordinary suggestion rows. Keyboard row indices
+account for that leading block, so arrow selection reveals the clipboard row
+even beneath a large legacy Favorite grid. Clipboard reads and navigation still
+require explicit actions; wide windows retain their existing order.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- Debug/test APK assembly and Play Debug/Release lint passed: zero errors,
+  98/97 warnings. The JVM suite was not rerun for this UI-only change.
+- **11 distinct focused UI cases** passed across the 11-case run (10 passed)
+  and a one-case rerun: seven `CopiedLinkUiTest`, two `PhoneShortcutsUiTest`,
+  and both `CopiedLinkNavigationUiTest`. These cover light/dark ordering,
+  selection beneath 48 legacy Favorites, empty Enter without reads/actions,
+  visibility settings, menu scroll retention and dragging, reveal/replacement,
+  real clipboard navigation/search, and live Split partner/draft retention.
+- The ordering assertion failed against the preceding APK and passes on this
+  APK. Initial test failures came from matching an empty editor's placeholder
+  as content and assuming an offscreen clipboard/drag target was visible.
+  Tests now check editable text and explicitly scroll both gesture endpoints
+  into view; product code did not change during these test corrections.
+- Phone light/link, dark/text and wide-window captures were inspected. Icons
+  are controlled fixture colors. Build, installed and delivered APK SHA-256:
+  `6b55a06ce23e31d30df94ee9eae9e9e1a8b571551d5af049bcb7a25e7b015b9c`.
+  Evidence is in ignored `artifacts/favorites-first-search-20261201/`.
+
+Existing pending work, clipboard policy, six locales, version 1.7.0/code 28 and
+release notes were preserved. `git diff --check` passed. No full connected
+suite, physical-device check, commit, push or release action is included.
+
+## Tighter phone home and pinned tabs in the sheet (2026-12-01, local)
+
+Phone home removes the extra 16/24dp spacer below search and the entire pinned
+section, including empty Add/Edit controls. Favorites retain their visible
+management actions. The current Space's pinned pages lead the tab sheet with a
+small pin marker and no section header. Tapping a row's 48dp favicon target opens
+Pin/Unpin; pinning does not select, close or recreate the tab. The empty Command
+Bar and wide sidebar/resume UI retain their existing presentation.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- Debug/test APK assembly and Play Debug/Release lint passed: zero errors,
+  98/97 warnings. The JVM suite was not rerun for these UI changes.
+- All **14 focused UI cases** passed in one final run: seven
+  `PhoneShortcutsUiTest`, three `NewTabShortcutEdgesTest`, both
+  `NewTabShortcutsUiTest` and both `CompactTabDragUiTest`. Checks cover the smaller
+  measured search/header gap, absent home pin controls with/without pinned pages,
+  pin markers and ordering, touch-menu pin/unpin without closing or selecting,
+  Favorites editing/empty recovery, live WebView/Japanese-draft retention, drag
+  reorder/cancel and stable sheet geometry in both address layouts/themes.
+- The spacing case failed against the preceding APK at **No spacer below phone
+  search**, reproducing the annotated gap; it passed on the delivered APK.
+  Transparency/search-scroll checks use a controlled 24-Favorite legacy collection
+  to retain overflow coverage after removing the pinned home grid.
+- Phone home, light/dark pinned sheets and wide resume screenshots were inspected.
+  Fixture icons use deliberate colors. Build, installed and delivered APKs share
+  SHA-256 `0e9ba7b07e4a5b86b42bc5f6edf18c077ff14384d40811e50fbf3b28eef2cc57`.
+  Logs, source hashes and screenshots are in ignored
+  `artifacts/phone-home-pin-sheet-20261201/`.
+
+Existing pending work, version 1.7.0/code 28, six-locale strings, clipboard policy
+and historical release notes were preserved. `git diff --check` passed. These are
+selected emulator/fixture checks; no full connected suite, physical-device,
+commit, push or release action is included.
+
+## Full transparency and scrolling home search (2026-12-01, local)
+
+This supersedes the fade experiment below. The home scroll viewport covers the
+full page; spacing is inside its content, so it does not cut off headings/tiles
+in the formerly excluded upper/lower bands. No fade, alpha mask or offscreen compositing
+is used. Search starts centered independently of shortcut counts, then moves up
+with the content and returns to the center at the start. The palette stays fixed;
+80dp of bottom content padding lets the last controls scroll clear of it.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- Final Debug/test APK assembly and Play Debug/Release lint passed, with zero
+  errors and 98/97 warnings. The JVM suite was not rerun for this layout change.
+- All **12 selected UI cases** passed together on the final APK: three
+  `NewTabShortcutEdgesTest`, seven `PhoneShortcutsUiTest` and both
+  `NewTabShortcutsUiTest`. Pixel checks retain the full tile color in the former
+  masked regions on default/gradient/photo backgrounds; geometry checks cover
+  the full-height viewport, search's matching scroll offset and centered reset.
+  Fixed-control taps, editing/removal, empty recovery, drag/cancel, live pinned
+  WebViews and saved Split drafts also passed on phone/wide and light/dark states.
+- Against the preceding fade APK, the new viewport check failed at the old
+  924px upper boundary instead of the page's 0px edge. Earlier fixed-search
+  drafts passed the opacity checks but failed added focus assertions; the final
+  design follows the user's scrolling-search clarification and uses normal
+  touch scrolling, without the draft's custom focus policy. Tests still assert
+  that editing controls scroll clear of the palette before tapping. Intermediate
+  test-API OptIn/syntax build failures were corrected; logs are retained.
+- Phone home and scrolled light-gradient/dark-photo captures were inspected.
+  Fixture icons/photos use deliberate colors. The installed, delivered and build
+  APKs share SHA-256
+  `21732a92255ae8295881276cb7f1dacbcc8c2a1ee579c7ff587cdec8c0885ad4`.
+  Evidence is in ignored `artifacts/home-full-transparency-20261201/`.
+
+Prior pending work, six locales, version 1.7.0/code 28, clipboard policy and
+historical release notes were preserved. `git diff --check` passed. These are
+focused emulator/fixture checks; no full connected suite, physical-device,
+commit, push or release action is included.
+
+## Transparent home shortcut edges (2026-12-01, local)
+
+Superseded by the full-transparency entry above; this experiment was not released.
+
+The shortcut viewport now fades its foreground to transparency over 24dp at an
+edge with more content beyond it. The actual page background shows through,
+including gradients/photos. The fade disappears at the corresponding scroll
+limit. Search-field geometry, the palette touch area and existing management,
+drag and session behavior remain unchanged.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- Debug/test APK assembly and Play Debug/Release lint passed: zero errors,
+  98/97 warnings. Debug lint was repeated after matching the pixel-test host's
+  Surface to the real app. The JVM suite was not rerun for this drawing change.
+- All **12 focused UI cases** passed: three `NewTabShortcutEdgesTest`, seven
+  `PhoneShortcutsUiTest` and both `NewTabShortcutsUiTest`. The pixel cases compare
+  both edges against the same unobscured default, gradient and photo background,
+  checking a gradual transition rather than a hard cut or flat-color overlay.
+  Other cases retain centered search, Add/Edit/remove/empty recovery, dragging,
+  live pinned WebViews and Split drafts across phone/wide and light/dark states.
+  The three pixel cases also passed after the test-only Surface correction,
+  against the same product APK.
+- The gradient pixel case failed against the preceding preview APK because its
+  edge retained the tile's full opacity; the revised APK passes. Phone default,
+  light gradient and dark photo captures were inspected. The photos are controlled
+  two-color JPEG fixtures, not provider or device-photo tests.
+- Build, delivered and installed APK SHA-256:
+  `d780217cc404c69d1ff4c6faa203f2cf48be8a6123f8f6394cf1cf8b9736ef0e`.
+  Evidence is in ignored `artifacts/home-scroll-transparency-20261201/`.
+
+Existing pending changes were preserved. Version, six-locale strings, clipboard
+policy and release notes are unchanged. These are selected emulator/fixture
+checks; no full connected suite, physical-device, commit, push or release action
+is included. `git diff --check` passed.
+
+## Favorite icon continuity and phone home management (2026-12-01, local)
+
+Cached favicons are no longer covered by a globe on their first frame; a
+same-origin/theme image remains while its replacement loads. Phone home section
+headings expose Add/Edit: enter a Favorite URL or copy an open page, edit/remove
+Favorites, and pin/unpin open tabs. Empty sections keep Add. The centered search
+field, shorter tiles and long-press/drag behavior remain. Refresh-rate work and
+mixed clipboard text/link policy are outside this change.
+
+JDK 17 / SDK 36, dedicated API-36 `Nagi_Auth_QA` / `emulator-5588`, WebView
+133.0.6943.137, side-by-side `com.takeruf.nagi.preview` / **Nagi Test**:
+
+- All **333 Play Debug unit tests** passed without failures, errors or skips.
+  Debug/Release lint passed with **0 errors**, 98/97 warnings. Debug and test APK
+  assembly passed; Debug lint was repeated after the final test-only change.
+- **19 distinct focused UI cases** passed across the final 19-case run and a
+  two-case rerun: four `FaviconThemeCacheTest`, seven `PhoneShortcutsUiTest`,
+  both `FavoriteEditingUiTest`, both `NewTabShortcutsUiTest`, `FaviconUiTest`,
+  both `CommandBarFaviconUiTest`, and the chosen-pane/latest-link case in
+  `CopiedLinkNavigationUiTest`. Checks cover pixel-level first-frame continuity,
+  theme/cache isolation, Add/Edit/remove/empty recovery, editor draft restoration,
+  three-column geometry, drag/cancel, retained WebViews/Japanese drafts and Split.
+- Both new icon-frame tests failed against the preceding preview APK, reproducing
+  the globe overlay and replacement flash; both pass against the delivered APK.
+  Before the viewport fix, two new home cases failed because Pin Edit overlapped
+  the palette control. A bounds assertion reproduced that overlap. The phone
+  shortcut viewport now ends above the control; the same assertion and taps pass.
+- The final 19-case run passed 18; the dark home case queried semantics before
+  Compose had a root after Activity recreation. The test now waits for that root
+  without relaxing draft/content assertions. Both light/dark management cases
+  then passed on the unchanged product APK. Early missing-runner/install-race
+  attempts and a canceled build are retained as infrastructure evidence.
+- Phone light/dark, Add editor and tablet/light editor screenshots were inspected.
+  Fixture icons use deliberate colors. The delivered, installed and build APKs
+  share SHA-256 `cfab5d4ccc0db74a2020c1193f359be2bc7528031a79fb6b8bf1f77ab81733b3`.
+  Logs, source hashes and screenshots are in ignored
+  `artifacts/favorites-home-20261201/`.
+
+Six-locale keys and `git diff --check` passed. These are selected emulator/fixture
+checks, not the full connected suite, physical-device or live-provider proof.
+Version 1.7.0/code 28, historical release notes and the held work were preserved.
+No commit, push, release upload or publication is included.
+
 ## Copied-text search suggestion (2026-11-30, local)
 
 The clipboard candidate now accepts ordinary text, including Android-classified

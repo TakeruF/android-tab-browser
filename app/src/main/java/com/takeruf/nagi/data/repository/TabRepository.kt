@@ -188,6 +188,13 @@ class TabRepository(private val workspace: WorkspaceRepository, private val sett
             else dao.putTab(tab.copy(isPinned = !tab.isPinned))
         }
     }
+    suspend fun pin(id: String) {
+        workspace.ready.await()
+        db.withTransaction {
+            val tab = dao.tab(id)?.takeIf { it.closedAt == null && it.archivedAt == null } ?: return@withTransaction
+            if (!tab.isPinned) togglePin(id)
+        }
+    }
     suspend fun recordAccess(id: String) {
         workspace.ready.await(); dao.touchTab(id, System.currentTimeMillis())
     }

@@ -37,6 +37,7 @@ class DownloadUiTest {
     private lateinit var parentId: String
     private lateinit var web: WebView
     private var previousDownloadIds = emptySet<Long>()
+    private lateinit var completion: DownloadCompletionObserver
     private val manager get() = instrumentation.targetContext.getSystemService(DownloadManager::class.java)
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
     private fun waitFor(predicate: () -> Boolean) = compose.waitUntil(25_000, predicate)
@@ -125,6 +126,7 @@ class DownloadUiTest {
     }
 
     @Before fun setup() {
+        completion = DownloadCompletionObserver(instrumentation.targetContext)
         // DownloadManager outlives tests, and a fixture port can be reused by a later run.
         previousDownloadIds = manager.query(DownloadManager.Query()).use { cursor ->
             buildSet { while (cursor.moveToNext()) add(cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))) }
@@ -157,9 +159,10 @@ class DownloadUiTest {
             it.notification.extras.getString(android.app.Notification.EXTRA_TITLE)?.startsWith("nagi-generated-qa") == true
         }.forEach { notifications.cancel(it.tag, it.id) }
         if (::server.isInitialized) {
-            downloadRows().forEach { manager.remove(it.first) }
+            completion.await(downloadRows().map { it.first }).forEach(manager::remove)
             server.close()
         }
+        if (::completion.isInitialized) completion.close()
         if (::spaceId.isInitialized) runBlocking { container.spaces.delete(spaceId) }
     }
 

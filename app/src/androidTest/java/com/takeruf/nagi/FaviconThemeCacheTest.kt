@@ -31,6 +31,128 @@ class FaviconThemeCacheTest {
         return (0 until image.height).any { y -> (0 until image.width).any { x -> image.getPixel(x, y) == color } }
     }
 
+    @Test fun warmIconDoesNotAcquireAGlobeOverlayWhenTheComposableIsRecreated() {
+        FixtureServer().use { server ->
+            val icon = bitmap(android.graphics.Color.MAGENTA)
+            val path = runBlocking { FaviconStore.get(context).save(server.origin, icon, false) }
+            icon.recycle()
+            var instance by mutableIntStateOf(0)
+            compose.setContent { NagiTheme(ThemeMode.LIGHT) {
+                key(instance) { Favicon(path, Modifier.testTag("icon"), server.origin) }
+            } }
+            compose.waitUntil(5_000) { pixelsContain(android.graphics.Color.MAGENTA) }
+            fun centerPixels(): List<Int> {
+                val image = compose.onNodeWithTag("icon").captureToImage().asAndroidBitmap()
+                return (-4..4).flatMap { y -> (-4..4).map { x -> image.getPixel(image.width / 2 + x, image.height / 2 + y) } }
+            }
+            val warm = centerPixels()
+            assertTrue(warm.all { it == android.graphics.Color.MAGENTA })
+            compose.mainClock.autoAdvance = false
+            try {
+                compose.runOnIdle { instance++ }
+                compose.mainClock.advanceTimeByFrame()
+                assertEquals("A cached image must remain visible in the first frame, without a globe drawn over it", warm, centerPixels())
+            } finally { compose.mainClock.autoAdvance = true }
+            assertTrue("Recreating a cached icon must not fetch its site", server.requests.isEmpty())
+        }
+    }
+
+    @Test fun sameOriginIconRefreshKeepsThePreviousImageWhileTheNewFileLoads() {
+        FixtureServer().use { server ->
+            val oldColor = android.graphics.Color.rgb(38, 193, 88)
+            val newColor = android.graphics.Color.rgb(179, 42, 131)
+            val store = FaviconStore.get(context)
+            val old = bitmap(oldColor)
+            val path = runBlocking { store.save(server.origin, old, false) }
+            old.recycle()
+            compose.setContent { NagiTheme(ThemeMode.LIGHT) {
+                Favicon(path, Modifier.testTag("icon"), server.origin)
+            } }
+            compose.waitUntil(5_000) { pixelsContain(oldColor) }
+            compose.mainClock.autoAdvance = false
+            try {
+                val updated = bitmap(newColor)
+                runBlocking { store.save(server.origin, updated, false) }
+                updated.recycle()
+                compose.mainClock.advanceTimeByFrame()
+                val image = compose.onNodeWithTag("icon").captureToImage().asAndroidBitmap()
+                val center = (-4..4).flatMap { y -> (-4..4).map { x -> image.getPixel(image.width / 2 + x, image.height / 2 + y) } }
+                assertTrue("The icon refresh frame must contain an old/new icon, never a globe overlay",
+                    center.all { it == oldColor } || center.all { it == newColor })
+            } finally { compose.mainClock.autoAdvance = true }
+            compose.waitUntil(5_000) { pixelsContain(newColor) }
+            assertTrue("Refreshing cached PNGs must not fetch a website", server.requests.isEmpty())
+        }
+    }
+
+    @Test fun periodicNativeIconUpdatesNeverCoverThePreviousImageWithAGlobe() {
+        FixtureServer().use { server ->
+            val store = FaviconStore.get(context)
+            var previousColor = android.graphics.Color.rgb(22, 181, 76)
+            val original = bitmap(previousColor)
+            val path = runBlocking { store.save(server.origin, original, false) }
+            original.recycle()
+            compose.setContent { NagiTheme(ThemeMode.LIGHT) {
+                Favicon(path, Modifier.testTag("icon"), server.origin)
+            } }
+            compose.waitUntil(5_000) { pixelsContain(previousColor) }
+            // The supplied recording flashes once per update. Inspect each
+            // replacement's first rendered frame, including cold decoded files.
+            repeat(14) { index ->
+                val nextColor = android.graphics.Color.rgb(30 + index * 11, 190 - index * 7, 80 + index * 9)
+                compose.mainClock.autoAdvance = false
+                try {
+                    val next = bitmap(nextColor)
+                    runBlocking { store.save(server.origin, next, false) }
+                    next.recycle()
+                    compose.mainClock.advanceTimeByFrame()
+                    val image = compose.onNodeWithTag("icon").captureToImage().asAndroidBitmap()
+                    val center = (-4..4).flatMap { y -> (-4..4).map { x -> image.getPixel(image.width / 2 + x, image.height / 2 + y) } }
+                    assertTrue("Update $index must show the previous or replacement icon, without a globe overlay",
+                        center.all { it == previousColor } || center.all { it == nextColor })
+                } finally { compose.mainClock.autoAdvance = true }
+                compose.waitUntil(5_000) { pixelsContain(nextColor) }
+                previousColor = nextColor
+            }
+            assertTrue("Native icon updates must not trigger website recovery", server.requests.isEmpty())
+        }
+    }
+
+    @Test fun retainedPainterIsDroppedWhenTheOriginThemeOrSourceDisappears() {
+        FixtureServer().use { server ->
+            FixtureServer().use { other ->
+                val color = android.graphics.Color.rgb(39, 85, 199)
+                val icon = bitmap(color)
+                val path = runBlocking { FaviconStore.get(context).save(server.origin, icon, false) }!!
+                icon.recycle()
+                var siteUrl: String? by mutableStateOf(server.origin)
+                var source: String? by mutableStateOf(path)
+                var theme by mutableStateOf(ThemeMode.LIGHT)
+                compose.setContent { NagiTheme(theme) {
+                    Favicon(source, Modifier.testTag("icon"), siteUrl, allowNetwork = false)
+                } }
+                compose.waitUntil(5_000) { pixelsContain(color) }
+                compose.runOnIdle { siteUrl = other.origin }
+                compose.waitForIdle()
+                assertFalse("A previous origin's icon must not label a new origin", pixelsContain(color))
+                compose.runOnIdle { siteUrl = server.origin }
+                compose.waitUntil(5_000) { pixelsContain(color) }
+                compose.runOnIdle { theme = ThemeMode.DARK }
+                compose.waitForIdle()
+                assertFalse("An unknown theme must not reuse the opposite theme", pixelsContain(color))
+                // A direct local source has no origin cache; removing it must
+                // also remove the retained painter within that same identity.
+                compose.runOnIdle { theme = ThemeMode.LIGHT; siteUrl = null; source = File(path).toURI().toString() }
+                compose.waitUntil(5_000) { pixelsContain(color) }
+                compose.runOnIdle { source = null }
+                compose.waitForIdle()
+                assertFalse("Removing a source must not retain its old painter", pixelsContain(color))
+                assertTrue(server.requests.isEmpty())
+                assertTrue(other.requests.isEmpty())
+            }
+        }
+    }
+
     @Test fun unvisitedIconsSwitchUsingOnlyCacheAndMissingThemeUsesPlaceholder() {
         FixtureServer().use { server ->
             val store = FaviconStore.get(context)

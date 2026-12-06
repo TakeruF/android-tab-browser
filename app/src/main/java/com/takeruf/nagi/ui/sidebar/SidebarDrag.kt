@@ -10,6 +10,7 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import com.takeruf.nagi.ui.components.rememberNagiHaptics
 import kotlinx.coroutines.delay
 
 enum class SidebarSection { FAVORITES, PINNED, TODAY, SPACE, SPLIT_LEFT, SPLIT_RIGHT, SPLIT_TAB }
@@ -146,11 +147,12 @@ fun Modifier.sidebarGestureExclusion(drag: SidebarDragState, key: String): Modif
 
 @Composable
 fun Modifier.sidebarDragHost(state: SidebarDragState, onStart: () -> Unit, onDrop: () -> Unit): Modifier {
+    val haptics = rememberNagiHaptics()
     var origin by remember { mutableStateOf(Offset.Zero) }
     val start by rememberUpdatedState(onStart)
     val drop by rememberUpdatedState(onDrop)
     // Pointer coordinates are local to the full layout, even when a scroll parent clips it.
-    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(state) {
+    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(state, haptics) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
@@ -173,6 +175,7 @@ fun Modifier.sidebarDragHost(state: SidebarDragState, onStart: () -> Unit, onDro
                 } else awaitLongPressOrCancellation(down.id)
                 if (press != null) {
                     press.consume()
+                    haptics.lift(down.type)
                     start()
                     state.start(source.first, origin + down.position, source.third)
                     state.move(origin + press.position)
