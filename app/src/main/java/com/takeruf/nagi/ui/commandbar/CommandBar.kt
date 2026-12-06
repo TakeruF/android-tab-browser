@@ -71,9 +71,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -104,6 +106,8 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     val centered = settings.commandBarLayout == CommandBarLayout.CENTERED
     val phoneWindow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 600.dp }
     val phoneFullscreen = !centered && phoneWindow
+    val suggestionButtonSize = if (compactSuggestions) 40.dp else 48.dp
+    val suggestionVerticalPadding = if (compactSuggestions) 4.dp else if (phoneFullscreen) 6.dp else 8.dp
     val phoneMotion = remember { Animatable(if (animateEntrance) 0f else 1f) }
     val phoneSource = remember { phoneEntryBounds ?: anchorBounds }
     var closing by remember { mutableStateOf(false) }
@@ -269,6 +273,22 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
             ?: if (bottomSearchBar) 44.dp else 40.dp
         val panelWidth = if (phoneFullscreen) maxWidth else if (centered) minOf(720.dp, maxWidth * if (compact) 0.96f else 0.85f) else (anchorBounds?.let { with(density) { it.width.toDp() } }
             ?: minOf(720.dp, (maxWidth - 8.dp).coerceAtLeast(0.dp))).coerceIn(0.dp, maxWidth)
+        val textMeasurer = rememberTextMeasurer(cacheSize = 64)
+        val typography = MaterialTheme.typography
+        // Measure actual single-line text: Android's enlarged-font scaling is
+        // nonlinear, so converting lineHeight alone can underestimate a visit.
+        val suggestionTextHeight = remember(suggestions, textMeasurer, typography, panelWidth, density) {
+            val constraints = Constraints(maxWidth = with(density) { panelWidth.roundToPx() }.coerceAtLeast(1))
+            suggestions.maxOfOrNull { item ->
+                val title = textMeasurer.measure(item.title, style = typography.bodyMedium,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, constraints = constraints).size.height
+                val subtitle = if (item.category == SuggestionCategory.TABS || item.category == SuggestionCategory.HISTORY && !item.recentSearch)
+                    textMeasurer.measure(item.subtitle, style = typography.labelSmall,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, constraints = constraints).size.height else 0
+                title + subtitle
+            } ?: 0
+        }
+        val suggestionMinHeight = maxOf(suggestionButtonSize, with(density) { suggestionTextHeight.toDp() }) + suggestionVerticalPadding * 2
         val panelX = if (phoneFullscreen) 0.dp else if (centered) (maxWidth - panelWidth) / 2 else ((anchorBounds?.let { with(density) { it.left.toDp() } } ?: (safeLeft + 4.dp)) - safeLeft)
             .coerceIn(0.dp, (maxWidth - panelWidth).coerceAtLeast(0.dp))
         val panelTop = if (phoneFullscreen || centered || bottomSearchBar) 0.dp else
@@ -393,8 +413,8 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             .then(if (item.recentSearch) Modifier.combinedClickable(onClick = { executeSuggestion(item) },
                                 onLongClick = { if (input.composition == null) recentSearchMenu = item.id })
                                 else Modifier.clickable { executeSuggestion(item) })
-                            .heightIn(min = if (compactSuggestions) 40.dp else if (phoneFullscreen) 48.dp else 56.dp)
-                            .padding(horizontal = 12.dp, vertical = if (compactSuggestions) 4.dp else if (phoneFullscreen) 6.dp else 8.dp),
+                            .heightIn(min = suggestionMinHeight)
+                            .padding(horizontal = 12.dp, vertical = suggestionVerticalPadding),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
                                 val tabAction = item.action as? SuggestionAction.SelectTab
@@ -445,7 +465,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                                         keyboard?.show()
                                     }
                                 }, enabled = input.composition == null,
-                                    modifier = Modifier.size(if (compactSuggestions) 40.dp else 48.dp)
+                                    modifier = Modifier.size(suggestionButtonSize)
                                         .testTag("edit-${item.id}")) {
                                     Icon(NagiIcons.ArrowUpLeft, strings(R.string.ui_edit_search_query, item.title), Modifier.size(20.dp), tint = detailColor)
                                 }
@@ -461,11 +481,11 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             if (item.id == "navigate" && canUsePageLink()) {
                                 Row(Modifier.testTag("command-page-link-actions")) {
                                     IconButton(onClick = { if (canUsePageLink()) onSharePageLink(pageLink!!) },
-                                        modifier = Modifier.size(if (compactSuggestions) 40.dp else 48.dp).testTag("command-share-page-link")) {
+                                        modifier = Modifier.size(suggestionButtonSize).testTag("command-share-page-link")) {
                                         Icon(NagiIcons.Share, strings(R.string.ui_share_link), Modifier.size(20.dp), tint = titleColor)
                                     }
                                     IconButton(onClick = { if (canUsePageLink()) { onCopyPageLink(pageLink!!); pageLinkCopied = true } },
-                                        modifier = Modifier.size(if (compactSuggestions) 40.dp else 48.dp).testTag("command-copy-page-link")) {
+                                        modifier = Modifier.size(suggestionButtonSize).testTag("command-copy-page-link")) {
                                         Icon(if (pageLinkCopied) NagiIcons.Check else NagiIcons.Copy,
                                             strings(if (pageLinkCopied) R.string.ui_link_copied else R.string.ui_copy_link),
                                             Modifier.size(20.dp), tint = titleColor)

@@ -1,5 +1,35 @@
 # Validation
 
+## Equal suggestion-row heights (2026-12-06, local development)
+
+The user's screenshot identified uneven current-URL, visit and recent-search
+rows. Their buttons previously made some rows 60dp while two-line visits used
+48dp. All suggestion rows now share a minimum that includes the unchanged
+button size and vertical padding: 48dp compact, 60dp phone and 64dp wide at the
+default font size. Actual single-line title/subtitle layouts are measured with
+a cached TextMeasurer and bounded width; their maximum content height raises
+that common minimum when larger fonts require it. Rows can grow instead of
+clipping vertically; no font-size/provider preference is changed in the app.
+
+The first implementation converted typography line heights directly. Its
+standard-font 15-case run passed, but both 1.5-font-scale checks found the visit
+rows taller (phone: expected 122px, actual 135px). Actual text measurement fixed
+that enlarged-font discrepancy. The final APK passed **15 selected standard-font
+UI cases** (page actions/history and dropdown layout) and **2 additional runs at
+1.5 font scale**, phone/light and Split-right/dark. Existing cases now compare
+actual heights and widths of the URL, two visits and search term together on
+Main, with a one-pixel rounding tolerance; no expected-size formula is copied
+into the assertions. Enlarged-font screenshots were inspected. The temporary
+QA font scale was restored to its original value.
+
+Debug/test APK assembly and Debug lint passed (**0 errors, 98 warnings**).
+This layout-only change did not rerun JVM tests, Release lint, the full connected
+suite or physical-device checks. The development APK is Nagi Test,
+`com.takeruf.nagi.preview`, 1.7.2/code 30; delivered and installed APK hashes
+match. Initial/final runs and screenshots are retained under ignored
+`artifacts/commandbar-row-heights-20261206/`. Existing dirty work, release tags,
+accepted Play artifacts and the saved production draft are preserved.
+
 ## Address-entry suggestion order (2026-12-06, post-draft development)
 
 The supplied `Record_2026-12-06-16-10-33` recording shows a recent search term

@@ -272,8 +272,14 @@ class CommandBarPageActionsUiTest {
             openAddress(target)
             waitFor { has("suggestion:history:$newer") && has("suggestion:recent-search:$term") }
             val tags = listOf("suggestion:navigate", "suggestion:history:$newer", "suggestion:history:$older", "suggestion:recent-search:$term")
-            val tops = tags.map { compose.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInWindow.top }
+            val nodes = tags.map { compose.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode() }
+            val frame = compose.runOnIdle { nodes.map { it.boundsInWindow } }
+            val tops = frame.map { it.top }
             assertTrue("Page URL, related visits and search terms keep their order", tops.zipWithNext().all { (first, next) -> first < next })
+            frame.forEach {
+                assertEquals("All suggestion rows keep the same height", frame.first().height, it.height, 1f)
+                assertEquals("All suggestion rows keep the same width", frame.first().width, it.width, 1f)
+            }
             compose.onNodeWithTag("suggestion:history:$unrelated").assertDoesNotExist()
             compose.onNodeWithTag("suggestion:tab:$target").assertDoesNotExist()
             share.assertIsDisplayed(); copy.performClick()
