@@ -104,6 +104,11 @@ class BrowserLaunchUiTest {
             compose.waitUntil(15_000) { runBlocking { appContainer.workspace.dao.tabs(space).any {
                 it.url == InputResolver.search(engine, second).url && it.closedAt == null
             } } }
+            compose.waitUntil(15_000) { runBlocking {
+                val searches = appContainer.workspace.dao.observeSearchHistoryForSpace(space).first()
+                searches.any { it.query == query && it.url == expected } &&
+                    searches.any { it.query == second && it.url == InputResolver.search(engine, second).url }
+            } }
         } finally {
             // ActivityScenario matches lifecycle events against the original launch intent.
             // MainActivity correctly replaces getIntent() when a search is delivered.

@@ -13,6 +13,23 @@ class LibraryRepository(private val workspace: WorkspaceRepository) {
     // document into another visit. Access is serialized by Room transactions.
     private data class LastVisit(val url: String, val id: Long, val spaceId: String)
     private val lastVisitByTab = mutableMapOf<String, LastVisit>()
+    suspend fun recordSearch(query: String, url: String, spaceId: String) {
+        val text = query.trim()
+        if (text.isEmpty() || text.length > 2_000 || '\u0000' in text ||
+            url.length > 32_768 || !(url.startsWith("https://", true) || url.startsWith("http://", true)) ||
+            InputResolver.normalizeUrl(url) == null) return
+        workspace.ready.await()
+        workspace.database.withTransaction {
+            if (dao.spaces().none { it.id == spaceId }) return@withTransaction
+            val time = maxOf(System.currentTimeMillis(), dao.latestSearchTime(spaceId) + 1)
+            dao.putSearchHistory(SearchHistoryEntry(text, url, spaceId, time).entity())
+            dao.trimSearchHistory(spaceId)
+        }
+    }
+    suspend fun removeSearch(query: String, spaceId: String) {
+        workspace.ready.await()
+        dao.deleteSearchHistory(spaceId, query)
+    }
     suspend fun recordVisit(url: String, title: String, favicon: String?, tabId: String) {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return
         workspace.ready.await()
@@ -87,12 +104,13 @@ class LibraryRepository(private val workspace: WorkspaceRepository) {
     suspend fun removeBookmark(id: String) { workspace.ready.await(); dao.deleteBookmark(id) }
     suspend fun clearHistory() {
         workspace.ready.await()
-        workspace.database.withTransaction { dao.clearHistory(); lastVisitByTab.clear() }
+        workspace.database.withTransaction { dao.clearHistory(); dao.clearSearchHistory(); lastVisitByTab.clear() }
     }
     suspend fun clearHistoryForSpace(spaceId: String) {
         workspace.ready.await()
         workspace.database.withTransaction {
             dao.clearHistoryForSpace(spaceId)
+            dao.clearSearchHistoryForSpace(spaceId)
             lastVisitByTab.entries.removeAll { it.value.spaceId == spaceId }
         }
     }

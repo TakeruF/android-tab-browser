@@ -24,6 +24,12 @@ data class SearchEngineEntity(@PrimaryKey val id: String, val name: String, val 
 data class HistoryEntity(@PrimaryKey(autoGenerate = true) val id: Long, val url: String,
     val title: String, val faviconUrl: String?, val visitedAt: Long, val spaceId: String?)
 
+@Entity(tableName = "search_history", primaryKeys = ["spaceId", "query"],
+    foreignKeys = [ForeignKey(entity = SpaceEntity::class, parentColumns = ["id"],
+        childColumns = ["spaceId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["spaceId", "searchedAt"])])
+data class SearchHistoryEntity(val query: String, val url: String, val spaceId: String, val searchedAt: Long)
+
 @Entity(tableName = "bookmarks", foreignKeys = [ForeignKey(entity = SpaceEntity::class,
     parentColumns = ["id"], childColumns = ["spaceId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index("spaceId"), Index("url")])
@@ -38,5 +44,7 @@ fun SearchEngineEntity.model() = SearchEngine(id, name, keyword, urlTemplate, ic
 fun SearchEngine.entity() = SearchEngineEntity(id, name, keyword, urlTemplate, iconUrl)
 fun HistoryEntity.model() = HistoryEntry(id, url, title, faviconUrl, visitedAt, spaceId)
 fun HistoryEntry.entity() = HistoryEntity(id, url, title, faviconUrl, visitedAt, spaceId)
+fun SearchHistoryEntity.model() = SearchHistoryEntry(query, url, spaceId, searchedAt)
+fun SearchHistoryEntry.entity() = SearchHistoryEntity(query, url, spaceId, searchedAt)
 fun BookmarkEntity.model() = Bookmark(id, url, title, faviconUrl, spaceId, isFavorite, createdAt)
 fun Bookmark.entity() = BookmarkEntity(id, url, title, faviconUrl, spaceId, isFavorite, createdAt)

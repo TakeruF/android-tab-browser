@@ -36,6 +36,9 @@ data class HistoryEntry(val id: Long = 0, val url: String, val title: String,
     val faviconUrl: String? = null, val visitedAt: Long = System.currentTimeMillis(),
     val spaceId: String? = null)
 
+data class SearchHistoryEntry(val query: String, val url: String, val spaceId: String,
+    val searchedAt: Long = System.currentTimeMillis())
+
 data class Bookmark(val id: String, val url: String, val title: String,
     val faviconUrl: String? = null, val spaceId: String? = null,
     val isFavorite: Boolean = false, val createdAt: Long = System.currentTimeMillis())
@@ -113,4 +116,5 @@ data class WorkspaceSnapshot(
     val spaces: List<Space> = emptyList(), val tabs: List<BrowserTab> = emptyList(),
     val searchEngines: List<SearchEngine> = emptyList(),
     val history: List<HistoryEntry> = emptyList(), val bookmarks: List<Bookmark> = emptyList(),
+    val searchHistory: List<SearchHistoryEntry> = emptyList(),
 )

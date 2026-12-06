@@ -11,6 +11,17 @@ interface BrowserDao {
     @Query("SELECT * FROM history ORDER BY visitedAt DESC, id DESC") fun observeHistory(): Flow<List<HistoryEntity>>
     @Query("SELECT * FROM history WHERE spaceId = :spaceId ORDER BY visitedAt DESC, id DESC LIMIT 2000")
     fun observeHistoryForSpace(spaceId: String): Flow<List<HistoryEntity>>
+    @Query("SELECT * FROM search_history WHERE spaceId = :spaceId ORDER BY searchedAt DESC, `query` LIMIT 200")
+    fun observeSearchHistoryForSpace(spaceId: String): Flow<List<SearchHistoryEntity>>
+    @Query("SELECT COALESCE(MAX(searchedAt), 0) FROM search_history WHERE spaceId = :spaceId")
+    suspend fun latestSearchTime(spaceId: String): Long
+    @Upsert suspend fun putSearchHistory(entry: SearchHistoryEntity)
+    @Query("DELETE FROM search_history WHERE spaceId = :spaceId AND `query` NOT IN (SELECT `query` FROM search_history WHERE spaceId = :spaceId ORDER BY searchedAt DESC, `query` LIMIT 200)")
+    suspend fun trimSearchHistory(spaceId: String)
+    @Query("DELETE FROM search_history") suspend fun clearSearchHistory()
+    @Query("DELETE FROM search_history WHERE spaceId = :spaceId") suspend fun clearSearchHistoryForSpace(spaceId: String)
+    @Query("DELETE FROM search_history WHERE spaceId = :spaceId AND `query` = :query")
+    suspend fun deleteSearchHistory(spaceId: String, query: String)
     @Query("SELECT * FROM bookmarks ORDER BY createdAt") fun observeBookmarks(): Flow<List<BookmarkEntity>>
     @Query("SELECT * FROM spaces ORDER BY position") suspend fun spaces(): List<SpaceEntity>
     @Query("SELECT * FROM tabs WHERE id = :id") suspend fun tab(id: String): TabEntity?

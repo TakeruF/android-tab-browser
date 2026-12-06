@@ -81,6 +81,10 @@ object NagiIcons {
         @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_link)
     val Share: ImageVector
         @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_share)
+    val Copy: ImageVector
+        @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_copy)
+    val ArrowUpLeft: ImageVector
+        @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_arrow_up_left)
     val Lock: ImageVector
         @Composable get() = ImageVector.vectorResource(LucideR.drawable.lucide_ic_lock)
     val RotateCw: ImageVector

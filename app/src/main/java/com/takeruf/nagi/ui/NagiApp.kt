@@ -146,6 +146,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
     var omniboxOpen by rememberSaveable { mutableStateOf(false) }
     var omniboxInitial by rememberSaveable { mutableStateOf("") }
     var omniboxTabId by rememberSaveable { mutableStateOf<String?>(null) }
+    var omniboxPageActions by rememberSaveable { mutableStateOf(false) }
     var omniboxEntryBounds by remember { mutableStateOf<Rect?>(null) }
     var omniboxAnimateEntrance by remember { mutableStateOf(false) }
     val addressBarBounds = remember { mutableStateMapOf<String, Rect>() }
@@ -199,13 +200,16 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         else nav.navigate(destination) { launchSingleTop = true; popUpTo("browser") }
     }
     fun openOmnibox(preselectUrl: Boolean = true, tab: BrowserTab? = focusedTab,
-        entryBounds: Rect? = null, animate: Boolean = true) {
+        entryBounds: Rect? = null, animate: Boolean = true, pageActions: Boolean = false) {
         if (sidebarAdaptation.compact) setSidebarCollapsed(true)
         omniboxTabId = tab?.id
         omniboxEntryBounds = entryBounds
         omniboxAnimateEntrance = animate
         omniboxInitial = if (preselectUrl) (tab?.let { sessions.pool.peek(it.id)?.state?.value?.url } ?: tab?.url)
             ?.takeUnless { it == "about:blank" }.orEmpty() else ""
+        omniboxPageActions = pageActions && preselectUrl &&
+            (omniboxInitial.startsWith("https://", true) || omniboxInitial.startsWith("http://", true)) &&
+            InputResolver.normalizeUrl(omniboxInitial) != null
         omniboxOpen = true
     }
     fun newTab() {
@@ -542,7 +546,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                                 NavHost(navController = nav, startDestination = "browser") {
                                     composable("browser") { BrowserScreen(state, vm, sessions, right?.id, rightFocused,
                                         onFocusRight = { rightFocused = it }, splitRatio, onSplitRatio = { splitRatio = it },
-                                        showFind, onFind = { showFind = it }, onOmnibox = { openOmnibox(tab = it) }, onOpenUrl = ::openUrl,
+                                        showFind, onFind = { showFind = it }, onOmnibox = { openOmnibox(tab = it, pageActions = true) }, onOpenUrl = ::openUrl,
                                         onSplit = ::split, onCloseSplit = ::closeSplit,
                                         onSwap = { right?.let { other -> left?.let { vm.pairTabs(other.id, it.id); vm.selectTab(other.id) } } },
                                         leftTabId = left?.id, compactWindow = sidebarAdaptation.compact, desktopDefault = desktopDefault,
@@ -724,6 +728,14 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                     phoneEntryBounds = omniboxEntryBounds, animateEntrance = omniboxAnimateEntrance,
                     splitEnabled = !sidebarAdaptation.compact,
                     phoneShortcutActions = phoneShortcutActions,
+                    currentPageUrl = omniboxInitial.takeIf { omniboxPageActions },
+                    onCopyPageLink = host::copyLink, onSharePageLink = host::shareLink,
+                    allowSearchHistory = !container.isPrivate,
+                    onSearchSubmitted = { query, url ->
+                        val spaceId = state.workspace.tabs.firstOrNull { it.id == omniboxTabId }?.spaceId ?: state.currentSpace?.id
+                        if (spaceId != null) vm.recordSearch(query, url, spaceId)
+                    },
+                    onRemoveSearchHistory = { query -> state.currentSpace?.id?.let { vm.removeSearch(query, it) } },
                     onShortcut = { shortcutHandler(it) }, onExecute = { action ->
                     omniboxOpen = false
                     when (action) {

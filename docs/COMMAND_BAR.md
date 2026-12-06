@@ -48,6 +48,37 @@ Category headings, engine keywords, trailing hints and the bottom
 keyboard guide are omitted. The close control uses an accessible X icon on
 both compact and wide windows; Escape and keyboard navigation still work.
 
+Tapping an open HTTP(S) page's address field also shows Share link and Copy link
+at the right of its initial Open suggestion, in that order. They act on the
+displayed page URL through the native host without navigating or dismissing
+the editor. Copy briefly shows a check mark. Typing, pasting or IME composition
+hides both actions for that editing session, including after restoring the
+original text. Selection-only changes keep them available. New-tab/home search,
+the separate search control and keyboard-shortcut entry do not offer these page
+actions. Split uses the address field of the pane that was tapped; layout/theme
+changes retain the same editing buffer and action visibility.
+
+Opening home search or a current page's address field also offers recent search
+terms below the phone shortcuts. The initial page-address entry shows unfiltered
+recent searches beneath its Open row; typing filters them. Rows use a history
+icon, newest first, with up to ten distinct terms from the current Space. Tap a
+row to repeat its last chosen search destination; tap its trailing arrow to put
+the term into the editor with the cursor at the end, without searching. Long
+press a row to remove that term. Empty input never automatically executes a
+recent search on Enter; select a row explicitly. The existing Browsing history
+suggestion switch governs visibility. Private browsing neither displays nor
+records search history.
+
+Only explicitly executed search/AI actions and searches of copied plain text
+record terms; typing, revealing clipboard text, displaying suggestions and using
+the edit arrow do not. Search keywords resolve normally, while copied text keeps
+its existing verbatim search policy. The stored destination preserves the engine
+chosen for that execution; filling a term for editing uses current search
+settings on the next execution. Up to 200 terms are stored per Space. Removing a
+Space or clearing its history removes its search terms too; Settings' global
+history clear removes terms from every Space. Search history starts with searches
+executed after this feature is added; existing visited URLs are preserved.
+
 In phone windows below 600dp, empty input starts with shared Favorite tiles in
 three columns, followed by the current Space's pinned tabs in the same layout.
 The default three Favorites form one row; additional entries wrap and scroll.

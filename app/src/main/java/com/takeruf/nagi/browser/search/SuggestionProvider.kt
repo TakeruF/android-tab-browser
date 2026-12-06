@@ -18,7 +18,8 @@ sealed interface SuggestionAction {
     data class Command(val command: BrowserCommand) : SuggestionAction
 }
 data class Suggestion(val id: String, val category: SuggestionCategory, val title: String,
-    val subtitle: String = "", val action: SuggestionAction)
+    val subtitle: String = "", val action: SuggestionAction, val searchQuery: String? = null,
+    val recentSearch: Boolean = false)
 
 object SuggestionProvider {
     private fun spaceTitle(space: Space, localize: (String) -> String): String = when {
@@ -36,7 +37,8 @@ object SuggestionProvider {
         }
     }
 
-    fun suggestions(input: String, workspace: WorkspaceSnapshot, settings: BrowserSettings, localize: (String) -> String = { it }, splitEnabled: Boolean = true): List<Suggestion> {
+    fun suggestions(input: String, workspace: WorkspaceSnapshot, settings: BrowserSettings, localize: (String) -> String = { it },
+        splitEnabled: Boolean = true, recentSearchQuery: String? = null): List<Suggestion> {
         val query = input.trim()
         val result = mutableListOf<Suggestion>()
         val visibility = settings.commandBar
@@ -48,11 +50,11 @@ object SuggestionProvider {
                 is ResolvedInput.Navigate -> result += Suggestion("navigate", SuggestionCategory.SEARCH, localize("Open %1\$s").format(resolved.url), localize("Website"), SuggestionAction.Navigate(resolved.url))
                 is ResolvedInput.Search -> {
                     val commonIds = CommonSearchEngines.ids(settings)
-                    val search = Suggestion("primary", SuggestionCategory.SEARCH, engineTitle(resolved.engine, resolved.query, localize, primary = true), resolved.engine.keyword, SuggestionAction.Navigate(resolved.url))
+                    val search = Suggestion("primary", SuggestionCategory.SEARCH, engineTitle(resolved.engine, resolved.query, localize, primary = true), resolved.engine.keyword, SuggestionAction.Navigate(resolved.url), searchQuery = resolved.query)
                     val aiEngine = AiSearchEngines.default(settings, workspace.searchEngines)
                     fun aiSuggestion(engine: SearchEngine) = Suggestion("ai:${engine.id}", SuggestionCategory.SEARCH,
                         engineTitle(engine, resolved.query, localize), engine.keyword,
-                        SuggestionAction.Navigate(InputResolver.search(engine, resolved.query).url))
+                        SuggestionAction.Navigate(InputResolver.search(engine, resolved.query).url), searchQuery = resolved.query)
                     val ai = aiSuggestion(aiEngine)
                     val explicitEngine = workspace.searchEngines.any {
                         it.id in commonIds && it.keyword.equals(query.substringBefore(' '), ignoreCase = true)
@@ -65,7 +67,7 @@ object SuggestionProvider {
                     if (aiEngine.id != "chatgpt" && "chatgpt" in commonIds) result += aiSuggestion(AiSearchEngines.chatGpt)
                     workspace.searchEngines.filter { it.id != resolved.engine.id && it.id != aiEngine.id && it.id in commonIds }.forEach { engine ->
                         result += Suggestion("engine:${engine.id}", SuggestionCategory.SEARCH, engineTitle(engine, resolved.query, localize), engine.keyword,
-                            SuggestionAction.Navigate(InputResolver.search(engine, resolved.query).url))
+                            SuggestionAction.Navigate(InputResolver.search(engine, resolved.query).url), searchQuery = resolved.query)
                     }
                 }
                 is ResolvedInput.Invalid -> Unit
@@ -73,6 +75,15 @@ object SuggestionProvider {
         }
         if (!commandOnly) {
             val currentSpaceId = workspace.spaces.firstOrNull { it.id == settings.selectedSpaceId }?.id ?: workspace.spaces.firstOrNull()?.id
+            if (visibility.showHistory && recentSearchQuery != null) {
+                workspace.searchHistory.asSequence().filter { it.spaceId == currentSpaceId &&
+                    it.query.contains(recentSearchQuery.trim(), true) &&
+                    (it.url.startsWith("https://", true) || it.url.startsWith("http://", true)) && InputResolver.normalizeUrl(it.url) != null }
+                    .sortedByDescending { it.searchedAt }.distinctBy { it.query }.take(10).forEach {
+                        result += Suggestion("recent-search:${it.query}", SuggestionCategory.HISTORY, it.query,
+                            action = SuggestionAction.Navigate(it.url), searchQuery = it.query, recentSearch = true)
+                    }
+            }
             val searchAllSpaces = settings.spacesEnabled && query.isNotEmpty()
             workspace.tabs.filter { visibility.showTabs && (searchAllSpaces || it.spaceId == currentSpaceId) && it.closedAt == null && it.archivedAt == null &&
                 (query.isEmpty() || it.title.contains(query, true) || it.url.contains(query, true)) }.take(5).forEach {
