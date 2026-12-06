@@ -75,7 +75,7 @@ were stopped; original 1080×2400 size and existing 320dpi override were retaine
 
 Live preflight found highest uploaded code **29** across bundles, APKs and every
 track. Code 30 was accepted with the exact AAB digest above. The saved production
-draft has the [canonical six notes](play-store/release-notes-1.7.2.txt), each under
+draft has the [code-30 draft notes](https://github.com/TakeruF/android-tab-browser/blob/v1.7.2/docs/play-store/release-notes-1.7.2.txt), each under
 500 characters. Independent readback verified unchanged countries, listings and
 other tracks, and official lifecycle **DRAFT**. GitHub has a source-only draft
 with no binary assets. Console UI/managed-publishing controls were not inspected.
