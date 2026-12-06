@@ -1,5 +1,38 @@
 # Validation
 
+## Current-page actions and recent searches (2026-12-06)
+
+The supplied Chrome search recording was inspected. The Command Bar now shows
+recent search terms below Favorites from home and untouched existing-page
+address entry. Current-page Share/Copy appear only after an actual page address
+tap, and remain hidden after any text edit or IME composition in that session.
+Search terms are scoped to the current Space, stored only on explicit search,
+and excluded from private browsing. The exported v4 → v5 Room migration adds
+the query table without replacing the existing workspace or inferring old queries.
+
+The development source passed all **353 JVM tests**, with no failures/errors/
+skips, and Debug/Release lint with **0 errors, 98/97 warnings**. Debug and test
+APK assembly passed. The final focused API-36 / WebView 133.0.6943.137 run on
+dedicated `emulator-5588` passed **25 instrumentation cases** together: eight
+page-action/history UI cases, private-history exclusion, native input, five
+dropdown cases, six native selection-menu cases, Japanese/Chinese/Korean IME
+composition, and warm Android web search. The latter also checks query recording.
+New repository/suggestion/migration tests cover ordering, deduplication, saved
+destinations, limits, scope, deletion, restart and existing-data preservation.
+
+Native screenshots were inspected for phone top/light, bottom/dark, copied
+feedback, home history and tablet Split/right-pane/dark. Test setup failures
+(off-main WebView inspection and a placeholder-sensitive empty-text assertion)
+were corrected before the final run; they are retained in the logs. This is a
+selected device run, not the full connected suite or a physical-device check.
+Evidence is under ignored `artifacts/home-search-history-20261206/`, including
+`delivery-build-checks.log`, `delivery-ui-25.log` and `screenshots/`.
+
+The tested development package is `com.takeruf.nagi.preview`, still 1.7.0/code
+28. Source identity was checked when transferring all app inputs into the clean
+1.7.2 candidate; signed-candidate and Play results are recorded separately in
+[1.7.2 release verification](RELEASE_1.7.2_VERIFICATION.md).
+
 ## Favicon refresh continuity (2026-12-06, local)
 
 The supplied `VID_20261206_132703.mp4` was inspected at its recorded 50fps:

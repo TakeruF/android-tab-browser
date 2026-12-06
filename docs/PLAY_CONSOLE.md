@@ -1,6 +1,14 @@
 # Google Play release preparation
 
-## Current production submission — 2026-12-03
+## Current release preparation — 2026-12-06
+
+**1.7.2 / code 30** is being prepared. Live preflight found highest uploaded code
+29 across bundles, APKs and all tracks, and independently confirmed production
+**1.7.1 / code 29 PUBLISHED**. This is the observation date. No code-30 upload,
+saved draft, review submission or public availability is confirmed yet.
+See [1.7.2 verification](RELEASE_1.7.2_VERIFICATION.md).
+
+## Historical production submission — 2026-12-03
 
 **1.7.1 / code 29 is IN_REVIEW**, independently confirmed by the official
 production lifecycle on **2026-12-03 at 09:15:21 JST**. The verified AAB from clean
