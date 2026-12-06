@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ids=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[][] | select(.draft == false) | .id]')
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -cs '[.[][] | select(.draft == false) | .id]')
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
   mirror:
     needs: discover
