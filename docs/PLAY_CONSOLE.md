@@ -1,6 +1,15 @@
 # Google Play release preparation
 
-## Current saved production draft — 2026-12-06
+## Current release preparation — 2026-12-06
+
+**1.7.2 / code 31** is being prepared with the latest UI fixes and the exact
+five Japanese note points approved by the user, translated into all six locales.
+The user explicitly requested publication. Live preflight found maximum code
+30, with code 30 DRAFT and code 29 PUBLISHED. Existing countries/listings/tracks
+are preserved. Code-31 upload, review submission and publication are not yet
+confirmed. See [verification](RELEASE_1.7.2_VERIFICATION.md).
+
+## Earlier saved production draft — 2026-12-06
 
 **1.7.2 / code 30 is DRAFT**, independently confirmed by the official production
 lifecycle at **2026-12-06 15:48:11 JST**. The verified signed AAB from clean source
@@ -10,7 +19,7 @@ preserved. Automatic approval review rejected review submission and 100%
 rollout because explicit authorization was not established; that operation was
 not executed. **Review submission and public availability are not confirmed.**
 GitHub has a source-only draft with no binary assets. Managed-publishing controls
-were not inspected. See [verification](RELEASE_1.7.2_VERIFICATION.md).
+were not inspected. See [historical verification](RELEASE_1.7.2_CODE30_VERIFICATION.md).
 
 ## Latest production publication confirmed — 2026-12-06
 
