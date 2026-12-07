@@ -1,5 +1,45 @@
 # Validation
 
+## Private-browsing visual redesign (2026-12-07, planned for 1.7.3)
+
+Private browsing now has a fixed charcoal frame/sidebar, a hat-and-glasses
+session marker, and a dedicated scrollable start page with search and privacy
+explanations. Groups use two columns at pane widths of at least 600dp and stack
+below that. Normal theme, Space colors, saved backgrounds, private profile/data
+ownership and task lifetime are unchanged in storage. Only private background
+customization is hidden; the normal editor remains available.
+
+JDK 17 Debug/test APK assembly and Play Debug lint passed with
+`-PnagiSideBySide=true --no-parallel` (0 lint errors, 98 warnings).
+Nine added strings were checked in all six locales. `git diff --check` passed.
+On dedicated API-36 `emulator-5588`, final selected results are:
+
+- `PrivateStartPageUiTest`: passed 1000dp/light-setting, 360dp/dark-setting and
+  480dp narrow-pane previews, stacked/two-column geometry, readable rendered
+  title pixels, search/close callbacks and scrolling with all six locales at
+  1.5 font scale. Japanese wide/phone, Chinese narrow-pane and large-text
+  screenshots were visually inspected. These are empty composable previews,
+  not screenshots of a live private session or actual Split panes.
+- `PrivacyReaderUiTest#privateModeOpensWithSecureWindowAndClosesBackToNormal`:
+  passed on the real wide private Activity, including the new start page,
+  focused empty search editor, dismissal, secure-window flag and return to the
+  normal browser without that flag. No secure-window protection was disabled
+  for the previews. The QA size override was restored afterward.
+
+The initial preview caught headings inheriting a black content color; they now
+use the private on-surface color, with a rendered-pixel assertion. An initial
+lint failure in the preview test was corrected to use LocalConfiguration.
+The first combined final run passed the preview and failed a new empty-editor
+assertion because text semantics included its placeholder. Checking EditableText
+instead corrected that harness assertion; the actual private case then passed.
+Failed attempts and final logs/screenshots remain under ignored `artifacts/` in
+the dedicated development worktree.
+
+Full JVM/instrumentation suites, Release lint, full private task-removal/profile
+regressions, physical devices and store builds were not rerun for this visual
+change. Version metadata remains 1.7.2/code 31. No tag, release draft, upload,
+review submission or publication was performed.
+
 ## Command Bar link icon and action order (2026-12-06, planned for 1.7.3)
 
 The initial current-page suggestion uses a chain-link Copy icon, followed by
