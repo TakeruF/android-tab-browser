@@ -40,8 +40,9 @@ another mode reuses the saved photo. Selecting the already active Photo option
 opens the picker to replace it; cancellation preserves the current mode, photo
 and stored file. The Photo option exposes the localized Choose photo action to
 accessibility services. Importing disables mode and color changes and shows
-progress. Private browsing may reuse an available saved photo but cannot
-import one.
+progress. Private browsing uses its own fixed charcoal start page and does not
+show this editor or saved background artwork. Its presentation does not rewrite
+the normal workspace's background choices. See [private browsing](PRIVACY_READER_BLOCKING.md).
 
 The editor uses the shared UI-density dimensions. Its preview has a bounded
 height, labels can grow for large text, and the content scrolls in short

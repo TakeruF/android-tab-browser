@@ -37,7 +37,8 @@ term; history clearing removes both saved visits and search terms within its
 existing global/Space scope.
 
 Page menu > Private browsing opens a separate secure Activity with its own
-tabs and Spaces. The banner closes the whole private workspace. Normal tabs
+tabs and Spaces. The close button in the private session bar ends the whole
+private workspace. Normal tabs
 stay alive behind it. Private tabs do not enter normal history, favorites,
 closed-tab restoration, favicon files, site display preferences, or saved
 Activity state. Private settings and bookmarks exist only for this workspace.
@@ -69,6 +70,20 @@ disk during an active private session: this is isolated, cleared session
 storage, not a guarantee of memory-only engine storage. Private browsing is
 unavailable unless both runtime WebView features are supported, and never
 falls back to sharing normal cookies.
+
+Private browsing has a fixed charcoal palette independent of the normal theme
+or Space color, without changing either saved choice. A hat-and-glasses symbol
+identifies both the entry action and the persistent session bar. Its new-tab
+page centers that symbol, a heading and a search control above two short
+explanations: information not kept after the session and parties that may still
+observe browsing. The groups sit side by side when the pane is at least 600dp
+wide, otherwise they stack. Content scrolls in short windows and at large text
+sizes. The note below explains third-party cookie blocking, explicit close/task
+removal cleanup and the persistence of downloads and copied/shared information.
+The start page uses no normal Favorites, resume list or custom background;
+private tabs and shortcuts remain accessible through their existing sidebar
+and tab-sheet controls. New-tab background customization is hidden in private
+Settings; normal-mode background choices are retained.
 
 Page menu > Reader mode parses a clone of the live document locally. The
 original WebView is retained. Extracted HTML is sanitized with jsoup and

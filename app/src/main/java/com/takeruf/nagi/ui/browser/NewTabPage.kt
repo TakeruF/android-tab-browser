@@ -67,6 +67,10 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
     requestInitialFocus: Boolean = true, onSearchBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     favorites: List<Bookmark> = emptyList(), pinnedTabs: List<BrowserTab> = emptyList(),
     phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
+    if (com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current) {
+        PrivateNewTabPage(onSearch, requestInitialFocus, onSearchBounds)
+        return
+    }
     val strings = rememberNagiStrings()
     val focus = remember { FocusRequester() }
     var pageFocused by remember { mutableStateOf(false) }

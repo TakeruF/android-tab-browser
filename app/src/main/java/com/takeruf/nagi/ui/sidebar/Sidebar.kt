@@ -154,7 +154,8 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
     val endPage = (startPage + 1).coerceAtMost(spaces.lastIndex.coerceAtLeast(0))
     val swipeSeed = if (!spacesEnabled) Color(com.takeruf.nagi.ui.theme.themeSeedColor(state.currentSpace?.color, state.settings.themeColor)) else lerp(Color(spaces.getOrNull(startPage)?.color ?: 0xFF426B5A),
         Color(spaces.getOrNull(endPage)?.color ?: 0xFF426B5A), position - startPage)
-    val sidebarPalette = themeColorScheme(palette.background.luminance() < 0.5f, swipeSeed.toArgb().toLong())
+    val sidebarPalette = if (com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current) palette
+        else themeColorScheme(palette.background.luminance() < 0.5f, swipeSeed.toArgb().toLong())
     val tint = sidebarPalette.background
     val sidebarTop = sidebarPalette.surfaceTint.copy(alpha = 0.02f).compositeOver(tint)
     val sidebarBottom = sidebarPalette.surfaceTint.copy(alpha = 0f).compositeOver(tint)

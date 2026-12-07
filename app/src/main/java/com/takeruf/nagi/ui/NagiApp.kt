@@ -54,18 +54,19 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun NagiApp(activity: MainActivity, host: NativeBrowserHost, container: AppContainer, incomingRequests: Flow<BrowserLaunchRequest>) {
-    Column(Modifier.fillMaxSize().then(if (container.isPrivate) Modifier.statusBarsPadding() else Modifier)) {
+    // The outer frame also owns the private status-bar area and session controls.
+    if (container.isPrivate) NagiTheme(ThemeMode.DARK, privateBrowsing = true) {
+        NagiAppFrame(activity, host, container, incomingRequests)
+    } else NagiAppFrame(activity, host, container, incomingRequests)
+}
+
+@Composable
+private fun NagiAppFrame(activity: MainActivity, host: NativeBrowserHost, container: AppContainer,
+    incomingRequests: Flow<BrowserLaunchRequest>) {
+    Column(Modifier.fillMaxSize().then(if (container.isPrivate)
+        Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding() else Modifier)) {
         if (container.isPrivate) {
-            val strings = rememberNagiStrings()
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings(R.string.ui_private_mode), Modifier.weight(1f))
-                    TextButton(onClick = { (activity as PrivateActivity).closePrivateBrowsing() }, modifier = Modifier.testTag("close-private-mode")) {
-                        Text(strings(R.string.ui_close_private_mode))
-                    }
-                }
-            }
+            PrivateBrowsingBar(onClose = { (activity as PrivateActivity).closePrivateBrowsing() })
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             NagiAppContent(activity, host, container, incomingRequests, maxWidth.value)
@@ -427,7 +428,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         }
     }
     NagiTheme(state.settings.theme, com.takeruf.nagi.ui.theme.themeSeedColor(state.currentSpace?.color, state.settings.themeColor),
-        compactUiMode = state.settings.compactUiMode) {
+        compactUiMode = state.settings.compactUiMode, privateBrowsing = container.isPrivate) {
         val uiDimensions = LocalNagiUiDimensions.current
         val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE

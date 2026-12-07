@@ -497,4 +497,14 @@
     <string name="ui_no_shortcut_tabs">追加できるタブがありません。先にサイトを開いてください。</string>
     <string name="ui_favorites_limit">お気に入りは12件まで追加できます</string>
     <string name="ui_edit_search_query">検索語を編集: %1$s</string>
+
+    <string name="ui_private_welcome">"シークレット ブラウジング"</string>
+    <string name="ui_private_intro">"通常のタブとは別のセッションです。閲覧履歴や検索履歴は保存されません。"</string>
+    <string name="ui_private_not_kept">"セッション終了後に残らないもの"</string>
+    <string name="ui_private_not_kept_details">"閲覧履歴と検索履歴\nCookieとサイトデータ\nフォームに入力した情報"</string>
+    <string name="ui_private_visible_to">"閲覧内容が伝わる可能性のある相手"</string>
+    <string name="ui_private_visible_details">"アクセスしたウェブサイト\n勤務先や学校\nインターネット接続事業者"</string>
+    <string name="ui_private_cookie_protection">"サードパーティCookieをブロック"</string>
+    <string name="ui_private_session_details">"シークレットモードを終了するか、最近使ったアプリからNagiを閉じると、タブとサイトデータが削除されます。ダウンロードやコピー・共有した情報は残ります。"</string>
+    <string name="ui_private_session_title">"セッションを終了すると"</string>
 </resources>

@@ -497,4 +497,14 @@
     <string name="ui_no_shortcut_tabs">没有可添加的标签页，请先打开一个网站。</string>
     <string name="ui_favorites_limit">最多可添加12个收藏</string>
     <string name="ui_edit_search_query">编辑搜索词：%1$s</string>
+
+    <string name="ui_private_welcome">"您已进入无痕模式"</string>
+    <string name="ui_private_intro">"独立的浏览会话，不保存浏览记录和搜索记录。"</string>
+    <string name="ui_private_not_kept">"会话结束后不会保留"</string>
+    <string name="ui_private_not_kept_details">"浏览记录和搜索记录\nCookie 和网站数据\n表单中填写的信息"</string>
+    <string name="ui_private_visible_to">"以下各方仍可能看到您的活动"</string>
+    <string name="ui_private_visible_details">"您访问的网站\n您的雇主或学校\n您的互联网服务提供商"</string>
+    <string name="ui_private_cookie_protection">"已阻止第三方 Cookie"</string>
+    <string name="ui_private_session_details">"关闭无痕模式或从最近使用的应用中移除 Nagi，会清除无痕标签页和网站数据。下载的文件及您复制或分享的信息仍会保留。"</string>
+    <string name="ui_private_session_title">"结束无痕会话时"</string>
 </resources>

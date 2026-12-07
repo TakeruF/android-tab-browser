@@ -346,7 +346,8 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
                                         }
                                     }
                                 }
-                                SettingsAction(strings(R.string.ui_new_tab_background), Modifier.testTag("settings-new-tab-background")) { customizingNewTab = true }
+                                if (!com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current)
+                                    SettingsAction(strings(R.string.ui_new_tab_background), Modifier.testTag("settings-new-tab-background")) { customizingNewTab = true }
                                 SettingChoice(strings(R.string.ui_theme), prefs.theme, ThemeMode.entries,
                                     "settings-theme", NagiIcons.Palette, label = { mode -> strings(when (mode) {
                                         ThemeMode.SYSTEM -> R.string.ui_system

@@ -45,6 +45,27 @@ private val LightColors = lightColorScheme(
 
 /** Effective app theme, including system changes, independent of animated palette colors. */
 val LocalNagiDarkTheme = staticCompositionLocalOf { false }
+/** Presentation only; storage/profile isolation remains owned by the private container. */
+internal val LocalNagiPrivateBrowsing = staticCompositionLocalOf { false }
+
+private val PrivateColors = darkColorScheme(
+    primary = Color(0xFFDCE1EB), onPrimary = Color(0xFF292C34),
+    primaryContainer = Color(0xFF3C414D), onPrimaryContainer = Color(0xFFE5E8F0),
+    secondary = Color(0xFFD2D7E2), onSecondary = Color(0xFF292C34),
+    secondaryContainer = Color(0xFF3C414D), onSecondaryContainer = Color(0xFFE5E8F0),
+    tertiary = Color(0xFFD2D7E2), onTertiary = Color(0xFF292C34),
+    tertiaryContainer = Color(0xFF3C414D), onTertiaryContainer = Color(0xFFE5E8F0),
+    background = Color(0xFF202125), onBackground = Color(0xFFE8EAED),
+    surface = Color(0xFF292A2F), onSurface = Color(0xFFE8EAED),
+    surfaceVariant = Color(0xFF414349), onSurfaceVariant = Color(0xFFBDC1C9),
+    surfaceDim = Color(0xFF202125), surfaceBright = Color(0xFF414349),
+    surfaceContainerLowest = Color(0xFF1C1D21), surfaceContainerLow = Color(0xFF25262B),
+    surfaceContainer = Color(0xFF2D2E34), surfaceContainerHigh = Color(0xFF36373E),
+    surfaceContainerHighest = Color(0xFF414349), surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFFE8EAED), inverseOnSurface = Color(0xFF292A2F),
+    inversePrimary = Color(0xFF414754),
+    outline = Color(0xFF8E929D), outlineVariant = Color(0xFF474950),
+)
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFADCDB9), onPrimary = Color(0xFF153C2B),
     primaryContainer = Color(0xFF2D4D3C), onPrimaryContainer = Color(0xFFD1EAD9),
@@ -97,17 +118,20 @@ internal fun NagiSystemBars(dark: Boolean = MaterialTheme.colorScheme.background
 
 @Composable
 fun NagiTheme(mode: ThemeMode, themeColor: Long = 0xFF426B5A,
-    compactUiMode: CompactUiMode = CompactUiMode.AUTO, content: @Composable () -> Unit) {
-    val dark = mode == ThemeMode.DARK || mode == ThemeMode.SYSTEM && isSystemInDarkTheme()
+    compactUiMode: CompactUiMode = CompactUiMode.AUTO, privateBrowsing: Boolean = false,
+    content: @Composable () -> Unit) {
+    val dark = privateBrowsing || mode == ThemeMode.DARK || mode == ThemeMode.SYSTEM && isSystemInDarkTheme()
     NagiSystemBars(dark)
     // Retarget from the current color on rapid switches. Compose respects animator duration scale.
     val seed by animateColorAsState(Color(themeColor or 0xFF000000),
         animationSpec = tween(250, easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)), label = "space-theme")
     val dimensions = NagiUiDimensions(compactUiMode.enabled(hardwareKeyboardConnected()))
     CompositionLocalProvider(LocalNagiDarkTheme provides dark,
+        LocalNagiPrivateBrowsing provides privateBrowsing,
         LocalNagiUiDimensions provides dimensions,
         LocalMinimumInteractiveComponentSize provides dimensions.controlSize) {
-        MaterialTheme(colorScheme = themeColorScheme(dark, seed.toArgb().toLong()), shapes = NagiShapes.Material, content = content)
+        MaterialTheme(colorScheme = if (privateBrowsing) PrivateColors else themeColorScheme(dark, seed.toArgb().toLong()),
+            shapes = NagiShapes.Material, content = content)
     }
 }
 

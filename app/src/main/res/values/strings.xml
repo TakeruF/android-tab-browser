@@ -500,4 +500,14 @@
     <string name="ui_no_shortcut_tabs">No available tabs. Open a website first.</string>
     <string name="ui_favorites_limit">Keep up to 12 favorites</string>
     <string name="ui_edit_search_query">Edit search: %1$s</string>
+
+    <string name="ui_private_welcome">"You’re browsing privately"</string>
+    <string name="ui_private_intro">"A separate session. Your browsing and search history aren’t saved."</string>
+    <string name="ui_private_not_kept">"Not kept after this session"</string>
+    <string name="ui_private_not_kept_details">"Browsing and search history\nCookies and site data\nInformation entered in forms"</string>
+    <string name="ui_private_visible_to">"Your activity may still be visible to"</string>
+    <string name="ui_private_visible_details">"Websites you visit\nYour school or employer\nYour internet service provider"</string>
+    <string name="ui_private_cookie_protection">"Third-party cookies are blocked"</string>
+    <string name="ui_private_session_details">"Closing private browsing or removing Nagi from Recents clears its tabs and site data. Downloads and information you copy or share remain."</string>
+    <string name="ui_private_session_title">"When you end this session"</string>
 </resources>

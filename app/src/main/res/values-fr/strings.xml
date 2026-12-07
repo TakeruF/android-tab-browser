@@ -499,4 +499,14 @@
     <string name="ui_no_shortcut_tabs">Aucun onglet disponible. Ouvrez d’abord un site Web.</string>
     <string name="ui_favorites_limit">Vous pouvez ajouter jusqu’à 12 favoris</string>
     <string name="ui_edit_search_query">Modifier la recherche : %1$s</string>
+
+    <string name="ui_private_welcome">"Vous naviguez en privé"</string>
+    <string name="ui_private_intro">"Une session distincte. Votre historique de navigation et de recherche n’est pas enregistré."</string>
+    <string name="ui_private_not_kept">"Non conservé à la fin de la session"</string>
+    <string name="ui_private_not_kept_details">"Historique de navigation et de recherche\nCookies et données des sites\nInformations saisies dans les formulaires"</string>
+    <string name="ui_private_visible_to">"Votre activité peut rester visible pour"</string>
+    <string name="ui_private_visible_details">"Les sites que vous consultez\nVotre établissement ou employeur\nVotre fournisseur d’accès à internet"</string>
+    <string name="ui_private_cookie_protection">"Les cookies tiers sont bloqués"</string>
+    <string name="ui_private_session_details">"Fermer la navigation privée ou retirer Nagi des applications récentes efface ses onglets et les données des sites. Les téléchargements et les informations copiées ou partagées sont conservés."</string>
+    <string name="ui_private_session_title">"À la fin de cette session"</string>
 </resources>

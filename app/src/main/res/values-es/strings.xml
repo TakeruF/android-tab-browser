@@ -499,4 +499,14 @@
     <string name="ui_no_shortcut_tabs">No hay pestañas disponibles. Abre primero un sitio web.</string>
     <string name="ui_favorites_limit">Puedes añadir hasta 12 favoritos</string>
     <string name="ui_edit_search_query">Editar búsqueda: %1$s</string>
+
+    <string name="ui_private_welcome">"Estás navegando en privado"</string>
+    <string name="ui_private_intro">"Una sesión independiente. No se guardan el historial de navegación ni las búsquedas."</string>
+    <string name="ui_private_not_kept">"No se conserva al finalizar la sesión"</string>
+    <string name="ui_private_not_kept_details">"Historial de navegación y búsquedas\nCookies y datos de sitios\nInformación introducida en formularios"</string>
+    <string name="ui_private_visible_to">"Tu actividad aún puede ser visible para"</string>
+    <string name="ui_private_visible_details">"Los sitios web que visitas\nTu centro educativo o empresa\nTu proveedor de internet"</string>
+    <string name="ui_private_cookie_protection">"Las cookies de terceros están bloqueadas"</string>
+    <string name="ui_private_session_details">"Al cerrar la navegación privada o quitar Nagi de las aplicaciones recientes, se borran sus pestañas y los datos de sitios. Las descargas y la información que copies o compartas permanecen."</string>
+    <string name="ui_private_session_title">"Al finalizar esta sesión"</string>
 </resources>

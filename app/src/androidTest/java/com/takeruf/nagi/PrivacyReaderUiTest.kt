@@ -63,6 +63,15 @@ class PrivacyReaderUiTest {
                 .filterIsInstance<PrivateActivity>().any { it.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0 }
         }
         assertTrue(secured)
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("private-start-title").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("new-tab-search").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("command-input").fetchSemanticsNodes().isNotEmpty() }
+        val privateInput = compose.onNodeWithTag("command-input").assertIsFocused()
+        assertEquals("", privateInput.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
+        compose.onNodeWithTag("command-close").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("command-input").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("close-private-mode").performClick()
         val pageMenu = compose.activity.getString(R.string.ui_page_menu)
         var normalResumed = false

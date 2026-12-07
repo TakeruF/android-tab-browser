@@ -288,7 +288,7 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                                 modifier = Modifier.testTag("reader-mode"), enabled = canShareLink && !page.isLoading && !page.readerLoading,
                                 onClick = { engine.toggleReader(); pageMenuState.tabId = null })
                             if ((context as? com.takeruf.nagi.MainActivity)?.isPrivateBrowsing != true)
-                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Lock, null) }, text = { Text(strings(R.string.ui_private_mode)) },
+                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Incognito, null) }, text = { Text(strings(R.string.ui_private_mode)) },
                                     modifier = Modifier.testTag("open-private-mode"),
                                     onClick = { (context as? com.takeruf.nagi.MainActivity)?.openPrivateBrowsing(); pageMenuState.tabId = null })
                             NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Search, null) }, text = { Text(strings(R.string.ui_find_in_page)) }, onClick = { onFind(); pageMenuState.tabId = null })
