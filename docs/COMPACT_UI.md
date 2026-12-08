@@ -61,6 +61,14 @@ a Split pane over the page. A saved pair moves together without being split
 again. Compact spacing uses the narrower rail without removing these targets;
 resizing below 600dp cancels the drag and retains the saved pair.
 
+The collapsed rail centers the expand/search/new-tab actions, tab tiles, Space
+switcher, History and Settings on the same horizontal axis at both standard
+and compact density. Their existing sizes, tooltips and drag targets remain.
+Private browsing uses a small hat-and-glasses identity/menu in the existing
+sidebar header/rail or phone tab sheet rather than a separate full-width bar.
+Its page menu also offers Close private browsing. The phone menu symbol marks
+private mode without adding a toolbar row.
+
 **Settings → Appearance → Search bar at bottom** uses one 56dp row below the page:
 Home, the address field, New tab, tab count/list and a vertical three-dot page menu.
 Home opens Nagi's new-tab home in the current tab without adding or closing tabs;

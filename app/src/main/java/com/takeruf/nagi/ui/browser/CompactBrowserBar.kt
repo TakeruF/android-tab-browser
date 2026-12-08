@@ -45,8 +45,11 @@ fun CompactBrowserBar(tabCount: Int, canGoBack: Boolean,
                 Icon(NagiIcons.Search, strings(R.string.ui_search_or_enter_url), Modifier.size(21.dp))
             }
             CompactTabsButton(tabCount, onTabs, Modifier.weight(1f).fillMaxHeight())
-            IconButton(onClick = onPageMenu, modifier = Modifier.weight(1f).fillMaxHeight().testTag(pageMenuTag)) {
-                Icon(NagiIcons.Ellipsis, strings(R.string.ui_page_menu), Modifier.size(21.dp).rotate(90f))
+            val privateMode = com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current
+            IconButton(onClick = onPageMenu, modifier = Modifier.weight(1f).fillMaxHeight().testTag(pageMenuTag)
+                .semantics { if (privateMode) stateDescription = strings(R.string.ui_private_mode) }) {
+                Icon(if (privateMode) NagiIcons.Incognito else NagiIcons.Ellipsis, strings(R.string.ui_page_menu),
+                    Modifier.size(21.dp).then(if (privateMode) Modifier else Modifier.rotate(90f)))
             }
         }
     }

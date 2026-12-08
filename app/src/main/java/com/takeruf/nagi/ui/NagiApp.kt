@@ -54,23 +54,8 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun NagiApp(activity: MainActivity, host: NativeBrowserHost, container: AppContainer, incomingRequests: Flow<BrowserLaunchRequest>) {
-    // The outer frame also owns the private status-bar area and session controls.
-    if (container.isPrivate) NagiTheme(ThemeMode.DARK, privateBrowsing = true) {
-        NagiAppFrame(activity, host, container, incomingRequests)
-    } else NagiAppFrame(activity, host, container, incomingRequests)
-}
-
-@Composable
-private fun NagiAppFrame(activity: MainActivity, host: NativeBrowserHost, container: AppContainer,
-    incomingRequests: Flow<BrowserLaunchRequest>) {
-    Column(Modifier.fillMaxSize().then(if (container.isPrivate)
-        Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding() else Modifier)) {
-        if (container.isPrivate) {
-            PrivateBrowsingBar(onClose = { (activity as PrivateActivity).closePrivateBrowsing() })
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            NagiAppContent(activity, host, container, incomingRequests, maxWidth.value)
-        }
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (container.isPrivate) Modifier.testTag("private-browser") else Modifier)) {
+        NagiAppContent(activity, host, container, incomingRequests, maxWidth.value)
     }
 }
 
@@ -79,6 +64,8 @@ private fun NagiAppFrame(activity: MainActivity, host: NativeBrowserHost, contai
 private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, container: AppContainer,
     incomingRequests: Flow<BrowserLaunchRequest>, windowWidthDp: Float) {
     val strings = rememberNagiStrings()
+    val closePrivateBrowsing: (() -> Unit)? = if (container.isPrivate)
+        ({ (activity as PrivateActivity).closePrivateBrowsing() }) else null
     val vm: BrowserViewModel = viewModel(factory = BrowserViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val pageMenuState = remember { BrowserPageMenuState() }
@@ -491,6 +478,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                 @Composable
                 fun SidebarContent(sidebarState: BrowserUiState) {
                     Sidebar(sidebarState, vm, pages.filterValues { it.isLoading }.keys,
+                        onClosePrivateBrowsing = closePrivateBrowsing,
                         suspendedIds = pages.filterValues { it.isSuspended }.keys,
                         pageUrl = pages[focusedTab?.id]?.url ?: focusedTab?.url.orEmpty(),
                         pageTitle = pages[focusedTab?.id]?.title ?: focusedTab?.title.orEmpty(),
@@ -558,6 +546,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                                         onNewTab = ::newTab, onTabs = { setSidebarCollapsed(false) },
                                         pageMenuState = pageMenuState,
                                         phoneShortcutActions = phoneShortcutActions,
+                                        onClosePrivateBrowsing = closePrivateBrowsing,
                                         onHistory = { navigate("history") }, onSettings = { navigate("settings") },
                                         onTranslationOptions = { tab, engine ->
                                             translationRequest = PageTranslationRequest(tab.id, engine, engine.state.value.url)

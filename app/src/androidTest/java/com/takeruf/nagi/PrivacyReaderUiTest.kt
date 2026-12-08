@@ -49,34 +49,56 @@ class PrivacyReaderUiTest {
     }
     @Test fun privateModeOpensWithSecureWindowAndClosesBackToNormal() {
         loadArticle()
+        val normal = (compose.activity.application as NagiApplication).container
+        val normalTab = kotlinx.coroutines.runBlocking { normal.workspace.snapshot.first().tabs.first { it.url == server.origin + "/article" } }
+        val normalAddressTop = compose.onNodeWithTag("url-drop-${normalTab.id}").fetchSemanticsNode().boundsInWindow.top
         pageMenu()
-        compose.onNodeWithTag("open-private-mode").performClick()
+        compose.onNodeWithTag("open-private-mode").performScrollTo().performClick()
         // Cross-Activity transitions can briefly have no registered Compose root.
         compose.waitUntil(15_000) {
-            compose.onAllNodesWithTag("close-private-mode")
+            compose.onAllNodesWithTag("private-browser")
                 .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         var secured = false
+        var privateActivity: PrivateActivity? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val lifecycle = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-            secured = lifecycle.getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
-                .filterIsInstance<PrivateActivity>().any { it.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0 }
+            privateActivity = lifecycle.getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                .filterIsInstance<PrivateActivity>().firstOrNull()
+            secured = privateActivity!!.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0
         }
         assertTrue(secured)
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag("private-start-title").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("private-browsing-bar").assertDoesNotExist()
+        compose.onNode(hasTestTag("sidebar-brand") and hasAnyAncestor(hasTestTag("private-browser"))).assertDoesNotExist()
+        lateinit var privateContainer: AppContainer
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            privateContainer = (compose.activity.application as NagiApplication).privateWorkspaces.acquire(privateActivity!!.taskId)
+        }
+        val privateTab = kotlinx.coroutines.runBlocking {
+            val snapshot = privateContainer.workspace.snapshot.first()
+            val selectedSpace = privateContainer.settings.settings.first().selectedSpaceId
+            val activeId = snapshot.spaces.first { it.id == selectedSpace }.activeTabId
+            snapshot.tabs.first { it.id == activeId }
+        }
+        assertEquals("Private browsing must use the same toolbar position without a separate header",
+            normalAddressTop, compose.onNodeWithTag("url-drop-${privateTab.id}").fetchSemanticsNode().boundsInWindow.top, 1f)
         compose.onNodeWithTag("new-tab-search").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("command-input").fetchSemanticsNodes().isNotEmpty() }
         val privateInput = compose.onNodeWithTag("command-input").assertIsFocused()
         assertEquals("", privateInput.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
         compose.onNodeWithTag("command-close").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("command-input").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithTag("close-private-mode").performClick()
+        if (compose.onAllNodesWithTag("private-mode-control").fetchSemanticsNodes().isNotEmpty())
+            compose.onNodeWithTag("private-mode-control").performClick()
+        else pageMenu()
+        compose.onNodeWithTag("close-private-mode").performScrollTo().performClick()
         val pageMenu = compose.activity.getString(R.string.ui_page_menu)
         var normalResumed = false
         compose.waitUntil(15_000) {
-            val ready = compose.onAllNodesWithTag("close-private-mode").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() &&
+            val ready = compose.onAllNodesWithTag("private-browser").fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() &&
                 compose.onAllNodesWithContentDescription(pageMenu).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             if (ready) InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 val lifecycle = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()

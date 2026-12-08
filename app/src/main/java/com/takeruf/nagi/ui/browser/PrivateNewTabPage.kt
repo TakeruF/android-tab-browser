@@ -27,22 +27,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.takeruf.nagi.R
 import com.takeruf.nagi.ui.components.NagiIcons
+import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
+import com.takeruf.nagi.ui.components.NagiOverflowMenu
+import com.takeruf.nagi.ui.components.NagiOverflowMenuItem
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
 
-/** Persistent, compact session identity; closing still ends the whole private workspace. */
+/** Session identity in the existing sidebar header or rail; no extra browser row. */
 @Composable
-internal fun PrivateBrowsingBar(onClose: () -> Unit) {
+internal fun PrivateBrowsingControl(onClose: () -> Unit) {
     val strings = rememberNagiStrings()
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp)
-            .testTag("private-browsing-bar"), verticalAlignment = Alignment.CenterVertically) {
-            Icon(NagiIcons.Incognito, null, Modifier.size(20.dp))
-            Text(strings(R.string.ui_private_mode), Modifier.weight(1f).padding(horizontal = 10.dp),
-                style = MaterialTheme.typography.labelLarge)
-            IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("close-private-mode")) {
-                Icon(NagiIcons.X, strings(R.string.ui_close_private_mode), Modifier.size(20.dp))
-            }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(LocalNagiUiDimensions.current.controlSize)
+            .testTag("private-mode-control")) {
+            Icon(NagiIcons.Incognito, strings(R.string.ui_private_mode), Modifier.size(21.dp))
+        }
+        NagiOverflowMenu(expanded, { expanded = false }) {
+            NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.X, null) },
+                text = { Text(strings(R.string.ui_close_private_mode)) }, modifier = Modifier.testTag("close-private-mode"),
+                onClick = { expanded = false; onClose() })
         }
     }
 }

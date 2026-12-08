@@ -24,7 +24,8 @@ fun BrowserScreen(state: BrowserUiState, vm: BrowserViewModel, sessions: Browser
     onHistory: () -> Unit = {}, onSettings: () -> Unit = {},
     pageMenuState: BrowserPageMenuState = remember { BrowserPageMenuState() },
     onTranslationOptions: (com.takeruf.nagi.domain.model.BrowserTab, com.takeruf.nagi.browser.engine.BrowserEngine) -> Unit = { _, _ -> },
-    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
+    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions(),
+    onClosePrivateBrowsing: (() -> Unit)? = null) {
     var customizingNewTab by remember { mutableStateOf(false) }
     if (customizingNewTab) NewTabAppearanceDialog(state.settings, vm) { customizingNewTab = false }
     val left = state.visibleTabs.firstOrNull { it.id == leftTabId } ?: state.activeTab ?: return
@@ -44,6 +45,7 @@ fun BrowserScreen(state: BrowserUiState, vm: BrowserViewModel, sessions: Browser
                 onAddressBarBounds = { onAddressBarBounds(tab.id, it) },
                 onNewTabSearch = { onNewTabSearch(tab, it) },
                 phoneShortcutActions = phoneShortcutActions,
+                onClosePrivateBrowsing = onClosePrivateBrowsing,
                 historyBackPreview = historyBackPreview,
                 onCustomizeNewTab = { customizingNewTab = true },
                 onResumeTab = { id -> onFocusRight(false); vm.selectTab(id) },

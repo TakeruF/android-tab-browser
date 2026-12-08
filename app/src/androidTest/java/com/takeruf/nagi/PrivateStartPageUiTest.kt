@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.takeruf.nagi.domain.model.ThemeMode
-import com.takeruf.nagi.ui.browser.PrivateBrowsingBar
 import com.takeruf.nagi.ui.browser.PrivateNewTabPage
 import com.takeruf.nagi.ui.theme.NagiTheme
 import java.io.File
@@ -48,7 +47,6 @@ class PrivateStartPageUiTest {
         var scale by mutableFloatStateOf(1f)
         var mode by mutableStateOf(ThemeMode.LIGHT)
         var searches = 0
-        var closes = 0
         compose.setContent {
             val base = LocalContext.current
             val systemConfig = LocalConfiguration.current
@@ -58,10 +56,9 @@ class PrivateStartPageUiTest {
             CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides config,
                 LocalDensity provides Density(density.density, scale)) {
                 NagiTheme(mode, privateBrowsing = true) {
-                    Column(Modifier.requiredSize(width.dp, 820.dp).background(MaterialTheme.colorScheme.surface)
+                    Box(Modifier.requiredSize(width.dp, 820.dp).background(MaterialTheme.colorScheme.surface)
                         .testTag("private-preview-frame")) {
-                        PrivateBrowsingBar { closes++ }
-                        Box(Modifier.weight(1f)) { PrivateNewTabPage({ searches++ }, true, {}) }
+                        PrivateNewTabPage({ searches++ }, true, {})
                     }
                 }
             }
@@ -97,8 +94,7 @@ class PrivateStartPageUiTest {
         compose.onNodeWithTag("private-session-note").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("new-tab-search").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, searches) }
-        compose.onNodeWithTag("close-private-mode").performClick()
-        compose.runOnIdle { assertEquals(1, closes) }
+        compose.onNodeWithTag("private-browsing-bar").assertDoesNotExist()
 
         compose.runOnIdle { width = 480; language = "zh" }
         compose.onNodeWithTag("private-start-title").performScrollTo()

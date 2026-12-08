@@ -37,8 +37,8 @@ term; history clearing removes both saved visits and search terms within its
 existing global/Space scope.
 
 Page menu > Private browsing opens a separate secure Activity with its own
-tabs and Spaces. The close button in the private session bar ends the whole
-private workspace. Normal tabs
+tabs and Spaces. The private identity menu and the page menu offer Close private
+browsing, which ends the whole private workspace. Normal tabs
 stay alive behind it. Private tabs do not enter normal history, favorites,
 closed-tab restoration, favicon files, site display preferences, or saved
 Activity state. Private settings and bookmarks exist only for this workspace.
@@ -73,7 +73,10 @@ falls back to sharing normal cookies.
 
 Private browsing has a fixed charcoal palette independent of the normal theme
 or Space color, without changing either saved choice. A hat-and-glasses symbol
-identifies both the entry action and the persistent session bar. Its new-tab
+identifies the entry action and replaces the Nagi label in the wide sidebar
+header. The collapsed rail and phone tab sheet also expose that identity/menu;
+phone page menus use the same symbol. There is no separate full-width private
+header, so pages retain their normal vertical space. Its new-tab
 page centers that symbol, a heading and a search control above two short
 explanations: information not kept after the session and parties that may still
 observe browsing. The groups sit side by side when the pane is at least 600dp

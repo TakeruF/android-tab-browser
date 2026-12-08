@@ -80,7 +80,8 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
     suspendedIds: Set<String> = emptySet(),
     pageUrl: String = state.activeTab?.url.orEmpty(), pageTitle: String = state.activeTab?.title.orEmpty(),
     onToggleSidebar: () -> Unit = { vm.updateSettings { it.copy(sidebarCollapsed = !it.sidebarCollapsed) } },
-    overlay: Boolean = false, backgroundExtension: Dp = 0.dp) {
+    overlay: Boolean = false, backgroundExtension: Dp = 0.dp,
+    onClosePrivateBrowsing: (() -> Unit)? = null) {
     val strings = rememberNagiStrings()
     val dimensions = LocalNagiUiDimensions.current
     val collapsed = state.settings.sidebarCollapsed
@@ -256,8 +257,10 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
             }
         }
         .sidebarDragHost(drag, {}, { drop() })) {
-        Column(panelSize.padding(horizontal = if (collapsed) 8.dp else 12.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(panelSize.padding(horizontal = if (collapsed) 8.dp else 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start) {
                 // The panel glyph fills its whole frame, so it is drawn smaller to look the same size
                 // as the rounder History/Settings icons.
                 ToolButton(if (overlay) NagiIcons.X else if (collapsed) NagiIcons.SidebarOpen else NagiIcons.SidebarClose,
@@ -277,17 +280,23 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                                 color = palette.onSurfaceVariant)
                         }
                         if (spacesEnabled) SpaceActions(state.currentSpace)
+                        onClosePrivateBrowsing?.let { PrivateBrowsingControl(it) }
                         IconButton(onClick = onNewTab, modifier = Modifier.testTag("new-tab-button")) {
                             Icon(NagiIcons.Plus, strings(R.string.ui_new_tab))
                         }
                     } else {
                         Spacer(Modifier.weight(1f))
-                        Text("Nagi", style = MaterialTheme.typography.labelLarge, color = palette.onSurfaceVariant)
-                        Spacer(Modifier.width(10.dp))
+                        if (onClosePrivateBrowsing != null) PrivateBrowsingControl(onClosePrivateBrowsing)
+                        else {
+                            Text("Nagi", style = MaterialTheme.typography.labelLarge, color = palette.onSurfaceVariant,
+                                modifier = Modifier.testTag("sidebar-brand"))
+                            Spacer(Modifier.width(10.dp))
+                        }
                     }
                 }
             }
             if (collapsed) {
+                onClosePrivateBrowsing?.let { PrivateBrowsingControl(it) }
                 ToolButton(NagiIcons.Search, strings(R.string.ui_search_or_enter_url), onClick = onOmnibox)
                 ToolButton(NagiIcons.Plus, strings(R.string.ui_new_tab), onClick = onNewTab)
                 SpacePages(Modifier.weight(1f)) { state ->
@@ -298,7 +307,8 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                     val list = rememberLazyListState()
                     var viewport by remember { mutableStateOf(Rect.Zero) }
                     if (currentPage) SidebarAutoScroll(drag, list, viewport)
-                    LazyColumn(Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }, state = list) { items(listedTabs, key = { it.id }) { tab ->
+                    LazyColumn(Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }, state = list,
+                        horizontalAlignment = Alignment.CenterHorizontally) { items(listedTabs, key = { it.id }) { tab ->
                         val pair = tab.splitRightTabId?.let { id -> tabs.firstOrNull { it.id == id } }?.let { listOf(tab, it) }.orEmpty()
                         val grouped = pair.size == 2
                         val selected = if (grouped) pair.any { it.id == state.activeTab?.id }

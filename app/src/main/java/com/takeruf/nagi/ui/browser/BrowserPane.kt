@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -64,7 +65,8 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
     historyBackPreview: HistoryBackPreviewState? = null,
     onAddressBarBounds: (Rect) -> Unit = {},
     onNewTabSearch: (Rect?) -> Unit = { onOmnibox() },
-    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
+    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions(),
+    onClosePrivateBrowsing: (() -> Unit)? = null) {
     val strings = rememberNagiStrings()
     val page by engine.state.collectAsStateWithLifecycle()
     val previewScope = rememberCoroutineScope()
@@ -172,9 +174,12 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                         pageMenuHostBounds = Rect(origin.x, origin.y,
                             origin.x + it.size.width, origin.y + it.size.height)
                     }) {
-                        if (!compactWindow || bottomSearchBar) IconButton(onClick = { onFocus(); pageMenuState.toggle(tab.id) }, modifier = Modifier.size(uiDimensions.controlSize).testTag("page-menu-${tab.id}")) {
-                            Icon(NagiIcons.Ellipsis, strings(R.string.ui_page_menu), Modifier.size(21.dp)
-                                .then(if (compactWindow) Modifier.rotate(90f) else Modifier))
+                        if (!compactWindow || bottomSearchBar) IconButton(onClick = { onFocus(); pageMenuState.toggle(tab.id) },
+                            modifier = Modifier.size(uiDimensions.controlSize).testTag("page-menu-${tab.id}")
+                                .semantics { if (onClosePrivateBrowsing != null) stateDescription = strings(R.string.ui_private_mode) }) {
+                            val privateMenu = compactWindow && onClosePrivateBrowsing != null
+                            Icon(if (privateMenu) NagiIcons.Incognito else NagiIcons.Ellipsis, strings(R.string.ui_page_menu), Modifier.size(21.dp)
+                                .then(if (compactWindow && !privateMenu) Modifier.rotate(90f) else Modifier))
                         }
                         BrowserPageMenu(pageMenu, compactWindow, { pageMenuState.tabId = null },
                             bottomBarBounds = pageMenuState.bottomBarBounds, hostBounds = pageMenuHostBounds, actions = {
@@ -291,6 +296,12 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                                 NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Incognito, null) }, text = { Text(strings(R.string.ui_private_mode)) },
                                     modifier = Modifier.testTag("open-private-mode"),
                                     onClick = { (context as? com.takeruf.nagi.MainActivity)?.openPrivateBrowsing(); pageMenuState.tabId = null })
+                            onClosePrivateBrowsing?.let { close ->
+                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.X, null) },
+                                    text = { Text(strings(R.string.ui_close_private_mode)) },
+                                    modifier = Modifier.testTag("close-private-mode"),
+                                    onClick = { pageMenuState.tabId = null; close() })
+                            }
                             NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Search, null) }, text = { Text(strings(R.string.ui_find_in_page)) }, onClick = { onFind(); pageMenuState.tabId = null })
                             // Compact keeps history controls in the fixed bottom action row.
                             if (!compactWindow && (split || compact)) NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.ArrowForward, null) }, text = { Text(strings(R.string.ui_forward)) }, modifier = Modifier.testTag("menu-forward"), enabled = page.canGoForward, onClick = { engine.goForward(); pageMenuState.tabId = null })

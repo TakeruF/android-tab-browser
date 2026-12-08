@@ -27,7 +27,7 @@ class PrivateBrowsingLifetimeTest {
                     .firstOrNull { it !== excluding && !it.isFinishing && !it.isDestroyed } }
             activity != null
         }
-        compose.waitUntil(15_000) { compose.onAllNodesWithTag("close-private-mode")
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("private-browser")
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         return activity!!
     }
@@ -132,7 +132,10 @@ class PrivateBrowsingLifetimeTest {
                 assertNotEquals(profile, fresh.privateProfileName)
                 runBlocking { fresh.workspace.ready.await() }
                 assertFalse(runBlocking { fresh.workspace.snapshot.first().tabs.any { it.url.contains("private-retain") } })
-                compose.onNodeWithTag("close-private-mode").performClick()
+                if (compose.onAllNodesWithTag("private-mode-control").fetchSemanticsNodes().isNotEmpty())
+                    compose.onNodeWithTag("private-mode-control").performClick()
+                else compose.onAllNodesWithContentDescription(activity.getString(R.string.ui_page_menu)).onFirst().performClick()
+                compose.onNodeWithTag("close-private-mode").performScrollTo().performClick()
                 compose.waitUntil(15_000) { !fresh.database.isOpen }
                 freshScenario.onActivity { it.openPrivateBrowsing() }
                 activity = privateActivity()
