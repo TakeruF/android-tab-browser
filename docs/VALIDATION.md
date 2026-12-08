@@ -1,5 +1,48 @@
 # Validation
 
+## Sidebar icon alignment and private header follow-up (2026-12-08)
+
+All collapsed-rail controls and tab tiles now share its horizontal center in
+standard and compact density. The full-width private-mode bar is removed;
+the sidebar's Nagi label becomes a hat-and-glasses menu button, also available
+in the private rail and phone tab sheet. Close private browsing is available
+from that identity menu and the page menu. The phone's existing menu button
+uses the private symbol without adding another toolbar row. Secure-window,
+profile ownership and task lifetime code were not changed.
+
+JDK 17 Debug/test APK assembly and Play Debug lint passed with
+`-PnagiSideBySide=true --no-parallel` (0 errors, 98 warnings), as did
+`git diff --check`. A dedicated temporary API-36 `Nagi_Sidebar_QA_20261208`
+AVD was created because the previous QA AVD/worktree were no longer present;
+existing account-bearing AVDs and the original dirty checkout were preserved.
+Final selected QA results on `emulator-5588`:
+
+- Both existing collapsed-sidebar touch/compact and mouse/standard Split drag
+  cases passed, preserving insertion/Split destinations, saved pairs and live
+  page drafts. The new alignment case passed all four light/dark and standard/
+  compact combinations, comparing the real center coordinates of expand,
+  search, new-tab, all three tab tiles, Space, History and Settings to the rail
+  center with one-pixel tolerance. The four screenshots were inspected.
+- The real private Activity case passed at tablet width and again at 411dp:
+  no separate private bar or Nagi label, exactly the normal toolbar position,
+  a focused empty search editor, secure-window flag, and return to the normal
+  browser. The wide run closed through the identity menu; phone used the page
+  menu. This proves those selected flows, not the full task-lifetime suite.
+- The updated empty start-page preview case passed its responsive, localized
+  large-text and rendered-title checks after removing the obsolete bar.
+
+The initial five-case batch passed three and failed two new harness checks:
+semantics lookup nested inside runOnIdle, and an inactive seed tab chosen for
+private geometry. Lookup is now outside Main while bounds are read together
+on Main; private geometry uses the selected Space's active tab. Both corrected
+checks passed together, followed by the phone pass. No product assertion was
+relaxed. Logs/screenshots remain in ignored `artifacts/` in the isolated worktree.
+
+The delivered side-by-side Nagi Test APK retains 1.7.2/code 31 and includes the
+planned 1.7.3 changes. Its installed/file SHA-256 was compared before handoff.
+Full JVM/connected suites, Release lint, physical devices and the full private
+task-removal test were not rerun. No release/tag/upload/publication was performed.
+
 ## Private-browsing visual redesign (2026-12-07, planned for 1.7.3)
 
 Private browsing now has a fixed charcoal frame/sidebar, a hat-and-glasses
