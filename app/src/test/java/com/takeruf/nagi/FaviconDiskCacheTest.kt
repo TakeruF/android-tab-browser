@@ -11,6 +11,23 @@ class FaviconDiskCacheTest {
     @get:Rule val temporary = TemporaryFolder()
     private val origin = "https://example.com/"
 
+    @Test fun privateLookupDoesNotTouchRecencyPruneOrCreateFiles() {
+        val directory = temporary.newFolder()
+        val writer = FaviconDiskCache(directory)
+        val saved = writer.write(origin, false, byteArrayOf(1, 2, 3))
+        writer.write("https://other.test/", true, byteArrayOf(4, 5, 6))
+        directory.listFiles()!!.forEach { it.setLastModified(1_000) }
+        fun files() = directory.listFiles()!!.associate { it.name to (it.readBytes().toList() to it.lastModified()) }
+        val before = files()
+        val reader = FaviconDiskCache(directory, maxOrigins = 1, maxBytes = 1)
+        assertEquals(saved, reader.peek(origin).light)
+        assertNull(reader.peek("https://private-only.test/").any())
+        assertEquals(before, files())
+        val absent = File(directory, "not-created")
+        assertNull(FaviconDiskCache(absent).peek(origin).any())
+        assertFalse(absent.exists())
+    }
+
     @Test fun variantsSurviveReopeningWithoutRelabelingTheOtherTheme() {
         val directory = temporary.newFolder()
         val cache = FaviconDiskCache(directory)

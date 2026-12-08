@@ -6,12 +6,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import android.content.ContextWrapper
 import com.takeruf.nagi.browser.favicon.FaviconStore
+import com.takeruf.nagi.browser.favicon.FaviconVariants
 import com.takeruf.nagi.browser.favicon.faviconOrigin
 import coil3.compose.AsyncImage
 import androidx.compose.ui.geometry.Size
@@ -76,25 +79,27 @@ fun Favicon(path: String?, modifier: Modifier = Modifier, siteUrl: String? = nul
         generateSequence(context) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<com.takeruf.nagi.MainActivity>().firstOrNull()
     }
-    if (activity?.isPrivateBrowsing == true) {
-        Box(modifier.size(24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            Icon(NagiIcons.Globe, null, Modifier.size(16.dp))
-        }
-        return
-    }
+    val privateMode = activity?.isPrivateBrowsing == true || com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current
     val store = remember(context.applicationContext) { FaviconStore.get(context) }
     val shared by store.icons.collectAsState()
+    val clears by store.clears.collectAsState()
     val dark = com.takeruf.nagi.ui.theme.LocalNagiDarkTheme.current
     val origin = remember(siteUrl) { faviconOrigin(siteUrl) }
-    LaunchedEffect(path, siteUrl, allowNetwork) {
-        if (allowNetwork) store.resolve(siteUrl, path) else store.cached(siteUrl)
+    var privateVariants by remember(origin) { mutableStateOf(FaviconVariants()) }
+    LaunchedEffect(privateMode, path, siteUrl, allowNetwork, if (privateMode) shared[origin] else null, if (privateMode) clears else 0L) {
+        if (privateMode) privateVariants = store.readOnly(siteUrl)
+        else if (allowNetwork) store.resolve(siteUrl, path) else store.cached(siteUrl)
     }
     // Theme changes only select a local variant; they never restart network recovery.
-    val variants = shared[origin]
+    val variants = if (privateMode) privateVariants else shared[origin]
     val sharedPath = variants?.select(dark)
-    val source = remember(path, sharedPath, variants) {
-        faviconSource(if (variants != null) sharedPath else path?.takeIf { !it.startsWith('/') }, null)
+    val source = remember(privateMode, path, sharedPath, variants) {
+        if (privateMode) sharedPath ?: variants?.any()
+        else faviconSource(if (variants != null) sharedPath else path?.takeIf { !it.startsWith('/') }, null)
     }
+    // A saved light-only icon can still be reused on the private dark surface.
+    // Keep the bitmap intact and provide contrast instead of fetching/inverting it.
+    val oppositeTheme = privateMode && sharedPath == null && source != null
     val globe = rememberVectorPainter(NagiIcons.Globe)
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     val placeholder = remember(globe, tint) { object : Painter() {
@@ -108,7 +113,9 @@ fun Favicon(path: String?, modifier: Modifier = Modifier, siteUrl: String? = nul
     // Chrome-style: the favicon sits directly on its row or tile, without a backing plate.
     Box(modifier.size(maxOf(24.dp, iconSize + 6.dp)),
         contentAlignment = androidx.compose.ui.Alignment.Center) {
-        AsyncImage(model = source, contentDescription = null, modifier = Modifier.size(iconSize),
+        AsyncImage(model = source, contentDescription = null, modifier = Modifier.size(iconSize)
+            .then(if (oppositeTheme) Modifier.background(if (dark) androidx.compose.ui.graphics.Color(0xFFF1F3F4)
+                else androidx.compose.ui.graphics.Color(0xFF292A2F), CircleShape) else Modifier),
             placeholder = previous ?: placeholder, error = placeholder, fallback = placeholder,
             onSuccess = { previous = it.painter })
     }

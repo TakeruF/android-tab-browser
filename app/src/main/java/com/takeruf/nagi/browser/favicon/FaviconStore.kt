@@ -39,6 +39,19 @@ class FaviconStore internal constructor(private val context: Context) {
     private val diskLock = Mutex()
     private val mutableIcons = MutableStateFlow<Map<String, FaviconVariants>>(emptyMap())
     val icons = mutableIcons.asStateFlow()
+    private val mutableClears = MutableStateFlow(0L)
+    val clears = mutableClears.asStateFlow()
+
+    /** One-way local reuse; private origins never enter the normal cache's published index. */
+    suspend fun readOnly(siteUrl: String?): FaviconVariants {
+        val origin = faviconOrigin(siteUrl) ?: return FaviconVariants()
+        val generation = clearRevision.get()
+        return withContext(Dispatchers.IO) {
+            diskLock.withLock {
+                if (generation != clearRevision.get()) FaviconVariants() else cache.peek(origin)
+            }
+        }
+    }
 
     /** Local lookup for a revealed clipboard URL; never contact that origin just to show an icon. */
     suspend fun cached(siteUrl: String?): String? {
@@ -156,6 +169,7 @@ class FaviconStore internal constructor(private val context: Context) {
         clearRevision.incrementAndGet()
         diskLock.withLock {
             cache.clear(); mutableIcons.value = emptyMap()
+            mutableClears.value = clearRevision.get()
             synchronized(failures) { failures.clear() }
             synchronized(observations) { observations.clear() }
         }

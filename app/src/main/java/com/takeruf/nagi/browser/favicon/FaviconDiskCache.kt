@@ -30,6 +30,10 @@ internal class FaviconDiskCache(
 
     @Synchronized fun contains(origin: String): Boolean = listOf(false, true, null).any { readPath(index(origin, it)) != null }
 
+    /** Private-mode display: no pruning, index updates, recency touches or directory creation. */
+    @Synchronized fun peek(origin: String) = FaviconVariants(
+        readPath(index(origin, false)), readPath(index(origin, true)), readPath(index(origin, null)))
+
     @Synchronized fun hasNative(origin: String, dark: Boolean): Boolean = runCatching {
         val index = index(origin, dark)
         readPath(index) != null && index.readLines().getOrNull(1) == "webview"

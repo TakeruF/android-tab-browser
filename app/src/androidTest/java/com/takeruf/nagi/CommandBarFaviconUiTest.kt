@@ -98,7 +98,7 @@ class CommandBarFaviconUiTest {
         } }
     }
 
-    @Test fun privateDialogDoesNotFetchOrReadNormalIconCache() {
+    @Test fun privateDialogDoesNotFetchOrPublishAnUncachedOrigin() {
         Assume.assumeTrue(PrivateProfiles.supported())
         FixtureServer().use { server ->
             var private: PrivateActivity? = null
