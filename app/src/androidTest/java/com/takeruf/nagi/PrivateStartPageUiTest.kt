@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.takeruf.nagi.domain.model.ThemeMode
+import com.takeruf.nagi.domain.model.Bookmark
+import com.takeruf.nagi.ui.browser.PhoneShortcutActions
 import com.takeruf.nagi.ui.browser.PrivateNewTabPage
 import com.takeruf.nagi.ui.theme.NagiTheme
 import java.io.File
@@ -47,6 +49,8 @@ class PrivateStartPageUiTest {
         var scale by mutableFloatStateOf(1f)
         var mode by mutableStateOf(ThemeMode.LIGHT)
         var searches = 0
+        var openedFavorite: String? = null
+        val favorite = Bookmark("private-copy", "https://saved.example/", "Saved favorite", isFavorite = true)
         compose.setContent {
             val base = LocalContext.current
             val systemConfig = LocalConfiguration.current
@@ -58,7 +62,8 @@ class PrivateStartPageUiTest {
                 NagiTheme(mode, privateBrowsing = true) {
                     Box(Modifier.requiredSize(width.dp, 820.dp).background(MaterialTheme.colorScheme.surface)
                         .testTag("private-preview-frame")) {
-                        PrivateNewTabPage({ searches++ }, true, {})
+                        PrivateNewTabPage({ searches++ }, true, {}, favorites = if (width < 600) listOf(favorite) else emptyList(),
+                            shortcutActions = PhoneShortcutActions(openFavorite = { openedFavorite = it }))
                     }
                 }
             }
@@ -91,6 +96,8 @@ class PrivateStartPageUiTest {
         assertReadableTitle()
         assertTrue(bounds("private-not-kept").bottom <= bounds("private-visible-to").top)
         capture("phone-ja")
+        compose.onNodeWithTag("phone-favorite-${favorite.id}").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(favorite.url, openedFavorite) }
         compose.onNodeWithTag("private-session-note").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("new-tab-search").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, searches) }

@@ -25,7 +25,7 @@ class NagiApplication : Application() {
 class AppContainer(application: Application, val privateProfileName: String? = null,
     initialSettings: SettingsStore? = null,
     sharedBlocker: com.takeruf.nagi.browser.blocking.AdBlocker? = null,
-    privateEngineSource: WorkspaceRepository? = null) {
+    privateDefaultsSource: WorkspaceRepository? = null) {
     val isPrivate get() = privateProfileName != null
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Keep the existing database filename so installed Nagi builds retain their data.
@@ -51,11 +51,12 @@ class AppContainer(application: Application, val privateProfileName: String? = n
             settings.update { initial.copy(selectedSpaceId = "personal", automaticSearchRegion = false,
                 restoreTabs = false, autoVideoPip = false, videoPopups = false) }
         }
-        val initialEngines = if (isPrivate && privateEngineSource != null) {
-            privateEngineSource.ready.await()
-            privateEngineSource.dao.engines().map { it.model() }
-        } else null
-        workspace.initialize(initialEngines)
+        val defaults = privateDefaultsSource?.takeIf { isPrivate }
+        defaults?.ready?.await()
+        val initialEngines = defaults?.dao?.engines()?.map { it.model() }
+        val initialFavorites = defaults?.dao?.observeBookmarks()?.first()
+            ?.filter { it.isFavorite }?.map { it.model() }
+        workspace.initialize(initialEngines, initialFavorites)
         if (!isPrivate) { tabs.archiveNow(); regionalSearch.refresh() }
     } } }
     fun closePrivateWorkspace() {

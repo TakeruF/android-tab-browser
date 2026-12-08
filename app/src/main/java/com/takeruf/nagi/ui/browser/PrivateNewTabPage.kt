@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.takeruf.nagi.R
+import com.takeruf.nagi.domain.model.Bookmark
 import com.takeruf.nagi.ui.components.NagiIcons
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import com.takeruf.nagi.ui.components.NagiOverflowMenu
@@ -51,10 +52,11 @@ internal fun PrivateBrowsingControl(onClose: () -> Unit) {
     }
 }
 
-/** Private start surface contains no normal-mode shortcuts or saved background artwork. */
+/** Favorites are session-owned copies; normal tabs and saved background artwork stay separate. */
 @Composable
 internal fun PrivateNewTabPage(onSearch: () -> Unit, requestInitialFocus: Boolean,
-    onSearchBounds: (Rect) -> Unit) {
+    onSearchBounds: (Rect) -> Unit, favorites: List<Bookmark> = emptyList(),
+    shortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
     val strings = rememberNagiStrings()
     val focus = remember { FocusRequester() }
     var pageFocused by remember { mutableStateOf(false) }
@@ -93,6 +95,12 @@ internal fun PrivateNewTabPage(onSearch: () -> Unit, requestInitialFocus: Boolea
                         Icon(NagiIcons.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(strings(R.string.ui_search_or_enter_url), style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (favorites.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().testTag("private-home-favorites")) {
+                        PhoneShortcuts(favorites, emptyList(), shortcutActions, {}, showPinned = false)
                     }
                 }
                 Spacer(Modifier.height(36.dp))

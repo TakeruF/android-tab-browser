@@ -8,6 +8,8 @@ import com.takeruf.nagi.browser.engine.*
 import com.takeruf.nagi.browser.privacy.PrivateProfiles
 import com.takeruf.nagi.browser.tabs.BrowserSessionController
 import com.takeruf.nagi.data.room.model
+import com.takeruf.nagi.data.room.entity
+import com.takeruf.nagi.domain.model.Bookmark
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
@@ -406,6 +408,51 @@ class PrivacyReaderEngineTest {
         assertTrue(js(regular, "document.cookie").contains("normal=keep"))
         assertEquals("\"keep\"", js(regular, "localStorage.getItem('normal')"))
     }
+    @Test fun privateDefaultsCopyNormalFavoritesWithoutWritingBack() = runBlocking {
+        normal.workspace.ready.await()
+        val favorite = Bookmark(java.util.UUID.randomUUID().toString(), server.origin + "/saved", "Normal saved page",
+            "/saved/favicon.png", isFavorite = true, createdAt = 123)
+        val second = favorite.copy(id = java.util.UUID.randomUUID().toString(), url = server.origin + "/second", createdAt = 124)
+        val bookmark = Bookmark(java.util.UUID.randomUUID().toString(), server.origin + "/bookmark", "Normal bookmark")
+        normal.workspace.dao.putBookmark(favorite.entity())
+        normal.workspace.dao.putBookmark(second.entity())
+        normal.workspace.dao.putBookmark(bookmark.entity())
+        var first: AppContainer? = null
+        var next: AppContainer? = null
+        fun profile(): String {
+            lateinit var result: String
+            main { assertTrue(PrivateProfiles.supported()); result = PrivateProfiles.create(); profiles.add(result) }
+            return result
+        }
+        try {
+            val before = normal.workspace.dao.observeBookmarks().first()
+            val current = AppContainer(activity.application, profile(), normal.settings, normal.adBlocker, normal.workspace)
+            first = current
+            withTimeout(15_000) { current.workspace.ready.await() }
+            val copied = current.workspace.dao.observeBookmarks().first().map { it.model() }
+            assertEquals(before.filter { it.isFavorite }.map { it.model().copy(spaceId = null) }, copied)
+            assertFalse(copied.any { it.id == bookmark.id })
+            current.library.editFavorite(favorite.id, "Private edit", server.origin + "/session-only")
+            current.library.removeBookmark(second.id)
+            current.library.addFavorite("Private new page", server.origin + "/new-private")
+            assertEquals(before, normal.workspace.dao.observeBookmarks().first())
+            assertTrue(current.workspace.dao.observeHistory().first().isEmpty())
+
+            normal.workspace.dao.putBookmark(favorite.copy(title = "Normal later edit").entity())
+            assertEquals("Private edit", current.workspace.dao.observeBookmarks().first().first { it.id == favorite.id }.title)
+            val reopened = AppContainer(activity.application, profile(), normal.settings, normal.adBlocker, normal.workspace)
+            next = reopened
+            withTimeout(15_000) { reopened.workspace.ready.await() }
+            assertEquals("Normal later edit", reopened.workspace.dao.observeBookmarks().first().first { it.id == favorite.id }.title)
+            assertFalse(reopened.workspace.dao.observeBookmarks().first().any { it.url.endsWith("new-private") })
+        } finally {
+            first?.closePrivateWorkspace(); next?.closePrivateWorkspace()
+            normal.workspace.dao.deleteBookmark(favorite.id)
+            normal.workspace.dao.deleteBookmark(second.id)
+            normal.workspace.dao.deleteBookmark(bookmark.id)
+        }
+    }
+
     @Test fun privateSessionDoesNotWriteNormalWorkspaceHistoryOrFavicons() {
         lateinit var profile: String
         main { assertTrue(PrivateProfiles.supported()); profile = PrivateProfiles.create(); profiles.add(profile) }

@@ -32,6 +32,40 @@ class WorkspaceRepositoryTest {
         spaces = SpaceRepository(workspace, settings, tabs); workspace.initialize()
     }
     @After fun close() { db.close() }
+
+    @Test fun initialFavoritesAreIndependentCopiesWithTheirSavedIconsAndOrder() = runBlocking {
+        db.browserDao().putBookmark(Bookmark("normal-saved", "https://saved.test/", "Saved", "/saved/favicon.png",
+            isFavorite = true, createdAt = 123).entity())
+        db.browserDao().putBookmark(Bookmark("normal-bookmark", "https://bookmark.test/", "Bookmark",
+            isFavorite = false).entity())
+        val before = db.browserDao().observeBookmarks().first()
+        val privateDb = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), NagiDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val privateWorkspace = WorkspaceRepository(privateDb, SettingsStore(RuntimeEnvironment.getApplication(),
+                com.takeruf.nagi.browser.privacy.MemoryPreferences()))
+            privateWorkspace.initialize(initialFavorites = before.map { it.model() })
+            val expected = before.filter { it.isFavorite }.map { it.model().copy(spaceId = null) }
+            assertEquals(expected, privateWorkspace.dao.observeBookmarks().first().map { it.model() })
+            val library = LibraryRepository(privateWorkspace)
+            library.editFavorite("normal-saved", "Private edit", "https://private.test/")
+            library.removeBookmark(expected.first().id)
+            library.addFavorite("Private only", "https://private-only.test/")
+            assertEquals(before, db.browserDao().observeBookmarks().first())
+        } finally { privateDb.close() }
+    }
+
+    @Test fun emptyInitialFavoritesKeepTheNormalUsersDeletionsInsteadOfReseedingDefaults() = runBlocking {
+        val privateDb = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), NagiDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val privateWorkspace = WorkspaceRepository(privateDb, SettingsStore(RuntimeEnvironment.getApplication(),
+                com.takeruf.nagi.browser.privacy.MemoryPreferences()))
+            privateWorkspace.initialize(initialFavorites = emptyList())
+            assertTrue(privateWorkspace.dao.observeBookmarks().first().isEmpty())
+            assertTrue(privateWorkspace.dao.spaces().isNotEmpty())
+        } finally { privateDb.close() }
+    }
     @Test fun backGestureDoesNotCloseItsTabIfThePredictedDestinationWasClosed() = runBlocking {
         val opener = tabs.create("personal", "https://example.com/opener")
         val child = tabs.create("personal", "https://example.com/child", parentTabId = opener)

@@ -30,7 +30,7 @@ class WorkspaceRepository(val database: NagiDatabase, private val settings: Sett
             SearchEngineOrder.sorted(engines.map { it.model() }) { it.id }, history.map { it.model() }, bookmarks.map { it.model() })
     }.combine(currentSearchHistory) { workspace, searches -> workspace.copy(searchHistory = searches.map { it.model() }) }
 
-    suspend fun initialize(initialEngines: List<SearchEngine>? = null) {
+    suspend fun initialize(initialEngines: List<SearchEngine>? = null, initialFavorites: List<Bookmark>? = null) {
         try {
             database.withTransaction {
                 if (dao.spaces().isEmpty()) {
@@ -93,6 +93,12 @@ class WorkspaceRepository(val database: NagiDatabase, private val settings: Sett
                 if (initialEngines != null) {
                     dao.engines().forEach { dao.deleteEngine(it.id) }
                     initialEngines.forEach { dao.putEngine(it.entity()) }
+                }
+                // A private workspace owns its copy, including an intentionally empty list.
+                // No repository operation is routed back to the normal database.
+                if (initialFavorites != null) {
+                    dao.observeBookmarks().first().filter { it.isFavorite }.forEach { dao.deleteBookmark(it.id) }
+                    initialFavorites.filter { it.isFavorite }.forEach { dao.putBookmark(it.copy(spaceId = null).entity()) }
                 }
             }
             settings.markAiEnginesSeeded()

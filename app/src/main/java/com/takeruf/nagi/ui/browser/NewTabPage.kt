@@ -68,7 +68,8 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
     favorites: List<Bookmark> = emptyList(), pinnedTabs: List<BrowserTab> = emptyList(),
     phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
     if (com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current) {
-        PrivateNewTabPage(onSearch, requestInitialFocus, onSearchBounds)
+        PrivateNewTabPage(onSearch, requestInitialFocus, onSearchBounds,
+            favorites = if (compactWindow) favorites else emptyList(), shortcutActions = phoneShortcutActions)
         return
     }
     val strings = rememberNagiStrings()
