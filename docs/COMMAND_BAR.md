@@ -45,8 +45,10 @@ does not reload, resize or recreate the background WebView.
 Suggestions show their icon and title, with URLs below open tabs and history
 entries. Open tabs use the same theme-aware site favicon as the sidebar; new tabs
 use the home icon, and unavailable favicons use the shared globe fallback.
-Private-mode suggestions keep the globe without consulting the normal favicon
-store or fetching icons, including inside the dialog's wrapped context.
+Private-mode suggestions can show saved normal-mode icons through a read-only
+local lookup, including inside the dialog's wrapped context. They never fetch
+missing icons or write private origins into the normal cache; missing entries
+keep the globe.
 Category headings, engine keywords, trailing hints and the bottom
 keyboard guide are omitted. The close control uses an accessible X icon on
 both compact and wide windows; Escape and keyboard navigation still work.

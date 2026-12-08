@@ -42,6 +42,12 @@ browsing, which ends the whole private workspace. Normal tabs
 stay alive behind it. Private tabs do not enter normal history, favorites,
 closed-tab restoration, favicon files, site display preferences, or saved
 Activity state. Private settings and bookmarks exist only for this workspace.
+At the start of a new private session, the normal workspace's current Favorites
+are copied into its in-memory database with their IDs, order, names, URLs and
+saved icon references. An empty normal list stays empty. Private editing,
+removal, reordering and additions affect only that session; normal edits are
+picked up when a new private session starts, not merged into an ongoing one.
+Ordinary Bookmarks, browsing/search history, tabs and login data are not copied.
 The private workspace is owned by the app task, not the private Activity:
 Home, switching apps, Activity recreation, and leaving/reopening the private
 screen retain its tabs and isolated profile. Explicitly ending private mode or
@@ -83,9 +89,14 @@ observe browsing. The groups sit side by side when the pane is at least 600dp
 wide, otherwise they stack. Content scrolls in short windows and at large text
 sizes. The note below explains third-party cookie blocking, explicit close/task
 removal cleanup and the persistence of downloads and copied/shared information.
-The start page uses no normal Favorites, resume list or custom background;
-private tabs and shortcuts remain accessible through their existing sidebar
-and tab-sheet controls. New-tab background customization is hidden in private
+Phone start pages show the session's Favorite copies below search; wide windows
+use the sidebar, and empty search also offers them. No normal tab/resume list
+or custom background is imported. Saved normal favicon images can be displayed
+through a read-only cache lookup: no fetching, index publication, recency touch,
+pruning or normal-cache write is triggered by that display. A matching theme
+variant is preferred; an existing opposite variant can be reused with a contrast
+backing, and an uncached origin keeps the globe. Actual page requests still use
+the isolated private WebView profile. New-tab background customization is hidden in private
 Settings; normal-mode background choices are retained.
 
 Page menu > Reader mode parses a clone of the live document locally. The

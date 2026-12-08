@@ -1,5 +1,47 @@
 # Validation
 
+## One-way private Favorites and cached icons (2026-12-08, planned for 1.7.3)
+
+New private sessions copy the normal Favorites into their own in-memory Room
+database, preserving IDs, order, labels, URLs and icon references. Empty lists
+remain empty. Session edits/additions/removals stay local; a later new session
+reads fresh normal defaults. Phone private home now shows these copies below
+search. Normal browsing/search history, tabs, ordinary Bookmarks and login
+storage are not imported.
+
+Private Favicon rendering uses managed saved PNG/index data through a lookup
+that neither publishes missing origins nor writes/touches/prunes the normal
+cache or fetches remote paths. It prefers the matching theme and can reuse a
+light-only image with a contrast backing on the private dark surface. Normal
+cache updates may refresh the view; private page icon discoveries still cannot
+write to that cache. Normal-mode theme selection and recovery are unchanged.
+
+JDK 17 passed 36 focused JVM tests (FaviconDiskCacheTest 7,
+WorkspaceRepositoryTest 29), Debug/test APK assembly and Play Debug lint
+(0 errors, 98 warnings), with `-PnagiSideBySide=true --no-parallel`.
+`git diff --check` passed. On dedicated API-36 `Nagi_Sidebar_QA_20261208` /
+`emulator-5588`, all 12 selected instrumentation cases passed together:
+
+- Seven FaviconThemeCacheTest cases, including read-only reuse, exact rendered
+  image colors, opposite-theme reuse, normal-cache updates, no private-origin
+  publication, identical normal cache bytes/mtime and zero fixture requests.
+  Existing refresh/first-frame/theme/cache concurrency regressions also passed.
+- Three PrivacyReaderEngineTest cases: real AppContainer default copying with
+  private edits/removal/addition leaving normal bookmarks unchanged, new-session
+  refresh, private history/favicon exclusion and actual WebView cookie/storage
+  isolation and cleanup without clearing normal data.
+- The actual wrapped private Command Bar kept an uncached origin unrequested
+  and unpublished. The phone start-page preview passed Favorite activation,
+  responsive/large-text/six-language scrolling and readable-title checks.
+
+An additional real PrivateActivity phone case passed at 411dp: secure flag,
+toolbar position, focused empty search, dismissal and return to normal mode.
+QA size was restored. These are selected fixture/emulator results, not full
+JVM/instrumentation suites, physical-device, arbitrary-live-site or Play proof.
+Release lint and the full task-removal suite were not rerun. No version bump,
+tag, upload, review submission or publication was performed. Logs remain in
+ignored `artifacts/` in the isolated development worktree.
+
 ## Sidebar icon alignment and private header follow-up (2026-12-08)
 
 All collapsed-rail controls and tab tiles now share its horizontal center in

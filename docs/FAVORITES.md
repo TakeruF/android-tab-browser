@@ -40,6 +40,14 @@ menu, cancel/save, validation, draft restoration and opening the edited URL in a
 real WebView against `FixtureServer`, at phone/dark and tablet/light widths.
 Use a dedicated QA emulator following [VALIDATION.md](VALIDATION.md).
 
+A new private session starts with a separate in-memory copy of the normal
+Favorites, including saved order, labels and icon references; it does not
+reseed built-ins when the normal list is empty. Session edits/removals/additions
+never write to the normal list. Normal changes are reflected in a later fresh
+private session. Phone private home and empty search show these copies; wide
+windows show them in the sidebar. Icons use only existing normal cache data
+through the [read-only private lookup](FAVICONS.md), with no extra icon fetch.
+
 The phone home omits the pinned section. The current Space's pinned tabs instead
 appear first in the tab sheet, with a small pin marker and no extra heading.
 Selecting one resumes its existing session rather than creating a tab. Tap its
