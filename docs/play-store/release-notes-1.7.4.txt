@@ -1,0 +1,35 @@
+<en-US>
+• Links in copied text now appear automatically below the text search suggestion.
+• Share text or a highlighted-text link to Nagi to open a web link in a new tab.
+• Fixed link previews and drops when dragging links with a mouse.
+</en-US>
+
+<es-ES>
+• Los enlaces del texto copiado aparecen automáticamente debajo de la sugerencia de búsqueda.
+• Comparte texto o un enlace a texto resaltado con Nagi para abrir un enlace web en una pestaña nueva.
+• Se corrigieron la vista previa y la acción de soltar enlaces al arrastrarlos con el ratón.
+</es-ES>
+
+<fr-FR>
+• Les liens du texte copié s’affichent automatiquement sous la suggestion de recherche.
+• Partagez du texte ou un lien vers un passage surligné avec Nagi pour ouvrir un lien Web dans un nouvel onglet.
+• Correction de l’aperçu et du dépôt des liens glissés à la souris.
+</fr-FR>
+
+<ja-JP>
+• コピーした文章に含まれるリンクが、全文検索の候補の下に自動で表示されるようになりました。
+• Androidの共有メニューからNagiに文章や引用リンクを送ると、リンク先を新しいタブで開けます。
+• マウスでリンクをドラッグしたときのプレビューとドロップの不具合を修正しました。
+</ja-JP>
+
+<zh-CN>
+• 复制的文字中包含的链接会自动显示在全文搜索建议下方。
+• 通过 Android 分享菜单将文字或指向高亮文字的链接分享给 Nagi，即可在新标签页打开网页链接。
+• 修复了使用鼠标拖动链接时的预览和放置问题。
+</zh-CN>
+
+<ko-KR>
+• 복사한 텍스트에 포함된 링크가 전체 텍스트 검색 제안 아래에 자동으로 표시됩니다.
+• Android 공유 메뉴에서 텍스트나 강조 표시된 텍스트의 링크를 Nagi로 공유하면 새 탭에서 웹 링크를 엽니다.
+• 마우스로 링크를 끌 때 미리보기와 놓기 동작의 문제를 수정했습니다.
+</ko-KR>

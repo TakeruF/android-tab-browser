@@ -1,6 +1,12 @@
 # Google Play release preparation
 
-## Current production submission — 2026-12-13
+## Latest production publication confirmed — 2026-12-13
+
+**1.7.3 / code32 is PUBLISHED**, independently confirmed through the official
+production lifecycle at **14:10:33 JST**. This records the observation time.
+The accepted code32 artifact and notes remain unchanged.
+
+## Historical production submission — 2026-12-13
 
 **1.7.3 / code32 is IN_REVIEW**, independently observed through the official
 production lifecycle at **11:08:37 JST**. The exact verified signed AAB from
