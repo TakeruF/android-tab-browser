@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,10 +28,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.takeruf.nagi.R
+import com.takeruf.nagi.ui.components.NagiDialog
+import com.takeruf.nagi.ui.components.NagiDismissButton
 import com.takeruf.nagi.browser.downloads.DownloadFolder
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -71,8 +71,8 @@ internal fun DownloadLocationSetting(folder: String?, onChange: (String?, (Strin
         else -> name.orEmpty()
     }
     SettingsAction(strings(R.string.ui_download_location), Modifier.testTag("download-location"), subtitle = subtitle) { choosing = true }
-    if (choosing) AlertDialog(onDismissRequest = { choosing = false },
-        title = { NagiSystemBars(); Text(strings(R.string.ui_download_location)) },
+    if (choosing) NagiDialog(onDismissRequest = { choosing = false },
+        title = { Text(strings(R.string.ui_download_location)) },
         text = {
             Column(Modifier.selectableGroup()) {
                 @Composable
@@ -95,5 +95,5 @@ internal fun DownloadLocationSetting(folder: String?, onChange: (String?, (Strin
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { choosing = false }, shape = NagiShapes.Rounded) { Text(strings(R.string.ui_cancel)) } })
+        confirmButton = { NagiDismissButton(onClick = { choosing = false }, shape = NagiShapes.Rounded) { Text(strings(R.string.ui_cancel)) } })
 }

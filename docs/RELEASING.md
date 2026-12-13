@@ -14,6 +14,13 @@ The previously checked Play app-signing certificate differs from the GitHub/webs
 
 ## Build and verification
 
+For a local comparison APK, use
+`./gradlew :app:assemblePlayDebug -PnagiSideBySide=true -PnagiAutofillDiagnostics=false --no-parallel`.
+This Debug-only variant is labeled **Nagi Test**, uses package
+`com.takeruf.nagi.preview`, and displays **1.7.3-beta**. Its version code remains
+the configured development code. This does not change the normal Debug or
+Release version, prepare a Play upload, or publish a release.
+
 The `play` variant has no GitHub APK update transport, installer, `REQUEST_INSTALL_PACKAGES` or update FileProvider. Settings directs users to Google Play. The legacy `github` source set is retained solely for historical reproducibility and regression checks; its existence is not an active distribution channel. `scripts/prepare_release.py` rejects APK versions newer than 1.1.0.
 
 ```sh

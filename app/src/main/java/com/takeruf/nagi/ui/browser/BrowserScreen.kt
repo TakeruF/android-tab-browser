@@ -20,11 +20,14 @@ fun BrowserScreen(state: BrowserUiState, vm: BrowserViewModel, sessions: Browser
     historyBackPreview: HistoryBackPreviewState? = null,
     onAddressBarBounds: (String, Rect) -> Unit = { _, _ -> },
     onNewTabSearch: (BrowserTab, Rect?) -> Unit = { tab, _ -> onOmnibox(tab) },
+    onDropUrl: (BrowserTab, String, Rect?) -> Unit = { tab, _, _ -> onOmnibox(tab) },
     onNewTab: () -> Unit = {}, onTabs: () -> Unit = {},
+    onNewTabUrl: (String) -> Unit = {},
     onHistory: () -> Unit = {}, onSettings: () -> Unit = {},
     pageMenuState: BrowserPageMenuState = remember { BrowserPageMenuState() },
     onTranslationOptions: (com.takeruf.nagi.domain.model.BrowserTab, com.takeruf.nagi.browser.engine.BrowserEngine) -> Unit = { _, _ -> },
-    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
+    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions(),
+    onClosePrivateBrowsing: (() -> Unit)? = null) {
     var customizingNewTab by remember { mutableStateOf(false) }
     if (customizingNewTab) NewTabAppearanceDialog(state.settings, vm) { customizingNewTab = false }
     val left = state.visibleTabs.firstOrNull { it.id == leftTabId } ?: state.activeTab ?: return
@@ -43,13 +46,15 @@ fun BrowserScreen(state: BrowserUiState, vm: BrowserViewModel, sessions: Browser
                 onFocus = { onFocusRight(isRight); vm.selectTab(tab.id) }, onOmnibox = { onOmnibox(tab) }, onOpen = onOpenUrl,
                 onAddressBarBounds = { onAddressBarBounds(tab.id, it) },
                 onNewTabSearch = { onNewTabSearch(tab, it) },
+                onDropUrl = { url, bounds -> onDropUrl(tab, url, bounds) },
                 phoneShortcutActions = phoneShortcutActions,
+                onClosePrivateBrowsing = onClosePrivateBrowsing,
                 historyBackPreview = historyBackPreview,
                 onCustomizeNewTab = { customizingNewTab = true },
                 onResumeTab = { id -> onFocusRight(false); vm.selectTab(id) },
                 onTranslationOptions = { onTranslationOptions(tab, engine) },
                 onSplit = onSplit, onCloseSplit = onCloseSplit, onSwap = onSwap, compactWindow = compactWindow,
-                onNewTab = onNewTab, onTabs = onTabs,
+                onNewTab = onNewTab, onNewTabUrl = onNewTabUrl, onTabs = onTabs,
                 pageMenuState = pageMenuState,
                 onHistory = onHistory, onSettings = onSettings,
                 onSiteDarkModeChange = vm::setSiteDarkMode,

@@ -31,6 +31,40 @@ class FaviconThemeCacheTest {
         return (0 until image.height).any { y -> (0 until image.width).any { x -> image.getPixel(x, y) == color } }
     }
 
+    @Test fun privateIconsReuseSavedVariantsWithoutFetchingPublishingOrTouchingNormalFiles() {
+        FixtureServer().use { saved -> FixtureServer().use { missing ->
+            val store = FaviconStore.get(context)
+            val light = bitmap(android.graphics.Color.MAGENTA)
+            runBlocking { store.save(saved.origin, light, false) }
+            light.recycle()
+            val directory = File(context.filesDir, "favicons")
+            fun files() = directory.listFiles().orEmpty().associate {
+                it.name to (java.security.MessageDigest.getInstance("SHA-256").digest(it.readBytes()).toList() to it.lastModified())
+            }
+            var siteUrl by mutableStateOf(saved.origin + "/private?not-recorded")
+            val before = files()
+            val published = store.icons.value
+            compose.setContent { NagiTheme(ThemeMode.DARK, privateBrowsing = true) {
+                Favicon(missing.origin + "/must-not-fetch.png", Modifier.testTag("icon"), siteUrl)
+            } }
+            compose.waitUntil(5_000) { pixelsContain(android.graphics.Color.MAGENTA) }
+            assertEquals("Private display must not touch the normal cache", before, files())
+            assertEquals(published, store.icons.value)
+
+            val dark = bitmap(android.graphics.Color.YELLOW)
+            runBlocking { store.save(saved.origin, dark, true) }
+            dark.recycle()
+            val updated = files()
+            val updatedPublished = store.icons.value
+            compose.waitUntil(5_000) { pixelsContain(android.graphics.Color.YELLOW) }
+            compose.runOnIdle { siteUrl = missing.origin + "/private-only?secret" }
+            compose.waitUntil(5_000) { !pixelsContain(android.graphics.Color.YELLOW) && !pixelsContain(android.graphics.Color.MAGENTA) }
+            assertEquals(updated, files())
+            assertEquals("A private-only origin must never be published into the normal index", updatedPublished, store.icons.value)
+            assertTrue("Private icon display must not contact either origin", saved.requests.isEmpty() && missing.requests.isEmpty())
+        } }
+    }
+
     @Test fun warmIconDoesNotAcquireAGlobeOverlayWhenTheComposableIsRecreated() {
         FixtureServer().use { server ->
             val icon = bitmap(android.graphics.Color.MAGENTA)

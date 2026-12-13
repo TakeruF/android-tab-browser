@@ -349,7 +349,9 @@ class AppearanceUiTest {
             contrast(text("Search anything"))
             contrast(text("Where would you like to go?"))
             editSpace()
-            contrast(compose.onNodeWithText("Custom color", substring = true, useUnmergedTree = true).performScrollTo())
+            val custom = compose.onNodeWithTag("space-color-custom").performScrollTo()
+            custom.assertContentDescriptionEquals("Custom color · #FEFE00")
+            contrast(custom)
             save("custom-space-theme-${mode.name.lowercase()}")
             text("Cancel").performClick()
         }

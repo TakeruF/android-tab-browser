@@ -272,6 +272,10 @@ class WebViewBrowserEngine(
     private var documentPage = mutableState.value
     private var downloadUrl: String? = null
     private var hasCommittedDocument = false
+    private var liveDocumentUrl = "about:blank"
+    private var pageLeaveReply: ((Boolean) -> Unit)? = null
+    private var scriptDialogReply: ((String?) -> Unit)? = null
+    private var pendingLoadPresentation: Pair<String, () -> Unit>? = null
     private val pendingHttpDownloads = mutableMapOf<String, Any>()
     // Density-independent native page scales. Device DPI is not a user zoom.
     private var zoomBaseScale = 0f
@@ -342,8 +346,12 @@ class WebViewBrowserEngine(
         applyUserAgent(if (desktopDefault) SiteDisplayMode.DESKTOP else SiteDisplayMode.MOBILE)
         webView.setBackgroundColor(android.graphics.Color.WHITE)
         webView.setOnLongClickListener {
+            val image = webView.hitTestResult?.type.let {
+                it == WebView.HitTestResult.IMAGE_TYPE || it == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+            }
             if (secondaryClick.selectionOnly) false
-            else if (secondaryClick.longPressActive || !nativePageDrag()) showPageContextMenu()
+            // Image actions, including Save image, remain available with page dragging enabled.
+            else if (image || secondaryClick.longPressActive || !nativePageDrag()) showPageContextMenu()
             else if (startLinkDrag()) true
             else {
                 nativeDragHost = Uri.parse(webView.hitTestResult?.extra.orEmpty()).host
@@ -462,7 +470,10 @@ class WebViewBrowserEngine(
                 return true
             }
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                if (url == "about:blank" && state.value.url != "about:blank") return
+                if (url == "about:blank" && state.value.url != "about:blank" && pendingLoadPresentation?.first != url) return
+                scriptDialogReply?.invoke(null)
+                pendingLoadPresentation?.also { pendingLoadPresentation = null }?.second?.invoke()
+                liveDocumentUrl = url
                 secondaryClick.reset()
                 pointerSelection.invalidate()
                 historyPreviews.started()
@@ -505,6 +516,7 @@ class WebViewBrowserEngine(
                 // An initial/cancelled blank page must not replace a requested web page
                 // in PageState or Room. Start/finish callbacks enforce the same boundary.
                 if (url == "about:blank" && state.value.url != "about:blank") return
+                liveDocumentUrl = url
                 applyPageDarkening(view, url)
                 val sameDocument = historyPreviews.historyUpdated()
                 if (url != state.value.url) humanVerification.locationChanged()
@@ -626,6 +638,47 @@ class WebViewBrowserEngine(
                 }
                 if (replay) { sample.recycle(); return }
                 saveFavicon(url, icon)
+            }
+            override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean =
+                showScriptDialog(url, message, ScriptDialogType.ALERT) { value ->
+                    if (value != null) result.confirm() else result.cancel()
+                }
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean =
+                showScriptDialog(url, message, ScriptDialogType.CONFIRM) { value ->
+                    if (value != null) result.confirm() else result.cancel()
+                }
+            override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean =
+                showScriptDialog(url, message, ScriptDialogType.PROMPT, defaultValue.orEmpty()) { value ->
+                    if (value != null) result.confirm(value) else result.cancel()
+                }
+            override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                pageLeaveReply?.invoke(false)
+                loadingTimeout?.cancel()
+                update { it.copy(isLoading = false, awaitingPageLeaveConfirmation = true) }
+                lateinit var reply: (Boolean) -> Unit
+                reply = { leave ->
+                    if (pageLeaveReply === reply) {
+                        pageLeaveReply = null
+                        host.cancelPageLeave(reply)
+                        update { it.copy(awaitingPageLeaveConfirmation = false) }
+                        if (leave && !destroyed) result.confirm() else {
+                            pendingLoadPresentation = null
+                            pendingExplicitLoad = null
+                            historyPreviews.navigationCancelled()
+                            blockingDocument = BlockingDocument(liveDocumentUrl)
+                            update { it.copy(isLoading = false, progress = 100) }
+                            result.cancel()
+                        }
+                    }
+                }
+                pageLeaveReply = reply
+                // WebView can report the pending destination here for app-initiated
+                // loads (including Home). Identify the document being left instead.
+                val uri = liveDocumentUrl.toUri()
+                val origin = if (uri.scheme in setOf("https", "http") && uri.host != null)
+                    "${uri.scheme}://${uri.host}${if (uri.port >= 0) ":${uri.port}" else ""}" else strings(R.string.ui_this_page)
+                host.confirmPageLeave(origin, reply)
+                return true
             }
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null); fileCallback = callback
@@ -804,6 +857,29 @@ class WebViewBrowserEngine(
         }
     }
     private fun update(change: (PageState) -> PageState) { if (!destroyed) mutableState.update(change) }
+    private fun showScriptDialog(url: String, message: String, type: ScriptDialogType,
+        defaultValue: String = "", complete: (String?) -> Unit): Boolean {
+        if (destroyed) { complete(null); return true }
+        scriptDialogReply?.invoke(null)
+        loadingTimeout?.cancel()
+        update { it.copy(awaitingScriptDialog = true) }
+        val uri = url.toUri()
+        val origin = if (uri.scheme in setOf("http", "https") && uri.host != null)
+            "${uri.scheme}://${uri.host}${if (uri.port >= 0) ":${uri.port}" else ""}" else strings(R.string.ui_this_page)
+        lateinit var reply: (String?) -> Unit
+        reply = { value ->
+            if (scriptDialogReply === reply) {
+                scriptDialogReply = null
+                host.cancelScriptDialog(reply)
+                update { it.copy(awaitingScriptDialog = false) }
+                complete(value)
+                if (!destroyed && scriptDialogReply == null && pageLeaveReply == null && state.value.isLoading) watchLoading()
+            }
+        }
+        scriptDialogReply = reply
+        host.showScriptDialog(ScriptDialogRequest(origin, message, type, defaultValue), reply)
+        return true
+    }
     override val supportsPageZoom: Boolean get() = true
 
     @Suppress("DEPRECATION")
@@ -959,8 +1035,8 @@ class WebViewBrowserEngine(
     }
     private fun startLinkDrag(): Boolean {
         val hit = webView.hitTestResult ?: return false
-        // Native image dragging owns image/content URIs. Supply a URL explicitly for text links,
-        // since a WebView may otherwise export only the link's visible label as plain text.
+        // Images keep their action menu. Supply a URL explicitly for ordinary links,
+        // so address/search fields and website inputs receive the URL rather than its label.
         if (hit.type != WebView.HitTestResult.SRC_ANCHOR_TYPE) return false
         val url = hit.extra?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) } ?: return false
         nativeDragHost = null
@@ -1068,6 +1144,8 @@ class WebViewBrowserEngine(
             return
         }
         cancelPointerSelectionMenu()
+        scriptDialogReply?.invoke(null)
+        pageLeaveReply?.invoke(false)
         historyPreviews.leaving(traverse = false)
         val sameZoomDocument = isSameDocumentFragment(url)
         cancelZoomWork(); cancelSnapshotPresentationRestore()
@@ -1086,19 +1164,28 @@ class WebViewBrowserEngine(
         navigationGeneration++
         if (sameZoomDocument) zoomBaselineGeneration = navigationGeneration
         faviconJob?.cancel()
-        update { it.copy(url = url, isLoading = url != "about:blank", progress = 0,
-            rendersBlankDocument = if (url == "about:blank") false else it.rendersBlankDocument,
-            pageZoomPercent = if (url == "about:blank") 100 else it.pageZoomPercent,
-            canZoomIn = false, canZoomOut = false,
-            readerArticle = null, readerLoading = false,
-            blockedRequests = 0, visitBlockingExceptionSite = visitExceptionFor(url),
-            title = if (url == "about:blank") "New tab" else url, error = null,
-            faviconUrl = if (faviconOrigin(it.url) != null && faviconOrigin(it.url) == faviconOrigin(url)) it.faviconUrl else null) }
-        metadata() // Persist the requested URL even when the initial network request stalls.
-        if (url != "about:blank") watchLoading() else loadingTimeout?.cancel()
+        val present: () -> Unit = {
+            update { it.copy(url = url, isLoading = url != "about:blank", progress = 0,
+                rendersBlankDocument = if (url == "about:blank") false else it.rendersBlankDocument,
+                pageZoomPercent = if (url == "about:blank") 100 else it.pageZoomPercent,
+                canZoomIn = false, canZoomOut = false,
+                readerArticle = null, readerLoading = false,
+                blockedRequests = 0, visitBlockingExceptionSite = visitExceptionFor(url),
+                title = if (url == "about:blank") "New tab" else url, error = null,
+                faviconUrl = if (faviconOrigin(it.url) != null && faviconOrigin(it.url) == faviconOrigin(url)) it.faviconUrl else null) }
+            metadata() // Persist the requested URL even when the initial network request stalls.
+            if (url != "about:blank") watchLoading() else loadingTimeout?.cancel()
+        }
+        // Existing documents can veto navigation. Keep their visible URL/home state
+        // and Room metadata until native page-start has passed beforeunload.
+        if ((hasCommittedDocument || state.value.rendersBlankDocument) && !sameZoomDocument) pendingLoadPresentation = url to present
+        else { pendingLoadPresentation = null; present() }
         if (extraHeaders.isEmpty()) webView.loadUrl(url) else webView.loadUrl(url, extraHeaders)
     }
     override fun reload() { if (!destroyed) {
+        scriptDialogReply?.invoke(null)
+        pageLeaveReply?.invoke(false)
+        pendingLoadPresentation = null
         cancelPointerSelectionMenu()
         // reload() targets the committed native history entry. Before the requested
         // GET commits, that entry may still be the previous page or initial blank tab.
@@ -1142,6 +1229,9 @@ class WebViewBrowserEngine(
     }
 
     override fun goBack() { cancelPointerSelectionMenu(); if (state.value.readerArticle != null) { toggleReader(); return }; if (canGoBack()) {
+        scriptDialogReply?.invoke(null)
+        pageLeaveReply?.invoke(false)
+        pendingLoadPresentation = null
         historyPreviews.leaving(traverse = true)
         pendingExplicitLoad = null
         cancelZoomWork(); cancelSnapshotPresentationRestore()
@@ -1152,11 +1242,14 @@ class WebViewBrowserEngine(
             applyPageDarkening(webView, target)
             // An explicit history traversal to the native new-tab entry is legitimate.
             // Keep the stale-blank callback guard for pending HTTP loads/reloads.
-            if (target == "about:blank") update { it.copy(url = target) }
+            if (target == "about:blank") pendingLoadPresentation = target to { update { it.copy(url = target) } }
         }
         update { it.copy(isLoading = true, error = null) }; watchLoading(); webView.goBack()
     } }
     override fun goForward() { if (canGoForward()) {
+        scriptDialogReply?.invoke(null)
+        pageLeaveReply?.invoke(false)
+        pendingLoadPresentation = null
         cancelPointerSelectionMenu()
         historyPreviews.leaving(traverse = true)
         pendingExplicitLoad = null
@@ -1164,7 +1257,10 @@ class WebViewBrowserEngine(
         translationNavigation.followLink()
         navigationRequestGeneration++
         applyHistoryDisplayMode(1)
-        historyUrl(1)?.let { applyPageDarkening(webView, it) }
+        historyUrl(1)?.let { target ->
+            applyPageDarkening(webView, target)
+            if (target == "about:blank") pendingLoadPresentation = target to { update { it.copy(url = target) } }
+        }
         update { it.copy(isLoading = true, error = null) }; watchLoading(); webView.goForward()
     } }
     override fun canGoBack() = !destroyed && (state.value.readerArticle != null || webView.canGoBack())
@@ -1496,7 +1592,7 @@ class WebViewBrowserEngine(
         pendingPopups.isNotEmpty() || (state.value.rendersBlankDocument && state.value.url == "about:blank")
 
     override fun canSuspend(result: (Boolean) -> Unit) {
-        if (destroyed || keepsPopupAlive() || state.value.isLoading || restoringScroll != null || fileCallback != null || pendingPermissions.isNotEmpty() ||
+        if (destroyed || pageLeaveReply != null || scriptDialogReply != null || keepsPopupAlive() || state.value.isLoading || restoringScroll != null || fileCallback != null || pendingPermissions.isNotEmpty() ||
             mediaPermissionGranted || fullscreenActive || pendingHttpDownloads.isNotEmpty() || zoomJob?.isActive == true || restoredZoomPercent != null || pageDownloads.isBusy || pageTranslation.active) { result(false); return }
         val generation = navigationGeneration
         webView.evaluateJavascript("""
@@ -1516,10 +1612,13 @@ class WebViewBrowserEngine(
             })()
         """.trimIndent()) { value -> result(!destroyed && generation == navigationGeneration && value == "true" &&
             !keepsPopupAlive() &&
-            !state.value.isLoading && fileCallback == null && pendingPermissions.isEmpty() && !mediaPermissionGranted &&
+            pageLeaveReply == null && scriptDialogReply == null && !state.value.isLoading && fileCallback == null && pendingPermissions.isEmpty() && !mediaPermissionGranted &&
             !fullscreenActive && pendingHttpDownloads.isEmpty() && zoomJob?.isActive != true && restoredZoomPercent == null && !pageDownloads.isBusy && !pageTranslation.active) }
     }
     override fun destroy() {
+        scriptDialogReply?.invoke(null)
+        pageLeaveReply?.invoke(false)
+        pendingLoadPresentation = null
         observedIcon?.recycle()
         observedIcon = null
         if (destroyed) return

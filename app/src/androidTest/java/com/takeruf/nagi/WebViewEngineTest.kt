@@ -230,60 +230,44 @@ class WebViewEngineTest {
         }
     }
 
-    @Test fun nativeImageDragDeliversReadableContentUriToAndroidDropTarget() {
-        val dropped = CompletableDeferred<android.content.ClipData>()
-        var target: View? = null
+    @Test fun imageLongPressKeepsSaveMenuWithNativeDragEnabled() = imageLongPressMenu(linked = false, drag = true)
+    @Test fun linkedImageLongPressKeepsSaveMenuWithNativeDragEnabled() = imageLongPressMenu(linked = true, drag = true)
+    @Test fun linkedImageLongPressKeepsSaveMenuWithNativeDragDisabled() = imageLongPressMenu(linked = true, drag = false)
+
+    private fun imageLongPressMenu(linked: Boolean, drag: Boolean) = runBlocking {
+        server.close()
+        val image = "<img id='image' src='/custom-icon.png' width='120' height='120'>"
+        server = FixtureServer(pages = mapOf("/image-menu" to """
+            <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+            <title>Image menu</title><body style="margin:32px">
+            ${if (linked) "<a href='/two'>$image</a>" else image}
+            <script>document.cookie='image-menu=cookie;path=/'</script>
+        """.trimIndent()))
         scenario.onActivity { activity ->
             engine.destroy()
-            engine = WebViewBrowserEngine(activity, host, host, { false }, false, nativePageDrag = { true })
-            activity.addContentView((engine as AndroidEngineSurface).surface, ViewGroup.LayoutParams(-1, -1))
-            target = View(activity).apply {
-                setBackgroundColor(android.graphics.Color.LTGRAY)
-                setOnDragListener { _, event ->
-                    if (event.action == android.view.DragEvent.ACTION_DROP) dropped.complete(event.clipData)
-                    true
-                }
-            }
-            activity.addContentView(target, android.widget.FrameLayout.LayoutParams(-1, 250, android.view.Gravity.BOTTOM))
+            engine = WebViewBrowserEngine(activity, host, host, { false }, false, nativePageDrag = { drag })
+            activity.setContentView((engine as AndroidEngineSurface).surface, ViewGroup.LayoutParams(-1, -1))
         }
-        main { engine.loadUrl("${server.origin}/features") }; await { it.title == "Fixture Features" && !it.isLoading }
-        main { engine.evaluateJavascript("var r=document.getElementById('drag-image').getBoundingClientRect();document.title='drag:'+JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth})") }
-        val rect = JSONObject(await { it.title.startsWith("drag:") }.title.removePrefix("drag:"))
-        val start = android.graphics.PointF()
-        val end = android.graphics.PointF()
-        main {
-            val view = (engine as AndroidEngineSurface).surface
-            val position = IntArray(2); view.getLocationOnScreen(position)
-            val scale = view.width / rect.getDouble("w")
-            start.set(position[0] + (rect.getDouble("x") * scale).toFloat(), position[1] + (rect.getDouble("y") * scale).toFloat())
-            target!!.getLocationOnScreen(position)
-            end.set(position[0] + target!!.width / 2f, position[1] + target!!.height / 2f)
+        main { engine.loadUrl("${server.origin}/image-menu") }
+        await { it.title == "Image menu" && !it.isLoading }
+        longPressElement("image")
+        val actions = contextActions.single()
+        assertEquals(linked, actions.any { it.label == "Copy link" })
+        main { actions.first { it.label == "Copy image link" }.execute() }
+        assertEquals("${server.origin}/custom-icon.png", copiedLinks.last())
+        val opened = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5_000) { engine.events.first { it is EngineEvent.OpenTab } as EngineEvent.OpenTab }
         }
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val downTime = SystemClock.uptimeMillis()
-        fun pointer(action: Int, x: Float, y: Float) {
-            val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
-            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-            try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+        main { actions.first { it.label == "Open image in new tab" }.execute() }
+        assertEquals("${server.origin}/custom-icon.png", opened.await().url)
+        if (linked) {
+            main { actions.first { it.label == "Copy link" }.execute() }
+            assertEquals("${server.origin}/two", copiedLinks.last())
         }
-        pointer(MotionEvent.ACTION_DOWN, start.x, start.y)
-        runBlocking { delay(900) }
-        for (step in 1..15) {
-            pointer(MotionEvent.ACTION_MOVE, start.x + (end.x - start.x) * step / 15, start.y + (end.y - start.y) * step / 15)
-            runBlocking { delay(40) }
-        }
-        val preview = automation.takeScreenshot()
-        java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "native-drag-preview.png")
-            .outputStream().use { preview.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        preview.recycle()
-        pointer(MotionEvent.ACTION_UP, end.x, end.y)
-        val clip = runBlocking { withTimeout(10_000) { dropped.await() } }
-        val uri = clip.getItemAt(0).uri
-        assertNotNull(uri)
-        assertEquals("content", uri.scheme)
-        assertTrue(uri.authority!!.endsWith(".DropDataProvider"))
-        val bytes = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-        assertNotNull(android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        main { actions.first { it.label == "Save image" }.execute() }
+        assertEquals("${server.origin}/custom-icon.png", downloads.single().url)
+        assertTrue(downloads.single().cookies?.contains("image-menu=cookie") == true)
+        assertTrue("A menu must not navigate the current page", engine.state.value.url.endsWith("/image-menu"))
     }
     @Test fun suspendedWebViewRestoresHistoryAndScrollPosition() {
         lateinit var pool: com.takeruf.nagi.browser.tabs.EnginePool
@@ -664,6 +648,16 @@ class WebViewEngineTest {
         runBlocking { withTimeout(10_000) { while (fullscreenRequests.isEmpty()) delay(25) } }
     }
     private fun longPressElement(id: String) {
+        val rendered = CompletableDeferred<Unit>()
+        main {
+            val view = (engine as AndroidEngineSurface).surface as android.webkit.WebView
+            view.requestFocus()
+            view.postVisualStateCallback(0, object : android.webkit.WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) { rendered.complete(Unit) }
+            })
+            view.invalidate()
+        }
+        runBlocking { withTimeout(5_000) { rendered.await() } }
         main { engine.evaluateJavascript("var r=document.getElementById('$id').getBoundingClientRect();document.title='$id:'+JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth})") }
         val rect = JSONObject(await { it.title.startsWith("$id:") }.title.removePrefix("$id:"))
         var x = 0f; var y = 0f
@@ -674,10 +668,19 @@ class WebViewEngineTest {
             x = (rect.getDouble("x") * scale).toFloat(); y = (rect.getDouble("y") * scale).toFloat()
             MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0).let { view.dispatchTouchEvent(it); it.recycle() }
         }
-        runBlocking { withTimeout(5_000) { while (contextActions.isEmpty()) delay(25) } }
-        main { MotionEvent.obtain(now, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, x, y, 0).let {
-            (engine as AndroidEngineSurface).surface.dispatchTouchEvent(it); it.recycle()
-        } }
+        try {
+            runBlocking { withTimeout(5_000) { while (contextActions.isEmpty()) delay(25) } }
+        } catch (error: TimeoutCancellationException) {
+            var hit = ""
+            main { hit = ((engine as AndroidEngineSurface).surface as android.webkit.WebView).hitTestResult.let {
+                "type=${it?.type}, extra=${it?.extra}"
+            } }
+            throw AssertionError("No context menu for $id at $x,$y ($hit)", error)
+        } finally {
+            main { MotionEvent.obtain(now, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, x, y, 0).let {
+                (engine as AndroidEngineSurface).surface.dispatchTouchEvent(it); it.recycle()
+            } }
+        }
     }
     @Test fun linkAndImageLongPressExposeCopyNewTabAndDownloadActions() = runBlocking {
         main { engine.loadUrl("${server.origin}/one") }; await { it.title == "Fixture One" && !it.isLoading }

@@ -1,6 +1,28 @@
 # Google Play release preparation
 
-## Current production submission — 2026-12-06
+## Current production submission — 2026-12-13
+
+**1.7.3 / code32 is IN_REVIEW**, independently observed through the official
+production lifecycle at **11:08:37 JST**. The exact verified signed AAB from
+clean source `0df2894` / immutable `v1.7.3` was accepted, validated and submitted
+for **100% rollout** with seven equivalent points in all six locales.
+All 177 countries/regions, listings and other tracks were independently reread
+and preserved. **Public availability is not yet confirmed.** GitHub has a
+source-only draft with no binary assets. Managed-publishing controls were not
+inspected. The candidate passed 376 JVM cases, 65 selected/focused UI
+executions, Debug/Release lint and signed update/runtime checks.
+See [1.7.3 verification](RELEASE_1.7.3_VERIFICATION.md).
+
+## Latest production publication confirmed — 2026-12-13
+
+**1.7.2 / code31 is PUBLISHED**, confirmed by the official production lifecycle.
+This is the observation date, not its precise publication time. Highest uploaded
+code across bundles, APKs and every track was 31 at the preflight, before code32
+was uploaded. Existing accepted code31 notes
+and artifact are unchanged; 177 countries and other tracks remain unchanged.
+Older review records below retain their original observation dates.
+
+## Historical production submission — 2026-12-06
 
 **1.7.2 / code 31 is IN_REVIEW**, independently observed on **2026-12-06 17:40:28 JST**.
 The exact signed bundle from clean source `0072ba6` / immutable

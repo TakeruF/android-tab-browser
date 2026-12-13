@@ -81,18 +81,18 @@ object DownloadFolder {
 }
 
 /**
- * HTTP downloads bound for a chosen folder: DownloadManager writes them to app storage first
- * (it cannot write to SAF trees), and [FolderDownloadReceiver] moves them on completion.
+ * Tracks HTTP completion across process death. For a chosen folder, DownloadManager writes
+ * to app storage first (it cannot write to SAF trees), then [FolderDownloadReceiver] moves it.
  * This is transient job bookkeeping, not a user setting, so it lives apart from DataStore.
  */
 internal object PendingFolderDownloads {
-    data class Job(val folder: Uri, val name: String, val mimeType: String?)
+    data class Job(val folder: Uri?, val name: String, val mimeType: String?)
 
     private fun prefs(context: Context) = context.getSharedPreferences("pending-folder-downloads", Context.MODE_PRIVATE)
 
     fun put(context: Context, id: Long, job: Job) {
         prefs(context).edit().putString(id.toString(),
-            listOf(job.folder.toString(), job.name, job.mimeType.orEmpty()).joinToString("\n")).commit()
+            listOf(job.folder?.toString().orEmpty(), job.name, job.mimeType.orEmpty()).joinToString("\n")).commit()
     }
 
     /** Removes and returns the job, so a repeated broadcast cannot move the file twice. */
@@ -101,7 +101,7 @@ internal object PendingFolderDownloads {
         prefs(context).edit().remove(id.toString()).commit()
         val parts = stored.split("\n")
         if (parts.size < 3) return null
-        return Job(Uri.parse(parts[0]), parts[1], parts[2].ifBlank { null })
+        return Job(parts[0].takeIf { it.isNotEmpty() }?.let(Uri::parse), parts[1], parts[2].ifBlank { null })
     }
 }
 
@@ -130,6 +130,12 @@ class FolderDownloadReceiver : BroadcastReceiver() {
             notifications.folderResult(job.name, null, null)
             return
         }
+        if (job.folder == null) {
+            // Keep the original DownloadManager row/file; only staged SAF copies are removed.
+            notifications.folderResult(job.name, manager.getUriForDownloadedFile(id), "",
+                manager.getMimeTypeForDownloadedFile(id) ?: job.mimeType)
+            return
+        }
         val saved = runCatching {
             context.contentResolver.openInputStream(local)!!.use { input ->
                 if (DownloadFolder.writable(context, job.folder)) {
@@ -145,6 +151,6 @@ class FolderDownloadReceiver : BroadcastReceiver() {
         // Removing the DownloadManager entry also deletes the temporary app-storage copy,
         // so keep it if nothing could be written.
         if (saved != null) manager.remove(id)
-        notifications.folderResult(job.name, saved?.first, saved?.let { it.second ?: "" })
+        notifications.folderResult(job.name, saved?.first, saved?.let { it.second ?: "" }, job.mimeType)
     }
 }

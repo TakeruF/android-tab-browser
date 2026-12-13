@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -16,6 +17,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.takeruf.nagi.ui.theme.NagiShapes
 import org.jsoup.Jsoup
+
+/** A drop target around an existing control, preserving its normal click handling and size. */
+@Composable
+fun WebUrlDropArea(modifier: Modifier = Modifier, shape: Shape = NagiShapes.Rounded,
+    onDrop: (String) -> Unit, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier) {
+        WebUrlDropTarget(Modifier.matchParentSize(), shape, onDrop)
+        content()
+    }
+}
 
 internal fun droppedWebUrl(clip: ClipData?): String? {
     if (clip == null) return null

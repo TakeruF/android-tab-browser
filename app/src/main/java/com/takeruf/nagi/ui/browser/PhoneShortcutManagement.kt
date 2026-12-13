@@ -2,8 +2,6 @@ package com.takeruf.nagi.ui.browser
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,6 +12,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.takeruf.nagi.R
+import com.takeruf.nagi.ui.components.NagiDialog
+import com.takeruf.nagi.ui.components.NagiConfirmButton
 import com.takeruf.nagi.browser.search.InputResolver
 import com.takeruf.nagi.domain.model.Bookmark
 import com.takeruf.nagi.domain.model.BrowserTab
@@ -22,7 +22,6 @@ import com.takeruf.nagi.ui.components.NagiIcons
 import com.takeruf.nagi.ui.components.hapticToggleInput
 import com.takeruf.nagi.ui.components.rememberNagiHaptics
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 
 @Composable
 internal fun ShortcutSectionHeader(pinned: Boolean, canAdd: Boolean, canEdit: Boolean,
@@ -64,10 +63,10 @@ internal fun PhoneShortcutManager(screen: String, favorites: List<Bookmark>, pin
         "favorites" -> R.string.ui_manage_favorites
         else -> R.string.ui_manage_pinned_tabs
     }
-    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("home-shortcut-manager"),
-        title = { NagiSystemBars(); Text(strings(title)) },
+    NagiDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("home-shortcut-manager"),
+        title = { Text(strings(title)) },
         text = {
-            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+            Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (addingFavorite) TextButton(onClick = onEnterUrl, modifier = Modifier.testTag("home-enter-favorite-url")) {
                     Icon(NagiIcons.Plus, null, Modifier.size(18.dp))
@@ -111,7 +110,7 @@ internal fun PhoneShortcutManager(screen: String, favorites: List<Bookmark>, pin
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(strings(R.string.ui_new_tab_done)) } })
+        confirmButton = { NagiConfirmButton(onClick = onDismiss) { Text(strings(R.string.ui_new_tab_done)) } })
 }
 
 @Composable

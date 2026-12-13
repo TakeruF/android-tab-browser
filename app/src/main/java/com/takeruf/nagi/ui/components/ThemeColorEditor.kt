@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import com.takeruf.nagi.R
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 
 @Composable
 fun ThemeColorEditor(current: Long, onDismiss: () -> Unit, onPreview: (Long) -> Unit = {}, title: String? = null, onSave: (Long) -> Unit) {
@@ -21,7 +20,7 @@ fun ThemeColorEditor(current: Long, onDismiss: () -> Unit, onPreview: (Long) -> 
     LaunchedEffect(hex) {
         if (valid) onPreview(0xFF000000 or hex.removePrefix("#").toLong(16))
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { NagiSystemBars(); Text(title ?: strings(R.string.ui_custom_theme_color)) },
+    NagiDialog(onDismissRequest = onDismiss, title = { Text(title ?: strings(R.string.ui_custom_theme_color)) },
         text = {
             OutlinedTextField(hex, { hex = it }, label = { Text(strings(R.string.ui_hex_color)) }, singleLine = true,
                 isError = !valid, supportingText = { Text(strings(R.string.ui_six_hexadecimal_digits_for_example_3568c0)) },
@@ -30,7 +29,7 @@ fun ThemeColorEditor(current: Long, onDismiss: () -> Unit, onPreview: (Long) -> 
                         color = Color(0xFF000000 or hex.removePrefix("#").toLong(16)),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {}
                 })
-        }, confirmButton = { TextButton(shape = NagiShapes.Rounded, enabled = valid, onClick = {
+        }, confirmButton = { NagiConfirmButton(shape = NagiShapes.Rounded, enabled = valid, onClick = {
             onSave(0xFF000000 or hex.removePrefix("#").toLong(16))
-        }) { Text(strings(R.string.ui_save)) } }, dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = onDismiss) { Text(strings(R.string.ui_cancel)) } })
+        }) { Text(strings(R.string.ui_save)) } }, dismissButton = { NagiDismissButton(shape = NagiShapes.Rounded, onClick = onDismiss) { Text(strings(R.string.ui_cancel)) } })
 }

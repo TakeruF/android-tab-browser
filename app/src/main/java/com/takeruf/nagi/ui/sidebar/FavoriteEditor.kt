@@ -1,11 +1,9 @@
 package com.takeruf.nagi.ui.sidebar
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,11 +12,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.takeruf.nagi.R
+import com.takeruf.nagi.ui.components.NagiDialog
+import com.takeruf.nagi.ui.components.NagiConfirmButton
+import com.takeruf.nagi.ui.components.NagiDismissButton
 import com.takeruf.nagi.browser.search.InputResolver
 import com.takeruf.nagi.domain.model.Bookmark
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 
 @Composable
 internal fun FavoriteEditor(favorite: Bookmark?, favorites: List<Bookmark>, onDismiss: () -> Unit,
@@ -41,10 +41,10 @@ internal fun FavoriteEditor(favorite: Bookmark?, favorites: List<Bookmark>, onDi
         if (valid && name.composition == null && url.composition == null)
             onSave(name.text.toString().trim(), requireNotNull(normalizedUrl))
     }
-    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("favorite-editor"),
-        title = { NagiSystemBars(); Text(strings(if (favorite == null) R.string.ui_add_favorite else R.string.ui_edit_favorite)) },
+    NagiDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("favorite-editor"),
+        title = { Text(strings(if (favorite == null) R.string.ui_add_favorite else R.string.ui_edit_favorite)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(state = name, label = { Text(strings(R.string.ui_name)) }, shape = NagiShapes.Rounded,
                     lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     isError = nameError, supportingText = if (nameError) {
@@ -59,9 +59,9 @@ internal fun FavoriteEditor(favorite: Bookmark?, favorites: List<Bookmark>, onDi
             }
         },
         confirmButton = {
-            TextButton(onClick = ::save, enabled = valid, shape = NagiShapes.Rounded, modifier = Modifier.testTag("save-favorite")) {
+            NagiConfirmButton(onClick = ::save, enabled = valid, shape = NagiShapes.Rounded, modifier = Modifier.testTag("save-favorite")) {
                 Text(strings(R.string.ui_save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, shape = NagiShapes.Rounded) { Text(strings(R.string.ui_cancel)) } })
+        dismissButton = { NagiDismissButton(onClick = onDismiss, shape = NagiShapes.Rounded) { Text(strings(R.string.ui_cancel)) } })
 }

@@ -139,7 +139,12 @@ internal class TrackpadHistoryPreview(private val scope: CoroutineScope, private
 @Composable
 internal fun HistoryBackPreview(state: HistoryBackPreviewState?, engine: BrowserEngine,
     modifier: Modifier = Modifier, newTab: @Composable () -> Unit, content: @Composable () -> Unit) {
-    val active = state?.engine === engine
+    val pageState by engine.state.collectAsState()
+    val waiting = pageState.awaitingPageLeaveConfirmation || pageState.awaitingScriptDialog
+    LaunchedEffect(waiting, state) {
+        if (waiting) state?.reset()
+    }
+    val active = state?.engine === engine && !waiting
     Box(modifier.clipToBounds()) {
         if (active) Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface)
             .testTag("history-back-preview").clearAndSetSemantics {}, contentAlignment = Alignment.Center) {

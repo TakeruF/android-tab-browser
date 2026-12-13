@@ -295,8 +295,8 @@
     <string name="ui_page_zoom_out">缩小</string>
     <string name="ui_page_zoom_in">放大</string>
     <string name="ui_page_zoom_reset">重置缩放</string>
-    <string name="ui_page_drag">拖放链接和图片</string>
-    <string name="ui_page_drag_description">长按网页链接或图片即可拖动。将链接放到窗格地址栏即可打开。右键可打开操作菜单，关闭此设置后也可通过长按打开菜单。</string>
+    <string name="ui_page_drag">拖放链接</string>
+    <string name="ui_page_drag_description">长按网页链接即可拖动。拖到地址栏或搜索框后可编辑并确认打开，拖到＋则在新标签页打开。长按图片仍显示操作菜单。右键可打开链接菜单，关闭此设置后也可长按打开。</string>
     <string name="ui_sleep_tabs_description">同时运行的网页超过 6 个时，闲置至少 10 分钟且符合休眠条件的后台标签页会自动休眠。正在显示、表单内容已修改或正在播放媒体的页面不会休眠。休眠的标签页再次打开时会重新加载，部分页面状态可能丢失。</string>
     <string name="ui_sleep_tabs">标签页后台休眠</string>
     <string name="ui_tab_suspended">已休眠的标签页</string>
@@ -497,4 +497,24 @@
     <string name="ui_no_shortcut_tabs">没有可添加的标签页，请先打开一个网站。</string>
     <string name="ui_favorites_limit">最多可添加12个收藏</string>
     <string name="ui_edit_search_query">编辑搜索词：%1$s</string>
+    <string name="ui_cannot_open_download">无法打开此文件，可能需要安装支持此格式的应用。</string>
+    <string name="ui_leave_page_title">要离开此页面吗？</string>
+    <string name="ui_leave_page_message">您所做的更改可能尚未保存。</string>
+    <string name="ui_stay_on_page">留在此页</string>
+    <string name="ui_leave_page">离开</string>
+    <string name="ui_this_page">此页面</string>
+    <string name="ui_page_script_message">消息</string>
+    <string name="ui_page_script_confirmation">确认</string>
+    <string name="ui_page_script_input">输入文本</string>
+    <string name="ui_page_script_value">输入内容</string>
+    <string name="ui_page_script_ok">确定</string>
+    <string name="ui_private_welcome">"您已进入无痕模式"</string>
+    <string name="ui_private_intro">"独立的浏览会话，不保存浏览记录和搜索记录。"</string>
+    <string name="ui_private_not_kept">"会话结束后不会保留"</string>
+    <string name="ui_private_not_kept_details">"浏览记录和搜索记录\nCookie 和网站数据\n表单中填写的信息"</string>
+    <string name="ui_private_visible_to">"以下各方仍可能看到您的活动"</string>
+    <string name="ui_private_visible_details">"您访问的网站\n您的雇主或学校\n您的互联网服务提供商"</string>
+    <string name="ui_private_cookie_protection">"已阻止第三方 Cookie"</string>
+    <string name="ui_private_session_details">"关闭无痕模式或从最近使用的应用中移除 Nagi，会清除无痕标签页和网站数据。下载的文件及您复制或分享的信息仍会保留。"</string>
+    <string name="ui_private_session_title">"结束无痕会话时"</string>
 </resources>

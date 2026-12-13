@@ -65,8 +65,14 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
     settings: BrowserSettings = BrowserSettings(), onCustomize: () -> Unit = {},
     shortcuts: List<NewTabShortcut> = emptyList(), onResumeTab: (String) -> Unit = {},
     requestInitialFocus: Boolean = true, onSearchBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    onDropSearchUrl: ((String) -> Unit)? = null,
     favorites: List<Bookmark> = emptyList(), pinnedTabs: List<BrowserTab> = emptyList(),
     phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
+    if (com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current) {
+        PrivateNewTabPage(onSearch, requestInitialFocus, onSearchBounds,
+            favorites = if (compactWindow) favorites else emptyList(), shortcutActions = phoneShortcutActions)
+        return
+    }
     val strings = rememberNagiStrings()
     val focus = remember { FocusRequester() }
     var pageFocused by remember { mutableStateOf(false) }
@@ -98,11 +104,14 @@ internal fun NewTabPage(onSearch: () -> Unit, compactWindow: Boolean = false,
                 .onGloballyPositioned { onSearchBounds(it.boundsInWindow()) },
                 shape = NagiShapes.Pill, color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface) {
-                Row(Modifier.fillMaxWidth().height(dimensions.toolbarHeight).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(NagiIcons.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (compact) strings(R.string.ui_search) else strings(R.string.ui_where_would_you_like_to_go), Modifier.weight(1f).padding(start = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!compact && hardwareKeyboardConnected()) Text("Ctrl L", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box {
+                    if (onDropSearchUrl != null) WebUrlDropTarget(Modifier.matchParentSize(), shape = NagiShapes.Pill, onOpen = onDropSearchUrl)
+                    Row(Modifier.fillMaxWidth().height(dimensions.toolbarHeight).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(NagiIcons.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (compact) strings(R.string.ui_search) else strings(R.string.ui_where_would_you_like_to_go), Modifier.weight(1f).padding(start = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!compact && hardwareKeyboardConnected()) Text("Ctrl L", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             if (hasShortcuts && !phoneShortcuts) Spacer(Modifier.height(if (dimensions.compact) 16.dp else 24.dp))

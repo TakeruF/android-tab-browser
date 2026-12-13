@@ -7,12 +7,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import com.takeruf.nagi.ui.theme.NagiShapes
 import com.takeruf.nagi.R
+import com.takeruf.nagi.ui.components.NagiDialog
+import com.takeruf.nagi.ui.components.NagiConfirmButton
+import com.takeruf.nagi.ui.components.NagiDismissButton
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -67,7 +68,6 @@ import com.takeruf.nagi.ui.components.NagiOverflowMenu
 import com.takeruf.nagi.ui.components.NagiOverflowMenuItem
 import com.takeruf.nagi.ui.components.hapticToggleInput
 import com.takeruf.nagi.ui.components.rememberNagiHaptics
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 import java.util.UUID
 
 internal enum class SettingsCategory(val title: Int) {
@@ -142,20 +142,19 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
     val prefs = state.settings
     var pendingSpacesEnabled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     pendingSpacesEnabled?.let { enabled ->
-        AlertDialog(
+        NagiDialog(
             onDismissRequest = { pendingSpacesEnabled = null },
             modifier = Modifier.testTag("spaces-confirmation"),
-            title = { NagiSystemBars(); Text(strings(if (enabled) R.string.ui_enable_spaces_title else R.string.ui_disable_spaces_title)) },
-            text = { Text(strings(if (enabled) R.string.ui_enable_spaces_message else R.string.ui_disable_spaces_message),
-                Modifier.verticalScroll(rememberScrollState())) },
+            title = { Text(strings(if (enabled) R.string.ui_enable_spaces_title else R.string.ui_disable_spaces_title)) },
+            text = { Text(strings(if (enabled) R.string.ui_enable_spaces_message else R.string.ui_disable_spaces_message)) },
             confirmButton = {
-                TextButton(shape = NagiShapes.Rounded, modifier = Modifier.testTag("confirm-spaces-change"), onClick = {
+                NagiConfirmButton(shape = NagiShapes.Rounded, modifier = Modifier.testTag("confirm-spaces-change"), onClick = {
                     vm.updateSettings { it.copy(spacesEnabled = enabled) }
                     pendingSpacesEnabled = null
                 }) { Text(strings(if (enabled) R.string.ui_enable_spaces else R.string.ui_disable_spaces)) }
             },
             dismissButton = {
-                TextButton(shape = NagiShapes.Rounded, onClick = { pendingSpacesEnabled = null }) { Text(strings(R.string.ui_cancel)) }
+                NagiDismissButton(shape = NagiShapes.Rounded, onClick = { pendingSpacesEnabled = null }) { Text(strings(R.string.ui_cancel)) }
             },
         )
     }
@@ -346,7 +345,8 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
                                         }
                                     }
                                 }
-                                SettingsAction(strings(R.string.ui_new_tab_background), Modifier.testTag("settings-new-tab-background")) { customizingNewTab = true }
+                                if (!com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current)
+                                    SettingsAction(strings(R.string.ui_new_tab_background), Modifier.testTag("settings-new-tab-background")) { customizingNewTab = true }
                                 SettingChoice(strings(R.string.ui_theme), prefs.theme, ThemeMode.entries,
                                     "settings-theme", NagiIcons.Palette, label = { mode -> strings(when (mode) {
                                         ThemeMode.SYSTEM -> R.string.ui_system
@@ -477,14 +477,14 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
             }
         }
     }
-    if (clearSiteData) AlertDialog(onDismissRequest = { clearSiteData = false },
+    if (clearSiteData) NagiDialog(onDismissRequest = { clearSiteData = false },
         title = { Text(strings(R.string.ui_clear_site_data)) },
         text = { Text(strings(R.string.ui_clear_site_data_description)) },
-        confirmButton = { TextButton(onClick = { clearSiteData = false; onClearSiteData() }) { Text(strings(R.string.ui_clear_data)) } },
-        dismissButton = { TextButton(onClick = { clearSiteData = false }) { Text(strings(R.string.ui_cancel)) } })
-    if (clearHistory) AlertDialog(onDismissRequest = { clearHistory = false }, title = { NagiSystemBars(); Text(strings(R.string.ui_clear_browsing_history_199567)) },
-        text = { Text(strings(R.string.ui_this_removes_saved_visits_from_this_device)) }, confirmButton = { TextButton(shape = NagiShapes.Rounded, onClick = { vm.clearHistory(); clearHistory = false }) { Text(strings(R.string.ui_clear_history)) } },
-        dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = { clearHistory = false }) { Text(strings(R.string.ui_cancel)) } })
+        confirmButton = { NagiConfirmButton(onClick = { clearSiteData = false; onClearSiteData() }) { Text(strings(R.string.ui_clear_data)) } },
+        dismissButton = { NagiDismissButton(onClick = { clearSiteData = false }) { Text(strings(R.string.ui_cancel)) } })
+    if (clearHistory) NagiDialog(onDismissRequest = { clearHistory = false }, title = { Text(strings(R.string.ui_clear_browsing_history_199567)) },
+        text = { Text(strings(R.string.ui_this_removes_saved_visits_from_this_device)) }, confirmButton = { NagiConfirmButton(shape = NagiShapes.Rounded, onClick = { vm.clearHistory(); clearHistory = false }) { Text(strings(R.string.ui_clear_history)) } },
+        dismissButton = { NagiDismissButton(shape = NagiShapes.Rounded, onClick = { clearHistory = false }) { Text(strings(R.string.ui_cancel)) } })
 }
 
 @Composable
@@ -782,16 +782,16 @@ private fun SearchEngineEditor(engine: SearchEngine?, engines: List<SearchEngine
     var template by remember { mutableStateOf(engine?.urlTemplate ?: "https://example.com/search?q={query}") }
     var icon by remember { mutableStateOf(engine?.iconUrl ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismissRequest = onDismiss, title = { NagiSystemBars(); Text(if (engine == null) strings(R.string.ui_add_search_engine) else strings(R.string.ui_edit_1_s, strings.engineName(engine, inSettings = true))) },
+    NagiDialog(onDismissRequest = onDismiss, title = { Text(if (engine == null) strings(R.string.ui_add_search_engine) else strings(R.string.ui_edit_1_s, strings.engineName(engine, inSettings = true))) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(name, { name = it }, label = { Text(strings(R.string.ui_name)) }, singleLine = true)
             OutlinedTextField(keyword, { keyword = it }, label = { Text(strings(R.string.ui_keyword)) }, singleLine = true)
             OutlinedTextField(template, { template = it }, label = { Text(strings(R.string.ui_search_url_template)) }, supportingText = { Text(strings(R.string.ui_use_query_where_the_search_text_belongs)) })
             OutlinedTextField(icon, { icon = it }, label = { Text(strings(R.string.ui_icon_url_optional)) }, singleLine = true)
             error?.let { Text(strings.translate(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        } }, confirmButton = { TextButton(shape = NagiShapes.Rounded, onClick = {
+        } }, confirmButton = { NagiConfirmButton(shape = NagiShapes.Rounded, onClick = {
             val value = SearchEngine(engine?.id ?: UUID.randomUUID().toString(), name.trim(), keyword.trim().lowercase(), template.trim(), icon.trim().ifBlank { null })
             error = InputResolver.validateEngine(value) ?: if (engines.any { it.id != value.id && it.keyword == value.keyword }) "That keyword is already in use" else null
             if (error == null) onSave(value)
-        }) { Text(strings(R.string.ui_save)) } }, dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = onDismiss) { Text(strings(R.string.ui_cancel)) } })
+        }) { Text(strings(R.string.ui_save)) } }, dismissButton = { NagiDismissButton(shape = NagiShapes.Rounded, onClick = onDismiss) { Text(strings(R.string.ui_cancel)) } })
 }

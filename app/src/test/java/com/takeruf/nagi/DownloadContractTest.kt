@@ -1,15 +1,18 @@
 package com.takeruf.nagi
 
+import android.Manifest
 import android.app.Application
 import android.app.DownloadManager
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import com.takeruf.nagi.browser.downloads.DownloadService
+import com.takeruf.nagi.browser.downloads.PendingFolderDownloads
 import com.takeruf.nagi.browser.engine.DownloadResult
 import com.takeruf.nagi.browser.engine.DownloadRequest
 import com.takeruf.nagi.browser.engine.NativeBrowserHost
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Before
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -22,16 +25,22 @@ import org.robolectric.annotation.Config
 class DownloadContractTest {
     private val request = DownloadRequest("https://example.com/export", "Nagi QA", null, "text/csv", "session=fixture", "export.csv")
 
+    @Before fun allowCompletionNotifications() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     @Test fun httpDownloadKeepsSystemProgressAndAuthentication() {
         val context = RuntimeEnvironment.getApplication()
         val manager = context.getSystemService(DownloadManager::class.java)
         val id = DownloadService(context).enqueue(request)
         val queued = shadowOf(shadowOf(manager).getRequest(id))
-        assertEquals(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED, queued.notificationVisibility)
+        assertEquals(DownloadManager.Request.VISIBILITY_VISIBLE, queued.notificationVisibility)
         assertTrue(queued.description.isNullOrEmpty())
         assertEquals("export.csv", queued.title)
         assertTrue(queued.requestHeaders.any { it.first == "Cookie" && it.second == "session=fixture" })
         assertTrue(queued.requestHeaders.any { it.first == "User-Agent" && it.second == "Nagi QA" })
+        assertEquals(PendingFolderDownloads.Job(null, "export.csv", "text/csv"),
+            PendingFolderDownloads.take(context, id))
     }
 
     @Test @Config(sdk = [35]) fun acceptedCallbackWaitsForConfirmationAndCancellationDoesNotEnqueue() {

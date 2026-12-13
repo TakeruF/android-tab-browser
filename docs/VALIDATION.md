@@ -1,5 +1,394 @@
 # Validation
 
+## Nagi 1.7.3 release candidate integration (2026-12-13, local)
+
+The candidate integrates the current development fixes and planned 1.7.3
+private-browsing work from `fix/commandbar-link-actions-173` onto origin/main
+`5ee2d1d`. Published address-context suggestion order and equal-height geometry
+are retained; Copy uses a chain-link icon immediately before Share. The source
+checkout's 122 original dirty paths remain byte-identical. Unrelated attachment
+cleanup and the obsolete local 1.7.2 draft notes were not replayed.
+
+JDK17 / SDK36, included Wrapper, `-PnagiSideBySide=true`, no parallel Gradle:
+
+- Full Play Debug JVM suite: **376 passed**, zero failures/errors/skips.
+- Play Debug app/test assembly and final Debug/Release lint pass, with 0 errors
+  and 97/96 warnings. The previously failing ordinary-HTTP host test now checks
+  the current completion-notification contract: wait for permission, still
+  enqueue after denial, and do not request again when already granted.
+- Fresh dedicated API36 `Nagi_173_Release_QA` / `emulator-5588`, WebView
+  133.0.6943.137: **61 final selected UI executions pass**, no failures/skips.
+  Groups are settings/editors 13, link drops 9, dark wide Split website dialogs
+  and leave paths 11, private isolation/cache/UI plus images 14, light phone
+  website/leave paths 12, actual secure private Activity 1, and completion
+  notification viewer/default/no-viewer states 1 (four handler states).
+- Two extra focused prompt repetitions and two final visual cases pass
+  (**65 successful final executions** in total). The final visual cases cover
+  wide dark Split prompt/IME layout and localized phone/wide private previews,
+  including rendered Favorite-label contrast in both normal theme choices.
+- The private preview fixture now supplies the same Surface/content color as
+  NagiApp. Its earlier Box-only preview did not inherit the application's
+  foreground color. This changes the preview harness, not production colors;
+  real private windows retain FLAG_SECURE throughout the actual Activity check.
+
+Early selection included the compact-only Home control at a wide viewport;
+wide coverage now excludes that control and phone coverage still exercises it.
+A prompt repetition initially timed out when the harness touched the underlying
+WebView during native dialog/IME dismissal. It now waits for the old dialog to
+close, lets native layout settle, and checks the next prompt's default before
+cancelling. Both failures and the final runs are retained separately.
+
+Phone/editor, private-preview and wide dark Split prompt screenshots were
+visually inspected. Private cache checks verify no fetch/index publication or
+normal file mutation; cookie/storage and independent Favorite changes are
+checked separately. No physical device, live Luma site, completed credential
+provider login or 16KB-page runtime is established by these checks. Signed
+artifact/update and Play submission evidence is recorded separately in
+[1.7.3 verification](RELEASE_1.7.3_VERIFICATION.md).
+
+Compact logs and screenshots: ignored `artifacts/1.7.3-20261213/`, especially
+`integrated-checks-summary.json`, `ui-results.json`, `ui-prompt-focused-*.log`
+and `ui-visual-final.log`.
+
+## Shared app and website dialogs (2026-12-12, local)
+
+WebView `alert`/`confirm`/`prompt` now use `NagiDialog` and the shared
+`BrowserNoticeCard`. The remaining 12 Play app settings/editor dialog sites
+(plus the disabled historical APK-updater site) use the same layout. The
+scrollable body keeps outlined Cancel / filled primary actions reachable above
+the keyboard. No application `AlertDialog` calls remain. Android/provider-owned
+permissions, file/photo/folder pickers and share surfaces retain their own UI.
+
+JDK 17 / SDK 36, current dirty workspace with `-PnagiSideBySide=true`:
+
+- Play Debug app/test APK assembly passed. Debug and Release lint completed
+  with 0 errors, 97 Debug warnings and 96 Release warnings.
+- Whole Play Debug JVM run: 367 cases, 366 passed, 1 failed, 0 skipped. Both
+  new `ScriptDialogHostTest` cases passed: request/default preservation,
+  queued/single-use replies, empty input versus cancellation, withdrawal,
+  disposal and stale callbacks.
+- The remaining JVM failure is the unchanged
+  `BrowserActionsHostTest.ordinaryHttpDownloadsKeepDownloadManagerNotificationsWithoutAnAppPrompt`.
+  It expects immediate acceptance with notification permission denied; the
+  existing dirty download implementation requests permission and waits.
+  This task does not change that behavior/test.
+- All 31 final selected instrumentation executions passed, with no failures
+  or skips: 13 settings/editor cases (Favorites, new-tab backgrounds, download
+  location, phone shortcut management, Space/color preview/cancel, Lucide,
+  Spaces confirmation and site-data clearing), six website-dialog cases at
+  tablet 2560x1600/dark Split, and 12 phone 822x1640/light cases covering the
+  six website-dialog and six existing page-leave paths. Final logs are
+  `nagi-dialog-settings-verified.log`, `nagi-dialog-web-tablet-verified.log`
+  and `nagi-dialog-web-phone-verified.log` under ignored `artifacts/`.
+
+The dedicated API-36 `Nagi_Sidebar_QA_20261208` / `emulator-5588` uses WebView
+133.0.6943.137. Real local-fixture WebViews check that scripts wait for a reply,
+confirmation does not request the destination before OK, prompt defaults and
+Unicode/spaces survive exactly, accepted empty input differs from null,
+sequential dialogs have fresh input, tab closure withdraws the prompt and the
+Split peer/source draft survive. Keyboard submission uses the Compose IME Done
+action; physical CJK IME composition is not established by that test.
+
+Initial harness failures were corrected: compare EditableText separately from
+its field label, inspect the JS prompt result instead of whitespace-normalized
+HTML titles, await the ready browser before sending a settings shortcut after
+resize/theme changes, await persisted background-mode changes, and check the
+custom-color tile's current accessible description rather than its former text
+label. Wide-only checks must start at a wide viewport. The early shortcut race
+occurred before NavHost setup; the harness now waits for browser content and
+idle, without changing production startup behavior.
+
+Compact logs and screenshots are retained under ignored `artifacts/script-dialog-*`
+and `artifacts/nagi-dialog-*`. Phone keyboard/dark Favorite and tablet/light
+background-editor screenshots were visually inspected, along with website
+dialogs at phone/light and tablet/dark Split widths. No physical-device/live
+provider test, release build, version bump, commit, push or Play upload was run.
+The dedicated QA emulator's size override was restored to 822x1640 before shutdown.
+
+## Unsaved-page leave confirmation (2026-12-12, local)
+
+WebView beforeunload confirmation now uses Nagi's common notice card, the source
+page origin and five new strings in all six locales. Stay, Back and outside
+dismissal cancel native navigation. Explicit URL/Home presentation and Room
+metadata wait for native page-start; predictive/trackpad previews reset during
+the pending choice. Replies are single-use and are withdrawn/cancelled when the
+engine/host is disposed. Host disposal is idempotent.
+
+JDK 17 / SDK 36, current dirty workspace with `-PnagiSideBySide=true`:
+
+- Play Debug app/test APK assembly and Debug/Release lint passed. Lint reported
+  0 errors, 97 Debug warnings and 96 Release warnings.
+- Final whole Play Debug JVM run: 365 cases, 364 passed, 1 failed, 0 skipped.
+  Both new `PageLeaveHostTest` cases passed (queued/single-use decisions,
+  withdrawal, disposal and stale responses).
+- The remaining failure is the existing
+  `BrowserActionsHostTest.ordinaryHttpDownloadsKeepDownloadManagerNotificationsWithoutAnAppPrompt`:
+  it expects immediate acceptance with notification permission denied, while the
+  existing working-tree download path requests that permission and waits for its
+  result. That download behavior/test was not changed by this task.
+- Dedicated API-36 `Nagi_Sidebar_QA_20261208` / `emulator-5588`, WebView
+  133.0.6943.137: all 26 final selected instrumentation executions passed, with
+  no failures/skips. Phone 822x1640/light ran six leave paths: site link, address
+  entry, Home, predictive Back, trackpad Back and reload. Tablet 2560x1600/dark
+  Split ran five leave paths plus 15 existing reload, history-preview,
+  predictive/trackpad and link-drop regressions.
+- Checks cover the visible source/Room URL while waiting, no destination GET
+  before confirmation, retained live Japanese draft/token on Stay, correct
+  source-origin display, unchanged Split peer, and navigation/reload only after
+  Leave. Phone/light and tablet/dark Split screenshots were visually inspected.
+
+Early test assertions incorrectly treated native getUrl/history values as
+committed documents; those getters can expose the pending target. Final checks
+use Room, source visibility/translation, request counts and the actual DOM after
+Stay. Initial repeated-dispose testing exposed a host cleanup crash; the guard
+above fixes it. Compact evidence is under ignored `artifacts/page-leave-*`.
+No physical-device or live Luma test, release build, version bump, commit, push
+or Play upload was performed. The QA size override was restored to 822x1640.
+
+## Link drop destinations (2026-12-11, local)
+
+Dragged HTTP(S) links now fill the receiving address editor or new-tab search
+editor, with a caret at the end and no navigation before explicit confirmation.
+The + controls (phone top/bottom layouts, tab sheet, expanded/collapsed sidebar)
+and the space below the sidebar tab list open a new tab. A drop on an already
+blank page's background opens the receiving tab. Image long-press menus remain.
+Settings descriptions and user guidance were updated together in six locales.
+
+JDK 17 / SDK 36, side-by-side Play Debug: both APK assemblies, the two focused
+`WebUrlDropTest` JVM cases and `lintPlayDebug` passed (0 errors / 97 warnings).
+Dedicated API-36 `Nagi_Sidebar_QA_20261208` / `emulator-5588`, WebView
+133.0.6943.137: all 18 final instrumentation executions passed with no failures
+or skips. Results are recorded in ignored
+`artifacts/link-drop-final-*-checked.log` plus `link-drop-final-collapsed.log`.
+Phone 822x1640 exercises top/bottom bars; tablet 2560x1600 exercises Split,
+light/dark themes, sidebar targets and the collapsed + control. Checks use real
+WebView touch drags, verify zero destination GETs before editor confirmation,
+append a URL fragment at the caret before Enter, preserve the source's live
+Japanese draft and Split pair, insert the URL into a website input, and verify
+cancellation. Existing tab reorder/pin/unpin and image-save menu cases also ran.
+Phone and wide Split editor screenshots were visually inspected.
+
+An initial test compile lacked the experimental key-input opt-in; it was fixed.
+The first cancellation test used Back instead of cancelling the actual drag;
+it now injects ACTION_CANCEL. Initial Split tests incorrectly converted CSS
+positions using layout viewport width after resize, long-pressing outside the
+link and receiving a native text-only payload. Native WebView scale fixes the
+input coordinates. Temporary diagnostic logging was removed before the final
+build. Full JVM/instrumentation suites, Release lint, physical devices and
+third-party app drop destinations were not checked. No version bump, commit,
+push, release or Play upload was performed. QA screen size was restored.
+
+
+## Image long-press actions (2026-12-11, local)
+
+HTTP(S) images and linked images retain Nagi's image action menu even with
+native page dragging enabled. Ordinary links retain the existing drag setting.
+The setting label/description now reflects link dragging in all six locales.
+
+JDK 17 / SDK 36: Play Debug and instrumentation APK assembly passed with
+`-PnagiSideBySide=true`; `lintPlayDebug` passed with 0 errors / 97 warnings.
+On dedicated API-36 `Nagi_Sidebar_QA_20261208` / `emulator-5588`, WebView
+133.0.6943.137, the final six selected cases passed in the 822x1640 phone
+configuration: three image/linked-image engine cases, the existing link/image
+action case, and two actual menu-to-save-confirmation UI cases. The same two UI
+cases also passed at 2560x1600 with dark theme and Split enabled. Screenshots
+were visually inspected; save cancellation preserves the live Japanese draft,
+active tab and saved Split pair. Engine checks cover image URL copy, new-tab
+handoff and the cookie-bearing download request, not completed file storage.
+
+Initial engine-test runs timed out before the menu appeared (two new cases,
+then one existing link case). Waiting for WebView visual readiness before
+input fixed the test harness; the final six-case run has no failures or skips.
+Logs/screenshots are under ignored `artifacts/image-long-press*` and
+`artifacts/image-menu-*`. The QA screen override was restored to 822x1640.
+No JVM/full instrumentation suite, Release lint, physical-device or live-site
+check was run for this change. No release/upload or version bump was performed.
+
+## Completed download notification taps (2026-12-09, local)
+
+HTTP downloads now retain DownloadManager progress and use Nagi's completion
+notice. Generated downloads pass the saved URI through the host/progress contract.
+All successful notices open through the same private Activity and read-only content
+URI grant. Legacy API 26–28 generated files use a Downloads-scoped FileProvider.
+
+- Focused Play Debug unit tests: **29 passed**, covering download contracts,
+  notifications, folders, localization and `OpenDownloadActivityTest` (API 26/35
+  for notification/opening tests). Coverage includes distinct targets for equal
+  filenames, MIME fallback, readable FileProvider output and missing/denied viewers.
+- Play Debug and Release lint: **0 errors, 96 warnings each**. Play Debug and
+  instrumentation APK assembly passed. The full unit/instrumentation suites did
+  not run.
+- Dedicated `Nagi_Notification_QA_20261209`, `emulator-5586`, API 36, 1080×2400
+  pixels at 420dpi (411×914dp): `DownloadNotificationTapTest` passed its final
+  four-state test. Real notification taps showed the cannot-open Toast with no
+  viewer, opened a sole viewer directly, displayed both candidates without a
+  default, and opened the chosen default directly with both viewers still enabled.
+  Both successful opening paths read the original fixture bytes in the test APK.
+- Separately, both selected `DownloadUiTest` cases passed: ordinary HTTP progress,
+  saved bytes and Nagi completion notice; and page-generated progress/completion
+  with the source draft retained. HTTP used ordinary DownloadManager scheduling,
+  without forced jobs or provider/network configuration changes.
+
+Earlier instrumentation attempts failed on test-viewer setup and SystemUI text
+queries/notification expansion timing. Test-only Java viewer controls and explicit
+animation/tap-consumption waits resolved these; the final four-state run passed.
+The viewer/control activities exist only in the instrumentation APK.
+
+Local/installed development APK SHA-256 both equal
+`373c74f5d8eb721153e67b139a67cbdc6c52289d1515f5c5b4b23bb4a3a2b9ab`.
+Logs, screenshots and APK identity evidence are under ignored
+`artifacts/notification-tap-20261209/`. These checks cover the local working tree
+with existing pending changes. No physical-device, API 26–28 runtime, real SAF
+provider tap, wide-window/Split/theme matrix, signed-release or Play publication
+check ran. Existing pre-change notifications retain their original tap action.
+
+## One-way private Favorites and cached icons (2026-12-08, planned for 1.7.3)
+
+New private sessions copy the normal Favorites into their own in-memory Room
+database, preserving IDs, order, labels, URLs and icon references. Empty lists
+remain empty. Session edits/additions/removals stay local; a later new session
+reads fresh normal defaults. Phone private home now shows these copies below
+search. Normal browsing/search history, tabs, ordinary Bookmarks and login
+storage are not imported.
+
+Private Favicon rendering uses managed saved PNG/index data through a lookup
+that neither publishes missing origins nor writes/touches/prunes the normal
+cache or fetches remote paths. It prefers the matching theme and can reuse a
+light-only image with a contrast backing on the private dark surface. Normal
+cache updates may refresh the view; private page icon discoveries still cannot
+write to that cache. Normal-mode theme selection and recovery are unchanged.
+
+JDK 17 passed 36 focused JVM tests (FaviconDiskCacheTest 7,
+WorkspaceRepositoryTest 29), Debug/test APK assembly and Play Debug lint
+(0 errors, 98 warnings), with `-PnagiSideBySide=true --no-parallel`.
+`git diff --check` passed. On dedicated API-36 `Nagi_Sidebar_QA_20261208` /
+`emulator-5588`, all 12 selected instrumentation cases passed together:
+
+- Seven FaviconThemeCacheTest cases, including read-only reuse, exact rendered
+  image colors, opposite-theme reuse, normal-cache updates, no private-origin
+  publication, identical normal cache bytes/mtime and zero fixture requests.
+  Existing refresh/first-frame/theme/cache concurrency regressions also passed.
+- Three PrivacyReaderEngineTest cases: real AppContainer default copying with
+  private edits/removal/addition leaving normal bookmarks unchanged, new-session
+  refresh, private history/favicon exclusion and actual WebView cookie/storage
+  isolation and cleanup without clearing normal data.
+- The actual wrapped private Command Bar kept an uncached origin unrequested
+  and unpublished. The phone start-page preview passed Favorite activation,
+  responsive/large-text/six-language scrolling and readable-title checks.
+
+An additional real PrivateActivity phone case passed at 411dp: secure flag,
+toolbar position, focused empty search, dismissal and return to normal mode.
+QA size was restored. These are selected fixture/emulator results, not full
+JVM/instrumentation suites, physical-device, arbitrary-live-site or Play proof.
+Release lint and the full task-removal suite were not rerun. No version bump,
+tag, upload, review submission or publication was performed. Logs remain in
+ignored `artifacts/` in the isolated development worktree.
+
+## Sidebar icon alignment and private header follow-up (2026-12-08)
+
+All collapsed-rail controls and tab tiles now share its horizontal center in
+standard and compact density. The full-width private-mode bar is removed;
+the sidebar's Nagi label becomes a hat-and-glasses menu button, also available
+in the private rail and phone tab sheet. Close private browsing is available
+from that identity menu and the page menu. The phone's existing menu button
+uses the private symbol without adding another toolbar row. Secure-window,
+profile ownership and task lifetime code were not changed.
+
+JDK 17 Debug/test APK assembly and Play Debug lint passed with
+`-PnagiSideBySide=true --no-parallel` (0 errors, 98 warnings), as did
+`git diff --check`. A dedicated temporary API-36 `Nagi_Sidebar_QA_20261208`
+AVD was created because the previous QA AVD/worktree were no longer present;
+existing account-bearing AVDs and the original dirty checkout were preserved.
+Final selected QA results on `emulator-5588`:
+
+- Both existing collapsed-sidebar touch/compact and mouse/standard Split drag
+  cases passed, preserving insertion/Split destinations, saved pairs and live
+  page drafts. The new alignment case passed all four light/dark and standard/
+  compact combinations, comparing the real center coordinates of expand,
+  search, new-tab, all three tab tiles, Space, History and Settings to the rail
+  center with one-pixel tolerance. The four screenshots were inspected.
+- The real private Activity case passed at tablet width and again at 411dp:
+  no separate private bar or Nagi label, exactly the normal toolbar position,
+  a focused empty search editor, secure-window flag, and return to the normal
+  browser. The wide run closed through the identity menu; phone used the page
+  menu. This proves those selected flows, not the full task-lifetime suite.
+- The updated empty start-page preview case passed its responsive, localized
+  large-text and rendered-title checks after removing the obsolete bar.
+
+The initial five-case batch passed three and failed two new harness checks:
+semantics lookup nested inside runOnIdle, and an inactive seed tab chosen for
+private geometry. Lookup is now outside Main while bounds are read together
+on Main; private geometry uses the selected Space's active tab. Both corrected
+checks passed together, followed by the phone pass. No product assertion was
+relaxed. Logs/screenshots remain in ignored `artifacts/` in the isolated worktree.
+
+The delivered side-by-side Nagi Test APK retains 1.7.2/code 31 and includes the
+planned 1.7.3 changes. Its installed/file SHA-256 was compared before handoff.
+Full JVM/connected suites, Release lint, physical devices and the full private
+task-removal test were not rerun. No release/tag/upload/publication was performed.
+
+## Private-browsing visual redesign (2026-12-07, planned for 1.7.3)
+
+Private browsing now has a fixed charcoal frame/sidebar, a hat-and-glasses
+session marker, and a dedicated scrollable start page with search and privacy
+explanations. Groups use two columns at pane widths of at least 600dp and stack
+below that. Normal theme, Space colors, saved backgrounds, private profile/data
+ownership and task lifetime are unchanged in storage. Only private background
+customization is hidden; the normal editor remains available.
+
+JDK 17 Debug/test APK assembly and Play Debug lint passed with
+`-PnagiSideBySide=true --no-parallel` (0 lint errors, 98 warnings).
+Nine added strings were checked in all six locales. `git diff --check` passed.
+On dedicated API-36 `emulator-5588`, final selected results are:
+
+- `PrivateStartPageUiTest`: passed 1000dp/light-setting, 360dp/dark-setting and
+  480dp narrow-pane previews, stacked/two-column geometry, readable rendered
+  title pixels, search/close callbacks and scrolling with all six locales at
+  1.5 font scale. Japanese wide/phone, Chinese narrow-pane and large-text
+  screenshots were visually inspected. These are empty composable previews,
+  not screenshots of a live private session or actual Split panes.
+- `PrivacyReaderUiTest#privateModeOpensWithSecureWindowAndClosesBackToNormal`:
+  passed on the real wide private Activity, including the new start page,
+  focused empty search editor, dismissal, secure-window flag and return to the
+  normal browser without that flag. No secure-window protection was disabled
+  for the previews. The QA size override was restored afterward.
+
+The initial preview caught headings inheriting a black content color; they now
+use the private on-surface color, with a rendered-pixel assertion. An initial
+lint failure in the preview test was corrected to use LocalConfiguration.
+The first combined final run passed the preview and failed a new empty-editor
+assertion because text semantics included its placeholder. Checking EditableText
+instead corrected that harness assertion; the actual private case then passed.
+Failed attempts and final logs/screenshots remain under ignored `artifacts/` in
+the dedicated development worktree.
+
+Full JVM/instrumentation suites, Release lint, full private task-removal/profile
+regressions, physical devices and store builds were not rerun for this visual
+change. Version metadata remains 1.7.2/code 31. No tag, release draft, upload,
+review submission or publication was performed.
+
+## Command Bar link icon and action order (2026-12-06, planned for 1.7.3)
+
+The initial current-page suggestion uses a chain-link Copy icon, followed by
+Share at the far right. The temporary copied check mark, accessible labels,
+native callbacks and existing row sizing remain intact.
+
+From the selected latest-main source, JDK 17 Debug/test APK assembly and
+Play Debug lint passed with `-PnagiSideBySide=true --no-parallel`; lint reports
+0 errors and 98 warnings. `git diff --check` passed. On dedicated API-36
+`emulator-5588`, all three selected `CommandBarPageActionsUiTest` cases passed:
+`phoneAddressActionsCopyShareAndPreserveLivePage`,
+`bottomAddressUsesSameActionsOnDarkPhone`, and
+`splitRightAddressCopiesThatPaneInWideDarkWindow`. Phone light/dark and wide
+Split dark screenshots were inspected. The fixtures check the clipboard URL,
+intercepted chooser payload and retained source WebView/draft. External chooser
+interaction, physical devices, full JVM/instrumentation suites and Release lint
+were not run for this display-only change. Logs and screenshots are in ignored
+`artifacts/` in the dedicated development worktree.
+
+This is planned 1.7.3 content, not a released artifact. Version metadata stays
+at 1.7.2/code 31; no tag, release draft, Play upload or publication was performed.
+
 ## Equal suggestion-row heights (2026-12-06, local development)
 
 The user's screenshot identified uneven current-URL, visit and recent-search

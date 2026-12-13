@@ -30,6 +30,13 @@ pane's field edits that pane's URL; keyboard and sidebar entry use the focused
 pane. Outside browsing the dropdown falls back to the safe top edge. The input
 stays in place when results become empty. Dialog-window animation is disabled.
 
+Dropping a dragged HTTP(S) link onto a resting address field or new-tab search
+field opens the corresponding pane's editor with that URL and the caret at the
+end. It waits for Enter/the keyboard's Go action or a suggestion tap; dropping
+alone neither navigates nor records a search. Split retains the source pane and
+its live draft. A drop on + opens a new tab immediately; a drop on the blank-page
+background opens the URL in that already blank tab.
+
 Suggestion density follows Settings → Appearance → Compact interface: Always
 off, With a physical keyboard (AUTO, the default), or Always on. Compact rows
 share a 48 dp minimum; standard phone rows share 60 dp and wide-window rows
@@ -45,15 +52,17 @@ does not reload, resize or recreate the background WebView.
 Suggestions show their icon and title, with URLs below open tabs and history
 entries. Open tabs use the same theme-aware site favicon as the sidebar; new tabs
 use the home icon, and unavailable favicons use the shared globe fallback.
-Private-mode suggestions keep the globe without consulting the normal favicon
-store or fetching icons, including inside the dialog's wrapped context.
+Private-mode suggestions can show saved normal-mode icons through a read-only
+local lookup, including inside the dialog's wrapped context. They never fetch
+missing icons or write private origins into the normal cache; missing entries
+keep the globe.
 Category headings, engine keywords, trailing hints and the bottom
 keyboard guide are omitted. The close control uses an accessible X icon on
 both compact and wide windows; Escape and keyboard navigation still work.
 
-Tapping an open HTTP(S) page's address field also shows Share link and Copy link
-at the right of its initial Open suggestion, in that order. They act on the
-displayed page URL through the native host without navigating or dismissing
+Tapping an open HTTP(S) page's address field also shows Copy link (chain icon)
+and Share link at the right of its initial Open suggestion, from left to right.
+They act on the displayed page URL through the native host without navigating or dismissing
 the editor. Copy briefly shows a check mark. Typing, pasting or IME composition
 hides both actions for that editing session, including after restoring the
 original text. Selection-only changes keep them available. New-tab/home search,

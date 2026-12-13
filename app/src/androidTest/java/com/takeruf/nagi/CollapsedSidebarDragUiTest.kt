@@ -110,6 +110,25 @@ class CollapsedSidebarDragUiTest {
         }
         bitmap.recycle()
     }
+    @Test fun railActionsAndTabsShareOneHorizontalCenter() {
+        for (mode in listOf(CompactUiMode.OFF, CompactUiMode.ON)) for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            runBlocking { container.settings.update { it.copy(sidebarCollapsed = true, compactUiMode = mode, theme = theme) } }
+            compose.waitForIdle()
+            val labels = listOf(R.string.ui_expand_sidebar, R.string.ui_search_or_enter_url,
+                R.string.ui_new_tab, R.string.ui_history, R.string.ui_settings).map { compose.activity.getString(it) }
+            val controls = labels.map { label ->
+                compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("sidebar")))
+            } + listOf(compose.onNodeWithTag("collapsed-space-switcher"), tile(alpha), tile(beta), tile(gamma))
+            controls.forEach { it.assertIsDisplayed() }
+            val sidebar = compose.onNodeWithTag("sidebar").fetchSemanticsNode()
+            val nodes = controls.map { it.fetchSemanticsNode() }
+            val centers = compose.runOnIdle { sidebar.boundsInWindow.center.x to nodes.map { it.boundsInWindow.center.x } }
+            centers.second.forEach { center -> assertEquals("All rail controls share its center in $mode / $theme",
+                centers.first, center, 1f) }
+            capture("aligned-${mode.name.lowercase()}-${theme.name.lowercase()}")
+        }
+    }
+
     @Test fun touchCompactRailCreatesAndReplacesSplitAndPreservesPairs() = exercise(CompactUiMode.ON, false)
     @Test fun mouseStandardRailCreatesAndReplacesSplitAndPreservesPairs() = exercise(CompactUiMode.OFF, true)
     private fun exercise(mode: CompactUiMode, mouse: Boolean) {

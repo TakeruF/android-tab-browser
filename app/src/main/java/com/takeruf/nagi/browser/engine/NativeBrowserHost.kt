@@ -26,6 +26,8 @@ class DownloadConfirmation(val name: String, val source: String, val size: Long?
 class SitePermissionPrompt(val origin: String, val permissions: Set<SitePermission>)
 
 class BrowserActionPrompt(val title: String, val actions: List<PageContextAction>, internal val dismissed: () -> Unit)
+class PageLeavePrompt(val origin: String, internal val reply: (Boolean) -> Unit)
+class ScriptDialogPrompt(val request: ScriptDialogRequest, internal val reply: (String?) -> Unit)
 
 class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, FullscreenHost {
     var blockExternalApps: () -> Boolean = { false }
@@ -41,6 +43,34 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
         request.launch()
     }
     private val strings = NagiStrings(activity)
+    private val pendingScriptDialogs = MutableStateFlow<List<ScriptDialogPrompt>>(emptyList())
+    val scriptDialogPrompts = pendingScriptDialogs.asStateFlow()
+    override fun showScriptDialog(request: ScriptDialogRequest, result: (String?) -> Unit) {
+        if (disposed) result(null)
+        else pendingScriptDialogs.value = pendingScriptDialogs.value + ScriptDialogPrompt(request, result)
+    }
+    override fun cancelScriptDialog(result: (String?) -> Unit) {
+        pendingScriptDialogs.value = pendingScriptDialogs.value.filterNot { it.reply === result }
+    }
+    fun resolveScriptDialog(prompt: ScriptDialogPrompt, value: String?) {
+        if (prompt !in pendingScriptDialogs.value) return
+        pendingScriptDialogs.value = pendingScriptDialogs.value - prompt
+        prompt.reply(if (disposed) null else value)
+    }
+    private val pendingPageLeaves = MutableStateFlow<List<PageLeavePrompt>>(emptyList())
+    val pageLeavePrompts = pendingPageLeaves.asStateFlow()
+    override fun confirmPageLeave(origin: String, result: (Boolean) -> Unit) {
+        if (disposed) result(false)
+        else pendingPageLeaves.value = pendingPageLeaves.value + PageLeavePrompt(origin, result)
+    }
+    override fun cancelPageLeave(result: (Boolean) -> Unit) {
+        pendingPageLeaves.value = pendingPageLeaves.value.filterNot { it.reply === result }
+    }
+    fun resolvePageLeave(prompt: PageLeavePrompt, leave: Boolean) {
+        if (prompt !in pendingPageLeaves.value) return
+        pendingPageLeaves.value = pendingPageLeaves.value - prompt
+        prompt.reply(leave && !disposed)
+    }
     private var fileResult: ((List<String>?) -> Unit)? = null
     private var permissionResult: ((Set<SitePermission>) -> Unit)? = null
     private var requestedPermissions = emptySet<SitePermission>()
@@ -231,9 +261,7 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
                     finish(DownloadResult.FAILED)
                 }
             }
-            // Ordinary HTTP notifications belong to DownloadManager. A chosen
-            // SAF folder instead uses Nagi's own completion/failure notification.
-            if (downloads.usesChosenFolder()) withDownloadNotifications(::enqueue) else enqueue()
+            withDownloadNotifications(::enqueue)
         }
     }
     override fun confirmGeneratedDownload(request: GeneratedDownload, result: (Boolean) -> Unit) {
@@ -263,18 +291,17 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
     }
     override fun trackGeneratedDownload(request: GeneratedDownload): DownloadProgress = downloadNotifications.start(request)
     override fun saveGeneratedDownload(request: GeneratedDownload, file: File) = saveGeneratedDownload(request, file) {}
-    override fun saveGeneratedDownload(request: GeneratedDownload, file: File, result: (Boolean) -> Unit) {
-        if (disposed) { file.delete(); result(false); return }
+    override fun saveGeneratedDownload(request: GeneratedDownload, file: File, result: (Uri?) -> Unit) {
+        if (disposed) { file.delete(); result(null); return }
         scope.launch {
             try {
-                val folder = withContext(Dispatchers.IO) {
-                    downloads.saveGenerated(request, file)
-                    downloads.destinationName()
+                val (uri, folder) = withContext(Dispatchers.IO) {
+                    downloads.saveGenerated(request, file) to downloads.destinationName()
                 }
                 showMessage(folder?.let { strings(R.string.ui_download_saved_to_1_s, it) } ?: strings(R.string.ui_download_saved))
-                result(true)
+                result(uri)
             } catch (error: Exception) {
-                result(false)
+                result(null)
                 if (error is CancellationException) throw error
                 showMessage(strings(R.string.ui_download_failed_1_s, error.message.orEmpty()))
             } finally { file.delete() }
@@ -336,7 +363,14 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
         video.updateInline(view, tabId, playback, prepare, restore, control)
     override fun removeInlineVideo(tabId: String) = video.removeInline(tabId)
     fun dispose() {
+        if (disposed) return
         disposed = true
+        val scripts = pendingScriptDialogs.value
+        pendingScriptDialogs.value = emptyList()
+        scripts.forEach { it.reply(null) }
+        val pageLeaves = pendingPageLeaves.value
+        pendingPageLeaves.value = emptyList()
+        pageLeaves.forEach { it.reply(false) }
         notificationPermissionResults.clear()
         blockedExternalApp.value = null
         finishPermission(emptySet())
