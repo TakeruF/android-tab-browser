@@ -140,3 +140,33 @@ harness mixed up the software- and hardware-keyboard visibility fields; its
 corrected final runs passed. Evidence is retained under ignored
 `artifacts/menu-density-20261119/`. The full instrumentation suite, Release lint,
 Split-specific menu scenarios and physical-device attachment were not rerun.
+
+
+## Unsaved-page confirmation
+
+Page-leave (`beforeunload`) confirmation uses the shared rounded notice card and
+Space/theme colors, with a localized title, the source document origin, an
+unsaved-changes notice, and Stay / Leave actions. Back and outside dismissal stay
+on the page. The live source and its draft remain visible behind the dialog;
+history previews do not cover it while the response is pending. Ordinary site
+JavaScript alert/confirm/prompt dialogs now use the same card styling, with a
+plain site message and requesting origin. Alert has one full-width OK action;
+confirm/prompt use outlined Cancel and filled OK actions. Prompt adds a labeled
+text field, focuses it on opening and preserves its default value and CJK input.
+
+## Shared confirmation and editor dialogs
+
+`NagiDialog` uses `BrowserNoticeCard` for the same Space/theme surface, rounded
+corners and title style as browser notices. Cancel is outlined and the main
+action is filled, with equal widths and at least 48dp touch height. Single-action
+dialogs use the full width. The body scrolls independently of the actions in
+short windows or while the keyboard is open.
+
+This presentation covers Space create/edit/delete, Favorites editing and phone
+shortcut management, new-tab backgrounds, custom theme colors, Lucide codes,
+search-engine editing, Spaces enable/disable, history/site-data clearing and
+download-location choices. The historical APK-updater dialog uses it too; that
+updater remains disabled in the Play flavor. Existing validation, save/cancel
+callbacks and persistence are retained. All app `AlertDialog` call sites have
+been replaced. Android-owned permission, file/photo/folder, share and provider
+surfaces remain owned by their respective system/provider.

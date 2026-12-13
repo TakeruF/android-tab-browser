@@ -44,7 +44,10 @@ budget. Reloaded, evicted or
 resized entries can still require the fallback described below.
 The original WebView remains live throughout a cancelled gesture. After commit,
 the image covers it until native visual commit, with a 1.5-second fallback for
-failed/provider-incomplete loads. A real history entry pointing to `about:blank`
+failed/provider-incomplete loads. If WebView asks for unsaved-page leave
+confirmation, both predictive and trackpad previews reset immediately and the
+live source returns to its original position. Stay/Back retains that document
+and draft; only Leave resumes native traversal. A real history entry pointing to `about:blank`
 can return to the new-tab UI; stale blank callbacks during HTTP loading remain
 ignored.
 

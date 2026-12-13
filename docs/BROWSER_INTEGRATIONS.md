@@ -143,7 +143,7 @@ launchers, WebView resource grants and the native host's app-owned dialogs.
 | Camera capture | `CAMERA` is declared and requested at runtime. HTTPS WebRTC grants only requested camera resources after site consent. Photo uploads use the system camera and an app-owned output URI. Camera hardware remains optional. |
 | Microphone | `RECORD_AUDIO` is declared/requested; `MODIFY_AUDIO_SETTINGS` now supplies the missing normal permission used by Chromium's communication audio input path. No foreground recording service is introduced. |
 | Location | Coarse and fine permissions are declared and requested together. An approximate/coarse grant is accepted. HTTPS site consent is separate, and hiding the native request withdraws the corresponding prompt. Background location is not requested. |
-| Notifications | `POST_NOTIFICATIONS` is declared. Nagi requests it after acceptance of a generated download or an HTTP download into a writable chosen folder, whose final result is posted by Nagi. Denial does not prevent saving. Ordinary HTTP downloads retain DownloadManager's notification path. |
+| Notifications | `POST_NOTIFICATIONS` is declared. Nagi requests it after acceptance of an HTTP or generated download. Denial does not prevent saving. DownloadManager provides HTTP progress; Nagi posts completion/failure notices. |
 | Photos, uploads and downloads | `ACTION_OPEN_DOCUMENT`, per-URI read grants and the selected folder's persisted SAF write grant provide scoped access. API 29+ generated downloads use app-owned MediaStore entries; older versions use app-specific external storage. Broad photo-library or external-storage permissions are not needed by these paths. |
 | External apps | Existing browsable-intent queries and sanitized `ACTION_VIEW` handling remain. Launch confirmation is controlled by Nagi's existing external-app setting; no additional runtime permission is introduced. |
 | Website credentials | The browser-origin credential permission is already declared. Provider/browser approval and the production password-autofill gate remain separate from Android permission presence. |
@@ -156,8 +156,8 @@ filters, cancellation and camera-denial callbacks remain. All displayed copy
 uses the existing six-language strings.
 
 Android's runtime permission, camera, document picker, share and installer UI
-remain system-owned. WebView's default JavaScript alert/confirm/prompt UI is
-provider-owned and was not replaced by this permission-focused change.
+remain system-owned. WebView's JavaScript dialogs now use Nagi's shared cards;
+page-leave confirmation and script dialogs are described below.
 `BrowserActionsHostTest` covers single-use choices, stale prompts, file chooser
 cancellation/disposal, camera denial, and the conditional notification request.
 `BrowserActionsUiTest` exercises real page upload and link input through the
@@ -167,6 +167,50 @@ Sources: [Android scoped storage and own-media access](https://developer.android
 [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files),
 [Bluetooth permission scope](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions),
 [communication audio routing](https://developer.android.com/reference/android/media/AudioManager#setCommunicationDevice(android.media.AudioDeviceInfo)).
+
+## Unsaved-page leave confirmation
+
+WebView's `onJsBeforeUnload` now uses Nagi's shared notice-card styling. It
+identifies the current document's origin and offers localized Stay / Leave
+buttons; Back or outside dismissal means Stay. Provider-supplied message copy is
+replaced with the same six-language unsaved-changes notice, avoiding mixed
+provider/application languages. The native `JsResult` remains pending until an
+explicit response. Each response is single-use; engine teardown withdraws its
+request and cancels native navigation, and a waiting request protects the engine
+from suspension. Multiple engines' requests queue in their Activity host.
+
+An app-requested URL/Home change no longer publishes a replacement page or Room
+metadata before native page-start has passed the confirmation. The active native
+URL/history getters can already show a pending target; those values alone do not
+prove that the document changed. Predictive and trackpad history previews reset
+while waiting, showing the source WebView and preserving its draft on Stay.
+
+API contract: [WebChromeClient.onJsBeforeUnload](https://developer.android.com/reference/android/webkit/WebChromeClient#onJsBeforeUnload(android.webkit.WebView,%20java.lang.String,%20java.lang.String,%20android.webkit.JsResult)).
+
+## Website script dialogs
+
+JavaScript `alert`, `confirm` and `prompt` use the shared notice-card appearance,
+including Space colors, light/dark themes and localized titles/buttons. Message
+text stays plain, and the requesting frame's HTTP(S) origin is displayed without
+its URL path, query or credentials. Non-web origins use a generic page label.
+These dialogs still use native WebChromeClient/JsResult callbacks; no JavaScript
+replacement or credential bridge is injected.
+
+Alert has one OK button; Back/outside dismissal also acknowledges it. Confirm
+returns true for OK and false for cancellation/dismissal. Prompt starts with the
+provided default value and returns the current text on OK/IME Done, preserving
+Unicode, spaces and an accepted empty string. Cancellation returns null. Active
+IME composition does not submit through the keyboard action. The existing
+private Compose input interceptor requests keyboard-learning suppression here too.
+
+Requests queue across engines and resolve once. A pending leave confirmation
+has display priority. Navigation, tab closure and disposal withdraw the old
+script dialog and cancel its native result, so a stale UI callback cannot answer
+another request. Pending dialogs protect their engine from suspension and pause
+its loading timeout; loading can resume after the response. Predictive/trackpad
+previews reset while waiting. Sequential dialogs create a fresh editing state.
+
+API contract: [WebChromeClient JavaScript dialogs](https://developer.android.com/reference/android/webkit/WebChromeClient).
 
 ## Downloads
 
@@ -178,14 +222,36 @@ has no duplicate close icon. The card remains modal while awaiting a decision.
 The filename and source remain visible, with size shown for generated files.
 Cancel, Back and outside dismissal do not start a transfer.
 
-HTTP(S) attachments continue through Android DownloadManager with ongoing and
-completion notifications. The request supplies a filename without a fixed
+HTTP(S) attachments continue through Android DownloadManager with ongoing
+notifications. Nagi posts completion/failure notices for tracked HTTP downloads,
+including those using the system Downloads folder. The request supplies a filename without a fixed
 description, allowing Android to show its progress percentage and estimated
 remaining time when the server provides a length and Android has a speed estimate.
 Unknown-length transfers use Android's indeterminate progress indicator. The
 system download notification channel must be enabled; its exact presentation
 depends on the Android version and device. Android may initially minimize this
 system notification; expand it to see its details.
+
+### Opening completed downloads
+
+Completed HTTP, chosen-folder and generated-file notices carry the saved file's
+URI and MIME type. Tapping starts a private, short-lived activity which sends a
+normal Android `ACTION_VIEW` with a read-only URI grant. Android opens the default
+app when configured, opens a sole compatible app directly, or displays its app
+resolver when several apps match without a default. Resolution happens on tap,
+so later app installations/default changes apply to existing notices. If no app
+can open the file, or access is denied, Nagi displays a localized cannot-open
+message. There is no forced chooser that would bypass defaults.
+
+API 26–28 app-specific downloaded files are shared through a FileProvider scoped
+to the Downloads directory; later generated downloads and SAF documents use their
+content URIs. PendingIntents identify files by URI so equal filenames in separate
+downloads do not replace each other's tap target. Existing notices created before
+this change retain their original action. Notification permission/channel denial
+can hide Nagi's completion notices, while saving still proceeds.
+
+The tap target is an Activity PendingIntent, respecting Android's
+[notification navigation rules](https://developer.android.com/develop/ui/views/notifications/navigation).
 
 ### HTTP download intent and one-use URLs
 
@@ -308,9 +374,9 @@ This channel exposes no app-file read method or arbitrary native calls. It is no
 
 ## Link and image drag
 
-The main manifest declares AndroidX WebKit's non-exported, URI-granting `DropDataContentProvider`. In native page-drag mode, Nagi supplies the destination URL explicitly for link drags, and leaves image/text drag handling to WebView so Android can transfer actual image data. Right-click retains Nagi's context actions. The persisted “Drag links and images” setting can restore the previous long-press menu.
+The main manifest declares AndroidX WebKit's non-exported, URI-granting `DropDataContentProvider`. Image long presses, including images inside links, always open Nagi's image actions (open in new tab, copy image link, save image). Linked images also retain their link actions. This takes priority over native image dragging, even when the persisted “Drag links” setting is enabled. In native page-drag mode, Nagi supplies the destination URL explicitly for ordinary link drags and leaves text drag handling to WebView. Right-click retains Nagi's context actions; disabling the setting restores the long-press menu for ordinary links too.
 
-Native Android drop receivers in pane address bars and blank pages accept HTTP(S) URL drops, highlight while entered, and navigate the receiving pane. They ignore file/content URIs and executable schemes. Website content retains WebView's own drop handling for fields and supported upload controls. Support for arbitrary web applications and external destination apps depends on their own drop handling.
+Native Android drop receivers accept HTTP(S) URL drops and highlight while entered. Dropping onto a pane address bar or the new-tab search field opens that pane's editor with the URL and a caret at the end; it does not navigate until confirmation. Dropping onto a new-tab (+) control or the space below the sidebar tab list creates and opens a new tab. Dropping onto the background of an already blank page navigates that receiving tab. They ignore file/content URIs and executable schemes. Website content retains WebView's own drop handling for fields and supported upload controls. Support for arbitrary web applications and external destination apps depends on their own drop handling.
 
 Link drags show a rounded host-name card with the existing Lucide link icon,
 a soft shadow, and the current Space's light/dark surface colors. The card sits
@@ -356,7 +422,7 @@ Debug/test APK assembly and Play Debug/Release lint passed with 0 errors and
 81 warnings each. Updated screenshots and evidence are in ignored
 `artifacts/download-dialog-card-20261115/`.
 
-Camera contract tests cover full-size content-URI delivery and cancellation. Engine tests cover capture hints, Blob revocation, multi-chunk byte integrity, Unicode CSV, real MediaStore output, Android image drag with a readable image URI, edited-form protection, and history/scroll restoration. Pool tests cover age thresholds, protected/unsafe tabs, visibility races and closed snapshot disposal. UI cases exercise the service picker, manual suspension/wake and link drop to the right pane.
+Camera contract tests cover full-size content-URI delivery and cancellation. Engine tests cover capture hints, Blob revocation, multi-chunk byte integrity, Unicode CSV, real MediaStore output, image/linked-image long-press menus with native drag enabled, edited-form protection, and history/scroll restoration. Pool tests cover age thresholds, protected/unsafe tabs, visibility races and closed snapshot disposal. UI cases exercise the service picker, manual suspension/wake and link drop to the right pane.
 
 Physical camera hardware, third-party app drop destinations and OEM-specific behavior still need device validation.
 

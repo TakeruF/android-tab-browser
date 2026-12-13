@@ -1,0 +1,54 @@
+<en-US>
+You can now drag links to the address bar or a new tab.
+Improved the image-saving menu shown on long press.
+Unified the design of pop-ups and confirmation dialogs.
+Fixed pages with unsaved changes switching before you answered the confirmation.
+Improved opening files from download completion notifications.
+Redesigned private browsing with independent copies of your Favorites.
+Improved Copy/Share buttons and collapsed-sidebar alignment.
+</en-US>
+<es-ES>
+Arrastra enlaces a la barra de direcciones o a una pestaña nueva.
+Mejoramos el menú de guardado al mantener pulsada una imagen.
+Unificamos el diseño de ventanas emergentes y confirmaciones.
+Corregimos el cambio de página antes de confirmar los cambios sin guardar.
+Mejoramos la apertura de archivos desde los avisos de descarga completada.
+Renovamos la navegación privada con copias independientes de tus favoritos.
+Mejoramos Copiar/Compartir y la alineación de la barra lateral plegada.
+</es-ES>
+<fr-FR>
+Glissez les liens vers la barre d’adresse ou un nouvel onglet.
+Menu d’enregistrement des images par appui long amélioré.
+Design des fenêtres et confirmations harmonisé.
+Correction du changement de page avant de confirmer les modifications non enregistrées.
+Ouverture des fichiers depuis les avis de téléchargement améliorée.
+Navigation privée repensée avec une copie indépendante de vos favoris.
+Boutons Copier/Partager et alignement de la barre latérale repliée améliorés.
+</fr-FR>
+<ja-JP>
+リンクをアドレスバーや新しいタブへドラッグできるようになりました。
+画像長押し時の保存メニューを改善しました。
+ポップアップや確認画面のデザインを統一しました。
+未保存の変更があるページで、確認前に画面が切り替わる問題を修正しました。
+ダウンロード完了通知からファイルを開く操作を改善しました。
+プライベートモードの見た目を刷新し、通常モードのお気に入りを独立して使えるようになりました。
+リンクのコピー・共有ボタンと、折りたたんだサイドバーの配置を改善しました。
+</ja-JP>
+<zh-CN>
+现在可将链接拖放到地址栏或新标签页。
+改进了长按图片时的保存菜单。
+统一了弹出窗口和确认对话框的设计。
+修复了页面有未保存的更改时，尚未确认就切换页面的问题。
+改进了通过下载完成通知打开文件的操作。
+重新设计了无痕模式，并可使用常规模式收藏的独立副本。
+改进了复制、分享链接的按钮及折叠侧边栏的对齐。
+</zh-CN>
+<ko-KR>
+이제 링크를 주소창이나 새 탭으로 드래그할 수 있습니다.
+이미지를 길게 눌렀을 때 표시되는 저장 메뉴를 개선했습니다.
+팝업과 확인 화면의 디자인을 통일했습니다.
+저장하지 않은 변경 사항이 있는 페이지에서 확인에 응답하기 전에 화면이 바뀌는 문제를 수정했습니다.
+다운로드 완료 알림에서 파일을 여는 동작을 개선했습니다.
+시크릿 모드의 디자인을 새롭게 바꾸고 일반 모드 즐겨찾기의 독립된 사본을 사용할 수 있게 했습니다.
+링크 복사·공유 버튼과 접힌 사이드바의 정렬을 개선했습니다.
+</ko-KR>

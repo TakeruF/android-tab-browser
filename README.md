@@ -16,11 +16,18 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
+Version 1.7.3 adds URL drag-and-drop destinations, keeps image-save actions
+available on long press, unifies app/site dialogs, and preserves unsaved pages
+until confirmation. It also improves download notification opening, private
+browsing Favorites/design and Copy/Share controls. Release preparation is in
+progress; public availability is not confirmed. See
+[1.7.3 notes](docs/releases/1.7.3.md).
+
 Version 1.7.2 adds current-page sharing and link copying in the address field,
 Space-specific recent searches, and phone shortcut improvements. It also
-improves external links, downloads and icon refresh continuity. The verified
-code31 bundle is submitted for 100% production rollout and is IN_REVIEW.
-Public 1.7.2 availability is not yet confirmed. See
+improves external links, downloads and icon refresh continuity. Google Play publication
+was confirmed through the official production lifecycle on 2026-12-13; this is
+the observation date. See
 [1.7.2 notes](docs/releases/1.7.2.md).
 
 Version 1.7.1 improves stuttering during scrolling. Google Play publication

@@ -36,15 +36,24 @@ cannot know the document's theme, so its result remains unclassified. Similarly,
 old `origin-<hash>.txt` indexes and imported saved paths remain unclassified;
 they are never copied into both themed slots. Room's existing favicon paths and
 schema remain compatible. An exact variant takes priority over this fallback.
-When only the opposite variant is known, the normal globe placeholder is used.
+In normal browsing, when only the opposite variant is known, the globe placeholder is used.
 
 The shared icon view lets Coil draw a memory-cache hit in its first frame instead
 of covering it with a separate globe until an asynchronous success notification.
 While an icon source updates, its last successfully decoded painter can remain
 as the loading placeholder only for that same origin and effective app theme.
 Changing origin/theme or losing the source drops that painter; errors, missing
-icons and unknown theme variants retain the globe fallback. No extra website
-requests, opposite-theme fallback or private-mode cache sharing are introduced.
+icons and unknown normal-mode theme variants retain the globe fallback.
+
+Private browsing may reuse normal browsing's saved images without writing back.
+Its lookup reads managed local indexes/PNGs without normal-cache publication,
+recency updates, lazy maintenance, pruning, directory creation or a recovery
+request. Missing icons never use a supplied remote image path. Exact/fallback
+variants are preferred; a light-only image can appear on the private dark frame
+with a small light backing instead of fetching or inverting it. Normal-mode
+icon updates and explicit cache clearing can refresh this view, while private
+page discoveries remain excluded from normal disk storage. The same behavior
+applies in wrapped Command Bar contexts.
 
 ## Storage and limits
 

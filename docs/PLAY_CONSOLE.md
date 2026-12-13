@@ -1,5 +1,21 @@
 # Google Play release preparation
 
+## Current release preparation — 2026-12-13
+
+**1.7.3 / code32** is in user-authorized release preparation. The candidate has
+376 passing JVM cases, 61 passing selected UI cases plus four focused/visual
+executions, and passing Debug/Release lint. Signed artifact/update verification,
+upload, review submission and public availability are separate pending stages.
+See [1.7.3 verification](RELEASE_1.7.3_VERIFICATION.md).
+
+## Latest production publication confirmed — 2026-12-13
+
+**1.7.2 / code31 is PUBLISHED**, confirmed by the official production lifecycle.
+This is the observation date, not its precise publication time. Highest uploaded
+code across bundles, APKs and every track is 31. Existing accepted code31 notes
+and artifact are unchanged; 177 countries and other tracks remain unchanged.
+Older review records below retain their original observation dates.
+
 ## Current production submission — 2026-12-06
 
 **1.7.2 / code 31 is IN_REVIEW**, independently observed on **2026-12-06 17:40:28 JST**.
