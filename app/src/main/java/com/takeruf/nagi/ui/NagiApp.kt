@@ -2,6 +2,8 @@ package com.takeruf.nagi.ui
 
 import com.takeruf.nagi.ui.theme.NagiShapes
 import com.takeruf.nagi.R
+import com.takeruf.nagi.ui.components.NagiDialog
+import com.takeruf.nagi.ui.components.NagiDismissButton
 import com.takeruf.nagi.browser.search.BrowserLaunchRequest
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 
@@ -54,22 +56,8 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun NagiApp(activity: MainActivity, host: NativeBrowserHost, container: AppContainer, incomingRequests: Flow<BrowserLaunchRequest>) {
-    Column(Modifier.fillMaxSize().then(if (container.isPrivate) Modifier.statusBarsPadding() else Modifier)) {
-        if (container.isPrivate) {
-            val strings = rememberNagiStrings()
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(strings(R.string.ui_private_mode), Modifier.weight(1f))
-                    TextButton(onClick = { (activity as PrivateActivity).closePrivateBrowsing() }, modifier = Modifier.testTag("close-private-mode")) {
-                        Text(strings(R.string.ui_close_private_mode))
-                    }
-                }
-            }
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            NagiAppContent(activity, host, container, incomingRequests, maxWidth.value)
-        }
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (container.isPrivate) Modifier.testTag("private-browser") else Modifier)) {
+        NagiAppContent(activity, host, container, incomingRequests, maxWidth.value)
     }
 }
 
@@ -78,6 +66,8 @@ fun NagiApp(activity: MainActivity, host: NativeBrowserHost, container: AppConta
 private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, container: AppContainer,
     incomingRequests: Flow<BrowserLaunchRequest>, windowWidthDp: Float) {
     val strings = rememberNagiStrings()
+    val closePrivateBrowsing: (() -> Unit)? = if (container.isPrivate)
+        ({ (activity as PrivateActivity).closePrivateBrowsing() }) else null
     val vm: BrowserViewModel = viewModel(factory = BrowserViewModel.Factory(container))
     val state by vm.state.collectAsStateWithLifecycle()
     val pageMenuState = remember { BrowserPageMenuState() }
@@ -120,6 +110,8 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
     val blockedExternalApp by host.blockedExternalApps.collectAsStateWithLifecycle()
     val downloadConfirmations by host.downloadConfirmations.collectAsStateWithLifecycle()
     val sitePermissionPrompt by host.sitePermissionPrompts.collectAsStateWithLifecycle()
+    val pageLeavePrompts by host.pageLeavePrompts.collectAsStateWithLifecycle()
+    val scriptDialogPrompts by host.scriptDialogPrompts.collectAsStateWithLifecycle()
     val browserActionPrompt by host.browserActionPrompts.collectAsStateWithLifecycle()
     val pages by sessions.pages.collectAsStateWithLifecycle()
     val video by host.video.presentation.collectAsState()
@@ -145,6 +137,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
     LaunchedEffect(container.updates) { if (!container.isPrivate && com.takeruf.nagi.BuildConfig.APK_UPDATES_ENABLED && container.updates.state.value.status == com.takeruf.nagi.updates.UpdateStatus.IDLE) container.updates.check() }
     var omniboxOpen by rememberSaveable { mutableStateOf(false) }
     var omniboxInitial by rememberSaveable { mutableStateOf("") }
+    var omniboxSelectInitial by rememberSaveable { mutableStateOf(true) }
     var omniboxTabId by rememberSaveable { mutableStateOf<String?>(null) }
     var omniboxPageActions by rememberSaveable { mutableStateOf(false) }
     var omniboxEntryBounds by remember { mutableStateOf<Rect?>(null) }
@@ -200,12 +193,14 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         else nav.navigate(destination) { launchSingleTop = true; popUpTo("browser") }
     }
     fun openOmnibox(preselectUrl: Boolean = true, tab: BrowserTab? = focusedTab,
-        entryBounds: Rect? = null, animate: Boolean = true, pageActions: Boolean = false) {
+        entryBounds: Rect? = null, animate: Boolean = true, pageActions: Boolean = false,
+        droppedUrl: String? = null) {
         if (sidebarAdaptation.compact) setSidebarCollapsed(true)
         omniboxTabId = tab?.id
         omniboxEntryBounds = entryBounds
         omniboxAnimateEntrance = animate
-        omniboxInitial = if (preselectUrl) (tab?.let { sessions.pool.peek(it.id)?.state?.value?.url } ?: tab?.url)
+        omniboxSelectInitial = droppedUrl == null
+        omniboxInitial = droppedUrl ?: if (preselectUrl) (tab?.let { sessions.pool.peek(it.id)?.state?.value?.url } ?: tab?.url)
             ?.takeUnless { it == "about:blank" }.orEmpty() else ""
         omniboxPageActions = pageActions && preselectUrl &&
             (omniboxInitial.startsWith("https://", true) || omniboxInitial.startsWith("http://", true)) &&
@@ -215,6 +210,12 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
     fun newTab() {
         if (sidebarAdaptation.compact) setSidebarCollapsed(true)
         scope.launch { pendingNewTabId = vm.createTab() }
+    }
+    fun openDroppedLinkInNewTab(url: String) {
+        omniboxOpen = false
+        rightFocused = false
+        vm.newTab(url)
+        navigate("browser")
     }
     // Wait for the selected tab to reach the UI before accepting search input.
     LaunchedEffect(pendingNewTabId, state.activeTab?.id) {
@@ -427,7 +428,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         }
     }
     NagiTheme(state.settings.theme, com.takeruf.nagi.ui.theme.themeSeedColor(state.currentSpace?.color, state.settings.themeColor),
-        compactUiMode = state.settings.compactUiMode) {
+        compactUiMode = state.settings.compactUiMode, privateBrowsing = container.isPrivate) {
         val uiDimensions = LocalNagiUiDimensions.current
         val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -490,6 +491,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                 @Composable
                 fun SidebarContent(sidebarState: BrowserUiState) {
                     Sidebar(sidebarState, vm, pages.filterValues { it.isLoading }.keys,
+                        onClosePrivateBrowsing = closePrivateBrowsing,
                         suspendedIds = pages.filterValues { it.isSuspended }.keys,
                         pageUrl = pages[focusedTab?.id]?.url ?: focusedTab?.url.orEmpty(),
                         pageTitle = pages[focusedTab?.id]?.title ?: focusedTab?.title.orEmpty(),
@@ -554,9 +556,14 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                                         historyBackPreview = historyBackPreview,
                                         onAddressBarBounds = { id, bounds -> addressBarBounds[id] = bounds },
                                         onNewTabSearch = { tab, bounds -> openOmnibox(tab = tab, entryBounds = bounds) },
+                                        onDropUrl = { tab, url, bounds ->
+                                            openOmnibox(tab = tab, entryBounds = bounds, animate = false, droppedUrl = url)
+                                        },
                                         onNewTab = ::newTab, onTabs = { setSidebarCollapsed(false) },
+                                        onNewTabUrl = ::openDroppedLinkInNewTab,
                                         pageMenuState = pageMenuState,
                                         phoneShortcutActions = phoneShortcutActions,
+                                        onClosePrivateBrowsing = closePrivateBrowsing,
                                         onHistory = { navigate("history") }, onSettings = { navigate("settings") },
                                         onTranslationOptions = { tab, engine ->
                                             translationRequest = PageTranslationRequest(tab.id, engine, engine.state.value.url)
@@ -616,6 +623,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                         CompactBrowserBar(state.visibleTabs.size,
                             canGoBack = focusedPage?.readerArticle != null || focusedPage?.canGoBack == true || canCloseTabOnBack,
                             onBack = ::back, onNewTab = ::newTab,
+                            onNewTabUrl = ::openDroppedLinkInNewTab,
                             onHome = { showFind = false; focusedEngine?.loadUrl("about:blank") },
                             onSearch = if (state.settings.bottomSearchBar) null else { { openOmnibox() } },
                             onTabs = { setSidebarCollapsed(false) },
@@ -703,10 +711,19 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                         Text(strings(R.string.ui_update_banner, updateState.release!!.versionName))
                     }
                 }
-                if (!container.isPrivate && com.takeruf.nagi.BuildConfig.APK_UPDATES_ENABLED && updateDialog) AlertDialog(onDismissRequest = { updateDialog = false },
+                if (!container.isPrivate && com.takeruf.nagi.BuildConfig.APK_UPDATES_ENABLED && updateDialog) NagiDialog(onDismissRequest = { updateDialog = false },
                     title = { Text(strings(R.string.ui_app_updates)) },
                     text = { com.takeruf.nagi.updates.AppUpdateSection(container.updates, activity.updateInstaller::install) },
-                    confirmButton = { TextButton(onClick = { updateDialog = false }) { Text(strings(R.string.ui_cancel)) } })
+                    confirmButton = { NagiDismissButton(onClick = { updateDialog = false }) { Text(strings(R.string.ui_cancel)) } })
+                pageLeavePrompts.firstOrNull()?.let { prompt ->
+                    PageLeaveDialog(prompt, onStay = { host.resolvePageLeave(prompt, false) },
+                        onLeave = { host.resolvePageLeave(prompt, true) })
+                }
+                if (pageLeavePrompts.isEmpty()) scriptDialogPrompts.firstOrNull()?.let { prompt ->
+                    key(prompt) {
+                        PageScriptDialog(prompt, onResult = { host.resolveScriptDialog(prompt, it) })
+                    }
+                }
                 sitePermissionPrompt?.let { prompt ->
                     SitePermissionDialog(prompt, onAllow = { host.allowSitePermission(prompt) },
                         onBlock = { host.dismissSitePermission(prompt) })
@@ -722,6 +739,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                     }
                 }
                 if (omniboxOpen) CommandBar(omniboxInitial, state.workspace, state.settings, onDismiss = { omniboxOpen = false },
+                    selectInitialValue = omniboxSelectInitial,
                     onLayoutChange = { layout -> vm.updateSettings { it.copy(commandBarLayout = layout, commandBarLayoutNoticeDismissed = true) } },
                     onDismissLayoutNotice = { vm.updateSettings { it.copy(commandBarLayoutNoticeDismissed = true) } },
                     anchorBounds = (omniboxTabId ?: focusedTab?.id)?.let { addressBarBounds[it] }.takeIf { route == "browser" },

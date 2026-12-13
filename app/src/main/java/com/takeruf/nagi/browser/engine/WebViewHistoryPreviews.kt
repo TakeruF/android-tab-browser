@@ -51,6 +51,7 @@ internal class WebViewHistoryPreviews(private val view: WebView) {
     // By page-start the renderer may already have cleared its old pixels. Keep
     // the last ready/input snapshot instead of overwriting it with a blank frame.
     fun started() { leaving(traversing, refresh = false); awaitingDocument = true }
+    fun navigationCancelled() { captured = false; traversing = false; awaitingDocument = false }
 
     /** pushState/fragment traversals do not have page-start/commit callbacks. */
     fun historyUpdated(): Boolean {

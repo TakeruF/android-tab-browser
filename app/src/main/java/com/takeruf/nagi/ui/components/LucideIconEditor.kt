@@ -14,15 +14,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.takeruf.nagi.R
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 
 @Composable
 internal fun LucideIconEditor(current: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
     val strings = rememberNagiStrings()
     var code by rememberSaveable { mutableStateOf(if (current.startsWith("lucide:")) current.removePrefix("lucide:") else "") }
     val resource = LucideIconCatalog.resource(code)
-    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("lucide-code-dialog"),
-        title = { NagiSystemBars(); Text(strings(R.string.ui_lucide_code_name)) },
+    NagiDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("lucide-code-dialog"),
+        title = { Text(strings(R.string.ui_lucide_code_name)) },
         text = {
             OutlinedTextField(code, { code = it }, singleLine = true,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
@@ -36,8 +35,8 @@ internal fun LucideIconEditor(current: String, onDismiss: () -> Unit, onSelect: 
                 } })
         },
         confirmButton = {
-            TextButton(shape = NagiShapes.Rounded, enabled = resource != null,
+            NagiConfirmButton(shape = NagiShapes.Rounded, enabled = resource != null,
                 onClick = { onSelect("lucide:$code") }) { Text(strings(R.string.ui_use_icon)) }
         },
-        dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = onDismiss) { Text(strings(R.string.ui_cancel)) } })
+        dismissButton = { NagiDismissButton(shape = NagiShapes.Rounded, onClick = onDismiss) { Text(strings(R.string.ui_cancel)) } })
 }

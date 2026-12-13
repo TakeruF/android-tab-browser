@@ -61,6 +61,12 @@ class DownloadLocationSettingsUiTest {
         runBlocking { container.settings.update { it.copy(theme = theme, automaticSearchRegion = false,
             downloadFolder = folder, commandBar = hidden, bottomSearchBar = true) } }
         compose.waitUntil(10_000) { compose.activity.hasWindowFocus() }
+        // Window focus can precede the ready browser/NavHost after a size/theme change.
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("compact-browser-bar") or hasContentDescription("Settings"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
         val now = SystemClock.uptimeMillis()
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             instrumentation.sendKeySync(KeyEvent(now, now, action, KeyEvent.KEYCODE_COMMA, 0,

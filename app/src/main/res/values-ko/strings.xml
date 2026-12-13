@@ -295,8 +295,8 @@
     <string name="ui_page_zoom_out">축소</string>
     <string name="ui_page_zoom_in">확대</string>
     <string name="ui_page_zoom_reset">확대/축소 초기화</string>
-    <string name="ui_page_drag">링크 및 이미지 드래그</string>
-    <string name="ui_page_drag_description">웹페이지의 링크나 이미지를 길게 눌러 드래그하세요. 링크를 창의 주소 표시줄에 놓으면 열립니다. 우클릭으로 메뉴를 열거나 이 설정을 끄고 길게 눌러 메뉴를 열 수 있습니다.</string>
+    <string name="ui_page_drag">링크 드래그</string>
+    <string name="ui_page_drag_description">웹페이지의 링크를 길게 눌러 드래그하세요. 주소나 검색 입력란에 놓으면 편집 후 확인하여 열 수 있고, ＋에 놓으면 새 탭으로 열립니다. 이미지는 길게 누르면 메뉴가 열립니다. 링크 메뉴는 우클릭하거나 이 설정을 끈 뒤 길게 눌러 열 수 있습니다.</string>
     <string name="ui_sleep_tabs_description">열린 페이지가 6개를 넘으면 10분간 사용하지 않은 안전한 백그라운드 탭을 절전 상태로 전환합니다. 표시 중인 페이지, 편집한 양식 및 사용 중인 미디어는 유지합니다. 절전 탭은 열 때 다시 로드되며 일부 페이지 상태가 손실될 수 있습니다.</string>
     <string name="ui_sleep_tabs">백그라운드 탭 절전</string>
     <string name="ui_tab_suspended">절전 상태의 탭</string>
@@ -498,4 +498,23 @@
     <string name="ui_favorites_limit">즐겨찾기는 최대 12개까지 추가할 수 있습니다</string>
     <string name="ui_edit_search_query">검색어 수정: %1$s</string>
     <string name="ui_cannot_open_download">이 파일을 열 수 없습니다. 호환되는 앱을 설치해야 할 수 있습니다.</string>
+    <string name="ui_leave_page_title">이 페이지를 떠날까요?</string>
+    <string name="ui_leave_page_message">저장하지 않은 변경사항이 사라질 수 있습니다.</string>
+    <string name="ui_stay_on_page">머무르기</string>
+    <string name="ui_leave_page">떠나기</string>
+    <string name="ui_this_page">이 페이지</string>
+    <string name="ui_page_script_message">메시지</string>
+    <string name="ui_page_script_confirmation">확인</string>
+    <string name="ui_page_script_input">텍스트 입력</string>
+    <string name="ui_page_script_value">입력 내용</string>
+    <string name="ui_page_script_ok">확인</string>
+    <string name="ui_private_welcome">"시크릿 브라우징 중"</string>
+    <string name="ui_private_intro">"일반 탭과 분리된 세션입니다. 방문 및 검색 기록을 저장하지 않습니다."</string>
+    <string name="ui_private_not_kept">"세션 종료 후 남지 않는 정보"</string>
+    <string name="ui_private_not_kept_details">"방문 및 검색 기록\n쿠키와 사이트 데이터\n양식에 입력한 정보"</string>
+    <string name="ui_private_visible_to">"다음 대상에게는 활동이 보일 수 있습니다"</string>
+    <string name="ui_private_visible_details">"방문한 웹사이트\n고용주 또는 학교\n인터넷 서비스 제공업체"</string>
+    <string name="ui_private_cookie_protection">"서드 파티 쿠키 차단 중"</string>
+    <string name="ui_private_session_details">"시크릿 브라우징을 종료하거나 최근 앱에서 Nagi를 닫으면 탭과 사이트 데이터가 삭제됩니다. 다운로드와 복사하거나 공유한 정보는 남습니다."</string>
+    <string name="ui_private_session_title">"세션을 종료하면"</string>
 </resources>

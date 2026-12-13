@@ -296,8 +296,8 @@
     <string name="ui_page_zoom_out">Zoom out</string>
     <string name="ui_page_zoom_in">Zoom in</string>
     <string name="ui_page_zoom_reset">Reset zoom</string>
-    <string name="ui_page_drag">Drag links and images</string>
-    <string name="ui_page_drag_description">Long-press a page link or image to drag it. Drop links on a pane address bar to open them. Right-click for actions; turn this off to use the long-press menu.</string>
+    <string name="ui_page_drag">Drag links</string>
+    <string name="ui_page_drag_description">Long-press a page link to drag it. Drop it on an address or search field to edit before opening, or on + to open a new tab. Images keep their long-press menu. Right-click for link actions, or turn this off to use the long-press menu.</string>
     <string name="ui_sleep_tabs_description">When more than 6 pages are live, safe background tabs idle for 10 minutes can sleep. Displayed pages, edited forms and active media stay live. Sleeping tabs reload when opened; some page state may be lost.</string>
     <string name="ui_sleep_tabs">Suspend background tabs</string>
     <string name="ui_tab_suspended">Suspended tab</string>
@@ -501,4 +501,23 @@
     <string name="ui_favorites_limit">Keep up to 12 favorites</string>
     <string name="ui_edit_search_query">Edit search: %1$s</string>
     <string name="ui_cannot_open_download">Cannot open this file. A compatible app may need to be installed.</string>
+    <string name="ui_leave_page_title">Leave this page?</string>
+    <string name="ui_leave_page_message">Changes you made may not be saved.</string>
+    <string name="ui_stay_on_page">Stay</string>
+    <string name="ui_leave_page">Leave</string>
+    <string name="ui_this_page">This page</string>
+    <string name="ui_page_script_message">Message</string>
+    <string name="ui_page_script_confirmation">Confirmation</string>
+    <string name="ui_page_script_input">Text input</string>
+    <string name="ui_page_script_value">Your response</string>
+    <string name="ui_page_script_ok">OK</string>
+    <string name="ui_private_welcome">"You’re browsing privately"</string>
+    <string name="ui_private_intro">"A separate session. Your browsing and search history aren’t saved."</string>
+    <string name="ui_private_not_kept">"Not kept after this session"</string>
+    <string name="ui_private_not_kept_details">"Browsing and search history\nCookies and site data\nInformation entered in forms"</string>
+    <string name="ui_private_visible_to">"Your activity may still be visible to"</string>
+    <string name="ui_private_visible_details">"Websites you visit\nYour school or employer\nYour internet service provider"</string>
+    <string name="ui_private_cookie_protection">"Third-party cookies are blocked"</string>
+    <string name="ui_private_session_details">"Closing private browsing or removing Nagi from Recents clears its tabs and site data. Downloads and information you copy or share remain."</string>
+    <string name="ui_private_session_title">"When you end this session"</string>
 </resources>

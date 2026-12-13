@@ -5,10 +5,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +21,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.takeruf.nagi.R
+import com.takeruf.nagi.ui.components.NagiDialog
+import com.takeruf.nagi.ui.components.NagiConfirmButton
 import com.takeruf.nagi.domain.model.BrowserSettings
 import com.takeruf.nagi.domain.model.NewTabBackground
 import com.takeruf.nagi.ui.components.NagiIcons
@@ -30,7 +30,6 @@ import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import com.takeruf.nagi.ui.components.ThemeColorEditor
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 
 @Composable
 fun NewTabAppearanceDialog(settings: BrowserSettings, vm: BrowserViewModel, onDismiss: () -> Unit) {
@@ -44,10 +43,10 @@ fun NewTabAppearanceDialog(settings: BrowserSettings, vm: BrowserViewModel, onDi
     val pickPhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val photoActionLabel = strings(R.string.ui_new_tab_choose_photo)
     val colorActionLabel = strings(R.string.ui_background_color)
-    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("new-tab-appearance-dialog"),
-        title = { NagiSystemBars(); Text(strings(R.string.ui_new_tab_background)) },
+    NagiDialog(onDismissRequest = onDismiss, modifier = Modifier.testTag("new-tab-appearance-dialog"),
+        title = { Text(strings(R.string.ui_new_tab_background)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(dimensions.sectionGap)) {
+            Column(verticalArrangement = Arrangement.spacedBy(dimensions.sectionGap)) {
                 val previewLabel = strings(R.string.ui_new_tab_home)
                 BoxWithConstraints(Modifier.fillMaxWidth().testTag("new-tab-preview").clearAndSetSemantics {
                     contentDescription = previewLabel
@@ -158,7 +157,7 @@ fun NewTabAppearanceDialog(settings: BrowserSettings, vm: BrowserViewModel, onDi
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
-        }, confirmButton = { TextButton(onClick = onDismiss) { Text(strings(R.string.ui_new_tab_done)) } })
+        }, confirmButton = { NagiConfirmButton(onClick = onDismiss) { Text(strings(R.string.ui_new_tab_done)) } })
     if (editingColor) ThemeColorEditor(settings.newTabColor, onDismiss = { editingColor = false },
         title = strings(R.string.ui_background_color), onSave = { color ->
             vm.updateSettings { it.copy(newTabColor = color) }; editingColor = false

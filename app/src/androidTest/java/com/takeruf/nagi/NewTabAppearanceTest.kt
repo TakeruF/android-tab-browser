@@ -63,6 +63,10 @@ class NewTabAppearanceTest {
         compose.onNodeWithTag("new-tab-option-DEFAULT").assertIsSelected()
         screenshot("new-tab-background-options")
         compose.onNodeWithTag("new-tab-option-SOLID").performScrollTo().performClick()
+        compose.waitUntil(5_000) { runBlocking {
+            container.settings.settings.first().newTabBackground == NewTabBackground.SOLID
+        } }
+        compose.waitForIdle()
         compose.onNodeWithTag("new-tab-color-4676A0").performScrollTo().performClick()
         compose.waitUntil(5_000) { runBlocking {
             val saved = container.settings.settings.first()

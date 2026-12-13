@@ -9,6 +9,8 @@ import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -26,7 +28,9 @@ internal fun BrowserSurface(engine: BrowserEngine, modifier: Modifier = Modifier
             colors.outlineVariant.toArgb(), colors.primary.toArgb())
     }
     val previewState = historyPreview?.state
-    val translation = if (previewState?.engine === engine) previewState.progress * (if (previewState.fromRight) -1 else 1) else 0f
+    val page by engine.state.collectAsState()
+    val translation = if (previewState?.engine === engine && !page.awaitingPageLeaveConfirmation && !page.awaitingScriptDialog)
+        previewState.progress * (if (previewState.fromRight) -1 else 1) else 0f
     NativeSurface(renderer.surface, modifier, onFocus, engine, historyPreview, translation)
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -58,13 +59,16 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
     onSiteDarkModeChange: (String, Boolean) -> Unit = { _, _ -> },
     onVisitBlockingChange: (Boolean) -> Unit = {}, onCustomizeNewTab: () -> Unit = {}, compactWindow: Boolean = false,
     onNewTab: () -> Unit = {}, onTabs: () -> Unit = {},
+    onNewTabUrl: (String) -> Unit = {},
     onHistory: () -> Unit = {}, onSettings: () -> Unit = {},
     pageMenuState: BrowserPageMenuState = remember { BrowserPageMenuState() },
     onTranslationOptions: () -> Unit = {}, onResumeTab: (String) -> Unit = {},
     historyBackPreview: HistoryBackPreviewState? = null,
     onAddressBarBounds: (Rect) -> Unit = {},
     onNewTabSearch: (Rect?) -> Unit = { onOmnibox() },
-    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions()) {
+    onDropUrl: (String, Rect?) -> Unit = { url, _ -> engine.loadUrl(url) },
+    phoneShortcutActions: PhoneShortcutActions = PhoneShortcutActions(),
+    onClosePrivateBrowsing: (() -> Unit)? = null) {
     val strings = rememberNagiStrings()
     val page by engine.state.collectAsStateWithLifecycle()
     val previewScope = rememberCoroutineScope()
@@ -130,7 +134,7 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                             .testTag("url-drop-${tab.id}")) {
                         // Measure the visible field, excluding Surface's larger touch target.
                         Box(Modifier.fillMaxSize().onGloballyPositioned { onAddressBarBounds(it.boundsInWindow()) }) {
-                        WebUrlDropTarget(Modifier.matchParentSize(), shape = NagiShapes.Pill) { url -> onFocus(); engine.loadUrl(url) }
+                        WebUrlDropTarget(Modifier.matchParentSize(), shape = NagiShapes.Pill) { url -> onFocus(); onDropUrl(url, null) }
                         Row(Modifier.fillMaxSize().padding(start = if (bottomSearchBar) 16.dp else 14.dp, end = if (inlineShare) 6.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (!bottomSearchBar) Icon(if (page.url.startsWith("https://")) NagiIcons.Lock else NagiIcons.Search, null, Modifier.size(16.dp))
                             val displayUrl = if (bottomSearchBar) {
@@ -161,8 +165,10 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                         }
                     }
                     if (bottomSearchBar) {
-                        IconButton(onClick = onNewTab, modifier = Modifier.size(uiDimensions.controlSize).testTag("compact-new-tab-button")) {
-                            Icon(NagiIcons.Plus, strings(R.string.ui_new_tab), Modifier.size(24.dp))
+                        WebUrlDropArea(Modifier.size(uiDimensions.controlSize), shape = NagiShapes.Pill, onDrop = onNewTabUrl) {
+                            IconButton(onClick = onNewTab, modifier = Modifier.fillMaxSize().testTag("compact-new-tab-button")) {
+                                Icon(NagiIcons.Plus, strings(R.string.ui_new_tab), Modifier.size(24.dp))
+                            }
                         }
                         CompactTabsButton(state.visibleTabs.size, onTabs)
                     }
@@ -172,9 +178,12 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                         pageMenuHostBounds = Rect(origin.x, origin.y,
                             origin.x + it.size.width, origin.y + it.size.height)
                     }) {
-                        if (!compactWindow || bottomSearchBar) IconButton(onClick = { onFocus(); pageMenuState.toggle(tab.id) }, modifier = Modifier.size(uiDimensions.controlSize).testTag("page-menu-${tab.id}")) {
-                            Icon(NagiIcons.Ellipsis, strings(R.string.ui_page_menu), Modifier.size(21.dp)
-                                .then(if (compactWindow) Modifier.rotate(90f) else Modifier))
+                        if (!compactWindow || bottomSearchBar) IconButton(onClick = { onFocus(); pageMenuState.toggle(tab.id) },
+                            modifier = Modifier.size(uiDimensions.controlSize).testTag("page-menu-${tab.id}")
+                                .semantics { if (onClosePrivateBrowsing != null) stateDescription = strings(R.string.ui_private_mode) }) {
+                            val privateMenu = compactWindow && onClosePrivateBrowsing != null
+                            Icon(if (privateMenu) NagiIcons.Incognito else NagiIcons.Ellipsis, strings(R.string.ui_page_menu), Modifier.size(21.dp)
+                                .then(if (compactWindow && !privateMenu) Modifier.rotate(90f) else Modifier))
                         }
                         BrowserPageMenu(pageMenu, compactWindow, { pageMenuState.tabId = null },
                             bottomBarBounds = pageMenuState.bottomBarBounds, hostBounds = pageMenuHostBounds, actions = {
@@ -288,9 +297,15 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                                 modifier = Modifier.testTag("reader-mode"), enabled = canShareLink && !page.isLoading && !page.readerLoading,
                                 onClick = { engine.toggleReader(); pageMenuState.tabId = null })
                             if ((context as? com.takeruf.nagi.MainActivity)?.isPrivateBrowsing != true)
-                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Lock, null) }, text = { Text(strings(R.string.ui_private_mode)) },
+                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Incognito, null) }, text = { Text(strings(R.string.ui_private_mode)) },
                                     modifier = Modifier.testTag("open-private-mode"),
                                     onClick = { (context as? com.takeruf.nagi.MainActivity)?.openPrivateBrowsing(); pageMenuState.tabId = null })
+                            onClosePrivateBrowsing?.let { close ->
+                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.X, null) },
+                                    text = { Text(strings(R.string.ui_close_private_mode)) },
+                                    modifier = Modifier.testTag("close-private-mode"),
+                                    onClick = { pageMenuState.tabId = null; close() })
+                            }
                             NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Search, null) }, text = { Text(strings(R.string.ui_find_in_page)) }, onClick = { onFind(); pageMenuState.tabId = null })
                             // Compact keeps history controls in the fixed bottom action row.
                             if (!compactWindow && (split || compact)) NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.ArrowForward, null) }, text = { Text(strings(R.string.ui_forward)) }, modifier = Modifier.testTag("menu-forward"), enabled = page.canGoForward, onClick = { engine.goForward(); pageMenuState.tabId = null })
@@ -353,6 +368,7 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                         NewTabPage({ onFocus(); onNewTabSearch(newTabSearchBounds) }, compactWindow, state.settings, onCustomizeNewTab,
                             shortcuts = shortcuts, onResumeTab = onResumeTab, requestInitialFocus = focused,
                             onSearchBounds = { newTabSearchBounds = it }, favorites = state.favorites,
+                            onDropSearchUrl = { url -> onFocus(); onDropUrl(url, newTabSearchBounds) },
                             pinnedTabs = state.visibleTabs.filter { it.isPinned }, phoneShortcutActions = phoneShortcutActions)
                     }
                 }

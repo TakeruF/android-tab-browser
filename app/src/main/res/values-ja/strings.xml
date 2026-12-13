@@ -295,8 +295,8 @@
     <string name="ui_page_zoom_out">縮小</string>
     <string name="ui_page_zoom_in">拡大</string>
     <string name="ui_page_zoom_reset">倍率をリセット</string>
-    <string name="ui_page_drag">リンク・画像をドラッグ</string>
-    <string name="ui_page_drag_description">ページのリンクや画像を長押ししてドラッグできます。リンクは各ペインのアドレス欄にドロップすると開きます。操作メニューは右クリック、またはこの設定をオフにして長押しで開けます。</string>
+    <string name="ui_page_drag">リンクをドラッグ</string>
+    <string name="ui_page_drag_description">ページのリンクを長押ししてドラッグできます。アドレス欄や検索欄へのドロップは入力後に確定待ち、＋へのドロップは新しいタブで開きます。画像は長押しで操作メニューを開きます。リンクの操作メニューは右クリック、またはこの設定をオフにして長押しで開けます。</string>
     <string name="ui_sleep_tabs_description">ページが6枚を超えると、10分以上使っていない安全なタブを休止します。表示中・フォーム編集中・メディア利用中のタブは保持します。休止タブは開くと再読み込みされ、ページ内の一部の状態は失われる場合があります。</string>
     <string name="ui_sleep_tabs">バックグラウンドのタブを休止</string>
     <string name="ui_tab_suspended">休止中のタブ</string>
@@ -498,4 +498,23 @@
     <string name="ui_favorites_limit">お気に入りは12件まで追加できます</string>
     <string name="ui_edit_search_query">検索語を編集: %1$s</string>
     <string name="ui_cannot_open_download">このファイルを開けません。対応するアプリが必要な場合があります。</string>
+    <string name="ui_leave_page_title">このページを離れますか？</string>
+    <string name="ui_leave_page_message">保存されていない変更が失われる可能性があります。</string>
+    <string name="ui_stay_on_page">とどまる</string>
+    <string name="ui_leave_page">離れる</string>
+    <string name="ui_this_page">このページ</string>
+    <string name="ui_page_script_message">メッセージ</string>
+    <string name="ui_page_script_confirmation">確認</string>
+    <string name="ui_page_script_input">テキスト入力</string>
+    <string name="ui_page_script_value">入力内容</string>
+    <string name="ui_page_script_ok">OK</string>
+    <string name="ui_private_welcome">"シークレット ブラウジング"</string>
+    <string name="ui_private_intro">"通常のタブとは別のセッションです。閲覧履歴や検索履歴は保存されません。"</string>
+    <string name="ui_private_not_kept">"セッション終了後に残らないもの"</string>
+    <string name="ui_private_not_kept_details">"閲覧履歴と検索履歴\nCookieとサイトデータ\nフォームに入力した情報"</string>
+    <string name="ui_private_visible_to">"閲覧内容が伝わる可能性のある相手"</string>
+    <string name="ui_private_visible_details">"アクセスしたウェブサイト\n勤務先や学校\nインターネット接続事業者"</string>
+    <string name="ui_private_cookie_protection">"サードパーティCookieをブロック"</string>
+    <string name="ui_private_session_details">"シークレットモードを終了するか、最近使ったアプリからNagiを閉じると、タブとサイトデータが削除されます。ダウンロードやコピー・共有した情報は残ります。"</string>
+    <string name="ui_private_session_title">"セッションを終了すると"</string>
 </resources>

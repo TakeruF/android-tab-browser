@@ -24,6 +24,8 @@ data class PageState(
     val errorKind: PageErrorKind = PageErrorKind.OTHER,
     /** A page-created about:blank document is content, rather than Nagi's new-tab screen. */
     val rendersBlankDocument: Boolean = false,
+    val awaitingPageLeaveConfirmation: Boolean = false,
+    val awaitingScriptDialog: Boolean = false,
 )
 
 sealed interface EngineEvent {
@@ -92,8 +94,16 @@ data class DownloadRequest(val url: String, val userAgent: String, val contentDi
     val mimeType: String?, val cookies: String?, val suggestedName: String)
 enum class DownloadResult { ACCEPTED, CANCELLED, FAILED }
 data class PageContextAction(val label: String, val execute: () -> Unit)
+enum class ScriptDialogType { ALERT, CONFIRM, PROMPT }
+data class ScriptDialogRequest(val origin: String, val message: String,
+    val type: ScriptDialogType, val defaultValue: String = "")
 
 interface BrowserHost {
+    /** Null cancels; an empty string is an accepted response, including an empty prompt. */
+    fun showScriptDialog(request: ScriptDialogRequest, result: (String?) -> Unit) { result(null) }
+    fun cancelScriptDialog(result: (String?) -> Unit) {}
+    fun confirmPageLeave(origin: String, result: (Boolean) -> Unit) { result(false) }
+    fun cancelPageLeave(result: (Boolean) -> Unit) {}
     fun showContextMenu(title: String, actions: List<PageContextAction>) {}
     fun copyLink(url: String) {}
     fun shareLink(url: String) {}

@@ -99,7 +99,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     onCopyPageLink: (String) -> Unit = {}, onSharePageLink: (String) -> Unit = {},
     allowSearchHistory: Boolean = true,
     onSearchSubmitted: (String, String) -> Unit = { _, _ -> },
-    onRemoveSearchHistory: (String) -> Unit = {}) {
+    onRemoveSearchHistory: (String) -> Unit = {}, selectInitialValue: Boolean = true) {
     val strings = rememberNagiStrings()
     val dimensions = LocalNagiUiDimensions.current
     val compactSuggestions = dimensions.compact
@@ -113,7 +113,8 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     var closing by remember { mutableStateOf(false) }
     val dismiss = { if (phoneFullscreen && animateEntrance) closing = true else onDismiss() }
     val showPreviousUi = !centered && !settings.commandBarLayoutNoticeDismissed && onLayoutChange != null
-    val input = rememberTextFieldState(initialText = initialValue, initialSelection = TextRange(0, initialValue.length))
+    val input = rememberTextFieldState(initialText = initialValue,
+        initialSelection = if (selectInitialValue) TextRange(0, initialValue.length) else TextRange(initialValue.length))
     val copiedLink = rememberCopiedLinkState()
     val context = LocalContext.current
     val contextMenu = remember { CommandBarTextContextMenu() }
@@ -480,15 +481,15 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                             }
                             if (item.id == "navigate" && canUsePageLink()) {
                                 Row(Modifier.testTag("command-page-link-actions")) {
+                                    IconButton(onClick = { if (canUsePageLink()) { onCopyPageLink(pageLink!!); pageLinkCopied = true } },
+                                        modifier = Modifier.size(suggestionButtonSize).testTag("command-copy-page-link")) {
+                                        Icon(if (pageLinkCopied) NagiIcons.Check else NagiIcons.Link,
+                                            strings(if (pageLinkCopied) R.string.ui_link_copied else R.string.ui_copy_link),
+                                            Modifier.size(20.dp), tint = titleColor)
+                                    }
                                     IconButton(onClick = { if (canUsePageLink()) onSharePageLink(pageLink!!) },
                                         modifier = Modifier.size(suggestionButtonSize).testTag("command-share-page-link")) {
                                         Icon(NagiIcons.Share, strings(R.string.ui_share_link), Modifier.size(20.dp), tint = titleColor)
-                                    }
-                                    IconButton(onClick = { if (canUsePageLink()) { onCopyPageLink(pageLink!!); pageLinkCopied = true } },
-                                        modifier = Modifier.size(suggestionButtonSize).testTag("command-copy-page-link")) {
-                                        Icon(if (pageLinkCopied) NagiIcons.Check else NagiIcons.Copy,
-                                            strings(if (pageLinkCopied) R.string.ui_link_copied else R.string.ui_copy_link),
-                                            Modifier.size(20.dp), tint = titleColor)
                                     }
                                 }
                             }

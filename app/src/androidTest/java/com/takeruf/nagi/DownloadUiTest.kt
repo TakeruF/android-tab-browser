@@ -12,6 +12,7 @@ import android.webkit.WebView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -164,6 +165,56 @@ class DownloadUiTest {
         }
         if (::completion.isInitialized) completion.close()
         if (::spaceId.isInitialized) runBlocking { container.spaces.delete(spaceId) }
+    }
+
+    @Test fun imageLongPressOffersSaveWithPageDraggingEnabled() = imageSaveMenu(linked = false)
+    @Test fun linkedImageLongPressOffersSaveWithPageDraggingEnabled() = imageSaveMenu(linked = true)
+
+    private fun imageSaveMenu(linked: Boolean) {
+        assertTrue(runBlocking { container.settings.settings.first().nativePageDrag })
+        val right = if (InstrumentationRegistry.getArguments().getString("imageMenuSplit") == "true") runBlocking {
+            container.tabs.create(spaceId, "${server.origin}/two", select = false).also { container.tabs.pair(parentId, it) }
+        } else null
+        if (right != null) waitFor { tab(right).title == "Fixture Two" }
+        js("""(()=>{
+            const image=document.createElement('img');image.id='save-image';image.src='/custom-icon.png';
+            image.width=120;image.height=120;
+            const target=${if (linked) "document.createElement('a')" else "image"};
+            ${if (linked) "target.href='/two';target.append(image);" else ""}
+            document.body.prepend(target);return true;
+        })()""")
+        waitFor { js("document.getElementById('save-image').complete") == "true" }
+        val rect = JSONObject(JSONTokener(js("""(()=>{const r=document.getElementById('save-image').getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth})})()""")).nextValue() as String)
+        val now = SystemClock.uptimeMillis()
+        var x = 0f; var y = 0f
+        main {
+            val scale = web.width / rect.getDouble("w")
+            x = (rect.getDouble("x") * scale).toFloat(); y = (rect.getDouble("y") * scale).toFloat()
+            MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0).let { web.dispatchTouchEvent(it); it.recycle() }
+        }
+        val save = compose.activity.getString(R.string.ui_save_image)
+        try {
+            waitFor { compose.onAllNodesWithText(save).fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            main { MotionEvent.obtain(now, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, x, y, 0).let {
+                web.dispatchTouchEvent(it); it.recycle()
+            } }
+        }
+        compose.onNodeWithText(save).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_open_image_new_tab)).assertIsDisplayed()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_copy_image_link)).assertIsDisplayed()
+        compose.waitForIdle()
+        SystemClock.sleep(400) // Wait for the dialog window's enter animation before capture.
+        capture("image-menu-${if (linked) "linked" else "plain"}")
+        compose.onNodeWithText(save).performClick()
+        confirm(false)
+        assertTrue(downloadRows().isEmpty())
+        assertEquals(parentId, active())
+        assertEquals("\"Unsent 日本語 draft\"", js("document.getElementById('draft').value"))
+        if (right != null) {
+            assertEquals(right, tab(parentId).splitRightTabId)
+            assertNull(tab(right).closedAt)
+        }
     }
 
     @Test fun newTabDownloadReturnsToSameLiveOpenerAndShowsSystemProgress() {

@@ -295,8 +295,8 @@
     <string name="ui_page_zoom_out">"Alejar"</string>
     <string name="ui_page_zoom_in">"Acercar"</string>
     <string name="ui_page_zoom_reset">"Restablecer zoom"</string>
-    <string name="ui_page_drag">"Arrastrar enlaces e imágenes"</string>
-    <string name="ui_page_drag_description">"Mantén pulsado un enlace o una imagen para arrastrarlo. Suelta enlaces en la barra de direcciones de un panel para abrirlos. Haz clic derecho para ver acciones; desactiva esta opción para usar el menú de pulsación larga."</string>
+    <string name="ui_page_drag">"Arrastrar enlaces"</string>
+    <string name="ui_page_drag_description">"Mantén pulsado un enlace para arrastrarlo. Suéltalo en un campo de dirección o búsqueda para editarlo antes de abrirlo, o en + para abrir una pestaña nueva. Las imágenes conservan su menú de pulsación larga. Haz clic derecho para ver las acciones del enlace o desactiva esta opción para usar el menú de pulsación larga."</string>
     <string name="ui_sleep_tabs_description">"Cuando hay más de 6 páginas activas, las pestañas en segundo plano que lleven 10 minutos inactivas pueden suspenderse si es seguro hacerlo. Las páginas visibles, los formularios editados y el contenido multimedia activo siguen activos. Las pestañas suspendidas se recargan al abrirlas; parte del estado de la página puede perderse."</string>
     <string name="ui_sleep_tabs">"Suspender pestañas en segundo plano"</string>
     <string name="ui_tab_suspended">"Pestaña suspendida"</string>
@@ -500,4 +500,23 @@
     <string name="ui_favorites_limit">Puedes añadir hasta 12 favoritos</string>
     <string name="ui_edit_search_query">Editar búsqueda: %1$s</string>
     <string name="ui_cannot_open_download">No se puede abrir este archivo. Puede que necesites instalar una aplicación compatible.</string>
+    <string name="ui_leave_page_title">¿Salir de esta página?</string>
+    <string name="ui_leave_page_message">Es posible que los cambios no se hayan guardado.</string>
+    <string name="ui_stay_on_page">Permanecer</string>
+    <string name="ui_leave_page">Salir</string>
+    <string name="ui_this_page">Esta página</string>
+    <string name="ui_page_script_message">Mensaje</string>
+    <string name="ui_page_script_confirmation">Confirmación</string>
+    <string name="ui_page_script_input">Introducir texto</string>
+    <string name="ui_page_script_value">Tu respuesta</string>
+    <string name="ui_page_script_ok">Aceptar</string>
+    <string name="ui_private_welcome">"Estás navegando en privado"</string>
+    <string name="ui_private_intro">"Una sesión independiente. No se guardan el historial de navegación ni las búsquedas."</string>
+    <string name="ui_private_not_kept">"No se conserva al finalizar la sesión"</string>
+    <string name="ui_private_not_kept_details">"Historial de navegación y búsquedas\nCookies y datos de sitios\nInformación introducida en formularios"</string>
+    <string name="ui_private_visible_to">"Tu actividad aún puede ser visible para"</string>
+    <string name="ui_private_visible_details">"Los sitios web que visitas\nTu centro educativo o empresa\nTu proveedor de internet"</string>
+    <string name="ui_private_cookie_protection">"Las cookies de terceros están bloqueadas"</string>
+    <string name="ui_private_session_details">"Al cerrar la navegación privada o quitar Nagi de las aplicaciones recientes, se borran sus pestañas y los datos de sitios. Las descargas y la información que copies o compartas permanecen."</string>
+    <string name="ui_private_session_title">"Al finalizar esta sesión"</string>
 </resources>

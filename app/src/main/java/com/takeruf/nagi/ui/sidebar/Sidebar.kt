@@ -68,7 +68,6 @@ import com.takeruf.nagi.domain.model.*
 import com.takeruf.nagi.ui.browser.*
 import com.takeruf.nagi.ui.components.*
 import com.takeruf.nagi.ui.theme.readableSpaceColor
-import com.takeruf.nagi.ui.theme.NagiSystemBars
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,7 +79,8 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
     suspendedIds: Set<String> = emptySet(),
     pageUrl: String = state.activeTab?.url.orEmpty(), pageTitle: String = state.activeTab?.title.orEmpty(),
     onToggleSidebar: () -> Unit = { vm.updateSettings { it.copy(sidebarCollapsed = !it.sidebarCollapsed) } },
-    overlay: Boolean = false, backgroundExtension: Dp = 0.dp) {
+    overlay: Boolean = false, backgroundExtension: Dp = 0.dp,
+    onClosePrivateBrowsing: (() -> Unit)? = null) {
     val strings = rememberNagiStrings()
     val dimensions = LocalNagiUiDimensions.current
     val collapsed = state.settings.sidebarCollapsed
@@ -154,7 +154,8 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
     val endPage = (startPage + 1).coerceAtMost(spaces.lastIndex.coerceAtLeast(0))
     val swipeSeed = if (!spacesEnabled) Color(com.takeruf.nagi.ui.theme.themeSeedColor(state.currentSpace?.color, state.settings.themeColor)) else lerp(Color(spaces.getOrNull(startPage)?.color ?: 0xFF426B5A),
         Color(spaces.getOrNull(endPage)?.color ?: 0xFF426B5A), position - startPage)
-    val sidebarPalette = themeColorScheme(palette.background.luminance() < 0.5f, swipeSeed.toArgb().toLong())
+    val sidebarPalette = if (com.takeruf.nagi.ui.theme.LocalNagiPrivateBrowsing.current) palette
+        else themeColorScheme(palette.background.luminance() < 0.5f, swipeSeed.toArgb().toLong())
     val tint = sidebarPalette.background
     val sidebarTop = sidebarPalette.surfaceTint.copy(alpha = 0.02f).compositeOver(tint)
     val sidebarBottom = sidebarPalette.surfaceTint.copy(alpha = 0f).compositeOver(tint)
@@ -255,8 +256,10 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
             }
         }
         .sidebarDragHost(drag, {}, { drop() })) {
-        Column(panelSize.padding(horizontal = if (collapsed) 8.dp else 12.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(panelSize.padding(horizontal = if (collapsed) 8.dp else 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start) {
                 // The panel glyph fills its whole frame, so it is drawn smaller to look the same size
                 // as the rounder History/Settings icons.
                 ToolButton(if (overlay) NagiIcons.X else if (collapsed) NagiIcons.SidebarOpen else NagiIcons.SidebarClose,
@@ -276,19 +279,29 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                                 color = palette.onSurfaceVariant)
                         }
                         if (spacesEnabled) SpaceActions(state.currentSpace)
-                        IconButton(onClick = onNewTab, modifier = Modifier.testTag("new-tab-button")) {
-                            Icon(NagiIcons.Plus, strings(R.string.ui_new_tab))
+                        onClosePrivateBrowsing?.let { PrivateBrowsingControl(it) }
+                        WebUrlDropArea(shape = NagiShapes.Pill, onDrop = onOpenUrl) {
+                            IconButton(onClick = onNewTab, modifier = Modifier.testTag("new-tab-button")) {
+                                Icon(NagiIcons.Plus, strings(R.string.ui_new_tab))
+                            }
                         }
                     } else {
                         Spacer(Modifier.weight(1f))
-                        Text("Nagi", style = MaterialTheme.typography.labelLarge, color = palette.onSurfaceVariant)
-                        Spacer(Modifier.width(10.dp))
+                        if (onClosePrivateBrowsing != null) PrivateBrowsingControl(onClosePrivateBrowsing)
+                        else {
+                            Text("Nagi", style = MaterialTheme.typography.labelLarge, color = palette.onSurfaceVariant,
+                                modifier = Modifier.testTag("sidebar-brand"))
+                            Spacer(Modifier.width(10.dp))
+                        }
                     }
                 }
             }
             if (collapsed) {
+                onClosePrivateBrowsing?.let { PrivateBrowsingControl(it) }
                 ToolButton(NagiIcons.Search, strings(R.string.ui_search_or_enter_url), onClick = onOmnibox)
-                ToolButton(NagiIcons.Plus, strings(R.string.ui_new_tab), onClick = onNewTab)
+                WebUrlDropArea(Modifier.testTag("new-tab-button"), shape = NagiShapes.Pill, onDrop = onOpenUrl) {
+                    ToolButton(NagiIcons.Plus, strings(R.string.ui_new_tab), onClick = onNewTab)
+                }
                 SpacePages(Modifier.weight(1f)) { state ->
                     val currentPage = state.currentSpace?.id == spaces.getOrNull(selectedPage)?.id
                     val tabs = state.visibleTabs
@@ -297,7 +310,8 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                     val list = rememberLazyListState()
                     var viewport by remember { mutableStateOf(Rect.Zero) }
                     if (currentPage) SidebarAutoScroll(drag, list, viewport)
-                    LazyColumn(Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }, state = list) { items(listedTabs, key = { it.id }) { tab ->
+                    LazyColumn(Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }, state = list,
+                        horizontalAlignment = Alignment.CenterHorizontally) { items(listedTabs, key = { it.id }) { tab ->
                         val pair = tab.splitRightTabId?.let { id -> tabs.firstOrNull { it.id == id } }?.let { listOf(tab, it) }.orEmpty()
                         val grouped = pair.size == 2
                         val selected = if (grouped) pair.any { it.id == state.activeTab?.id }
@@ -426,14 +440,16 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                             item("today-heading") {
                                 Column(Modifier.heightIn(min = if (overlay) 4.dp else 0.dp).testTag("sidebar-today-top-drop").sidebarTarget(drag, "today-header", todayStart, canSplit = false)) {
                                     if (!overlay) HorizontalDivider(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), color = palette.onSurface.copy(alpha = 0.12f))
-                                    if (!overlay) Row(Modifier.fillMaxWidth().testTag(if (state.currentSpace?.id == spaces.getOrNull(selectedPage)?.id)
-                                        "new-tab-button" else "new-tab-button-${state.currentSpace?.id}").clip(NagiShapes.Rounded)
-                                        .clickable(onClick = onNewTab).height(dimensions.rowHeight).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        // Same 40dp icon slot as tab rows, so the + lines up with their icons and titles.
-                                        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                                            Icon(NagiIcons.Plus, null, Modifier.size(20.dp), tint = palette.onSurfaceVariant)
+                                    if (!overlay) WebUrlDropArea(Modifier.fillMaxWidth(), onDrop = onOpenUrl) {
+                                        Row(Modifier.fillMaxWidth().testTag(if (state.currentSpace?.id == spaces.getOrNull(selectedPage)?.id)
+                                            "new-tab-button" else "new-tab-button-${state.currentSpace?.id}").clip(NagiShapes.Rounded)
+                                            .clickable(onClick = onNewTab).height(dimensions.rowHeight).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            // Same 40dp icon slot as tab rows, so the + lines up with their icons and titles.
+                                            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                                                Icon(NagiIcons.Plus, null, Modifier.size(20.dp), tint = palette.onSurfaceVariant)
+                                            }
+                                            Text(strings(R.string.ui_new_tab), Modifier.weight(1f), color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                                         }
-                                        Text(strings(R.string.ui_new_tab), Modifier.weight(1f), color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                                     }
                                     if (drag.item != null && drag.destination == todayStart)
                                         Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(3.dp)
@@ -443,6 +459,7 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
                             items(openTabs, key = { it.id }) { tab -> SidebarTab(tab, drag) }
                             item("today-tail") {
                                 Box(Modifier.fillMaxWidth().height(if (overlay && drag.item == null) 4.dp else if (overlay) 24.dp else 56.dp).testTag("sidebar-today-drop").sidebarTarget(drag, "today-tail", SidebarDestination(SidebarSection.TODAY))) {
+                                    WebUrlDropTarget(Modifier.matchParentSize(), onOpen = onOpenUrl)
                                     if (drag.item != null && drag.destination == SidebarDestination(SidebarSection.TODAY))
                                         Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(3.dp)
                                             .testTag("sidebar-today-drop-indicator").background(palette.primary, RoundedCornerShape(2.dp)))
@@ -577,26 +594,26 @@ fun Sidebar(state: BrowserUiState, vm: BrowserViewModel, loadingIds: Set<String>
         LaunchedEffect(previewId, name, icon, color, customColorEditor) {
             if (!customColorEditor) previewId?.let { vm.previewSpace(it, name, icon.trim(), color) }
         }
-        AlertDialog(onDismissRequest = { createSpace = false; editingSpace = null }, title = { NagiSystemBars(); Text(if (createSpace) strings(R.string.ui_new_space) else strings(R.string.ui_edit_space)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NagiDialog(onDismissRequest = { createSpace = false; editingSpace = null }, title = { Text(if (createSpace) strings(R.string.ui_new_space) else strings(R.string.ui_edit_space)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(strings(R.string.ui_space_name)) }, singleLine = true)
                 SpaceIconPicker(icon, onSelect = { icon = it })
                 Text(strings(R.string.ui_theme_color), style = MaterialTheme.typography.labelMedium)
                 ThemeColorPicker(color, onSelect = { color = it }, onCustom = { customColorEditor = true })
             } },
-            confirmButton = { TextButton(shape = NagiShapes.Rounded, enabled = name.isNotBlank() && icon.isNotBlank(), onClick = {
+            confirmButton = { NagiConfirmButton(shape = NagiShapes.Rounded, enabled = name.isNotBlank() && icon.isNotBlank(), onClick = {
                 if (createSpace) vm.createSpace(name, icon.trim(), color) else editingSpace?.let { saving = true; vm.editSpace(it.id, name, icon.trim(), color) }
                 createSpace = false; editingSpace = null
-            }) { Text(strings(R.string.ui_save)) } }, dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = { createSpace = false; editingSpace = null }) { Text(strings(R.string.ui_cancel)) } })
+            }) { Text(strings(R.string.ui_save)) } }, dismissButton = { NagiDismissButton(shape = NagiShapes.Rounded, onClick = { createSpace = false; editingSpace = null }) { Text(strings(R.string.ui_cancel)) } })
         if (customColorEditor) ThemeColorEditor(color, onDismiss = { customColorEditor = false },
             onPreview = { value -> previewId?.let { vm.previewSpace(it, name, icon.trim(), value) } }) {
             color = it
             customColorEditor = false
         }
     }
-    deleteSpace?.let { space -> AlertDialog(onDismissRequest = { deleteSpace = null }, title = { NagiSystemBars(); Text(strings(R.string.ui_delete_1_s_137cdc, strings.spaceName(space))) },
-        text = { Text(strings(R.string.ui_its_tabs_will_be_removed_shared_favorites_stay_available)) }, confirmButton = { TextButton(shape = NagiShapes.Rounded, onClick = { vm.deleteSpace(space.id); deleteSpace = null }) { Text(strings(R.string.ui_delete)) } },
-        dismissButton = { TextButton(shape = NagiShapes.Rounded, onClick = { deleteSpace = null }) { Text(strings(R.string.ui_cancel)) } }) }
+    deleteSpace?.let { space -> NagiDialog(onDismissRequest = { deleteSpace = null }, title = { Text(strings(R.string.ui_delete_1_s_137cdc, strings.spaceName(space))) },
+        text = { Text(strings(R.string.ui_its_tabs_will_be_removed_shared_favorites_stay_available)) }, confirmButton = { NagiConfirmButton(shape = NagiShapes.Rounded, onClick = { vm.deleteSpace(space.id); deleteSpace = null }) { Text(strings(R.string.ui_delete)) } },
+        dismissButton = { NagiDismissButton(shape = NagiShapes.Rounded, onClick = { deleteSpace = null }) { Text(strings(R.string.ui_cancel)) } }) }
 }
 
 @Composable
