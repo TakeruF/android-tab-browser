@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.core.graphics.ColorUtils
 import com.takeruf.nagi.domain.model.ThemeMode
 import com.takeruf.nagi.domain.model.Bookmark
 import com.takeruf.nagi.ui.browser.PhoneShortcutActions
@@ -60,8 +62,9 @@ class PrivateStartPageUiTest {
             CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides config,
                 LocalDensity provides Density(density.density, scale)) {
                 NagiTheme(mode, privateBrowsing = true) {
-                    Box(Modifier.requiredSize(width.dp, 820.dp).background(MaterialTheme.colorScheme.surface)
-                        .testTag("private-preview-frame")) {
+                    // Match NagiApp's Surface, including its inherited foreground color.
+                    Surface(Modifier.requiredSize(width.dp, 820.dp).testTag("private-preview-frame"),
+                        color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onBackground) {
                         PrivateNewTabPage({ searches++ }, true, {}, favorites = if (width < 600) listOf(favorite) else emptyList(),
                             shortcutActions = PhoneShortcutActions(openFavorite = { openedFavorite = it }))
                     }
@@ -85,6 +88,15 @@ class PrivateStartPageUiTest {
             }
             assertTrue("The title must render readable light glyphs against the charcoal surface", lightPixels > 20)
         }
+        fun assertReadableFavorite() {
+            val bitmap = compose.onNodeWithText(favorite.title, useUnmergedTree = true).captureToImage().asAndroidBitmap()
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            val background = pixels.asIterable().groupingBy { it }.eachCount().maxBy { it.value }.key
+            val contrast = pixels.map { ColorUtils.calculateContrast(it, background) }.sortedDescending()
+            assertTrue("Favorite labels must remain readable on the private tile", contrast[minOf(9, contrast.lastIndex)] >= 4.5)
+            bitmap.recycle()
+        }
         compose.onNodeWithTag("private-start-title").assertIsDisplayed()
         assertReadableTitle()
         assertTrue(bounds("private-not-kept").right < bounds("private-visible-to").left)
@@ -95,6 +107,10 @@ class PrivateStartPageUiTest {
         compose.onNodeWithTag("private-start-title").assertIsDisplayed()
         assertReadableTitle()
         assertTrue(bounds("private-not-kept").bottom <= bounds("private-visible-to").top)
+        for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            compose.runOnIdle { mode = theme }
+            assertReadableFavorite()
+        }
         capture("phone-ja")
         compose.onNodeWithTag("phone-favorite-${favorite.id}").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(favorite.url, openedFavorite) }
