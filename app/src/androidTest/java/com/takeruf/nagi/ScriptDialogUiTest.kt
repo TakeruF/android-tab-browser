@@ -145,7 +145,13 @@ class ScriptDialogUiTest {
         compose.onNodeWithTag("page-script-input").performTextClearance()
         compose.onNodeWithTag("page-script-confirm").performClick(); awaitTitle("prompt:done:1")
         assertEquals("\"\"", js("window.promptResult"))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("page-script-dialog").fetchSemanticsNodes().isEmpty() }
+        // Native IME dismissal resizes the WebView outside Compose's idle tracking.
+        // Wait for that transition before calculating the next DOM touch position.
+        capture("empty-confirm-closed")
         tap("prompt"); pending()
+        inputEquals("初期値")
+        capture("cancel-before-click")
         compose.onNodeWithTag("page-script-cancel").performClick(); awaitTitle("prompt:done:2")
         assertEquals("null", js("window.promptResult"))
     }
