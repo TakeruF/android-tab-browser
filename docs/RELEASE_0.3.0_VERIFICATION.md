@@ -19,7 +19,7 @@ Uploaded the signed `7 (0.3.0)` AAB to the existing Alpha track with four-langua
 
 The tester selection, `AndroidClosedJP@googlegroups.com`, feedback address `support@takeruf.com`, and Android/web opt-in links were compared before and after submission and match exactly. All 178 targeted country/region rows also match. The dashboard still reports 12 testers opted in for 3 days continuously. No track pause, new track, tester change, country change, signing-key change, managed-publishing change, or production promotion was performed. Console reports no loss of supported devices. Its only warning recommends optional native debug symbols.
 
-Evidence: [review submission](play-store/console-030-review.png), [active Alpha and both releases](play-store/console-030-alpha-active.png).
+The historical Console screenshots were removed during repository cleanup on 2026-12-08. The dated observations above remain the record of review submission and active Alpha status.
 
 ## takeruf.com publication
 
