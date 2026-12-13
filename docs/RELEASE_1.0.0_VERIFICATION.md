@@ -20,7 +20,7 @@ Submitted signed `8 (1.0.0)` to the existing Alpha track at 100%, with four-lang
 
 Tester selection, `AndroidClosedJP@googlegroups.com`, and `support@takeruf.com` match the pre-submission form and input values exactly. All 178 country/region rows match exactly. Dashboard still reports 12 testers opted in for 4 days continuously. No track pause, new track, tester/country change, signing-key change, managed-publishing change, or production promotion was performed. Console reports zero lost supported devices; its only release warning recommends optional native debug symbols.
 
-Evidence: [review submission](play-store/console-100-review.png), [Alpha release statuses](play-store/console-100-alpha-active.png), and ignored `validation/console-baseline.json` / `validation/console-continuity.json`.
+The historical Console screenshots were removed during repository cleanup on 2026-12-08. The dated observations above remain the record of review submission and Alpha status; the original run also used ignored `validation/console-baseline.json` / `validation/console-continuity.json`.
 
 ## GitHub
 

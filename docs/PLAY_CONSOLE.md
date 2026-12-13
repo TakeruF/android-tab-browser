@@ -272,7 +272,7 @@ On 2026-10-11, the two old phone captures were replaced with four unedited scree
 3. [Tabs](play-store/phone-tabs.png): the compact sheet with Favorites, tabs, Spaces, History, and Settings.
 4. [Settings](play-store/phone-settings.png): current search and AI-engine settings without the old phone sidebar.
 
-English is the common image source; Japanese, Simplified Chinese, and Korean were each checked to inherit the same four images in the same order. Tablet screenshots, branding, descriptions, and release settings were not edited. The Console change is **Change Phone screenshots**. Saving and submitting it restarted the existing 1.0.0 review; the resulting **Changes in review** section showed automated quick checks still running. This is submission proof, not approval or live-store proof. [Console evidence](play-store/console-phone-screenshots-100-review.jpg).
+English is the common image source; Japanese, Simplified Chinese, and Korean were each checked to inherit the same four images in the same order. Tablet screenshots, branding, descriptions, and release settings were not edited. The Console change is **Change Phone screenshots**. Saving and submitting it restarted the existing 1.0.0 review; the resulting **Changes in review** section showed automated quick checks still running. This is submission proof, not approval or live-store proof. The historical Console screenshot was removed during repository cleanup; the dated observations above remain the record of that submission.
 
 See [1.0.0 publication verification](RELEASE_1.0.0_VERIFICATION.md) for the dated evidence. The declaration guidance and listing copy below support future submissions; check them against the exact uploaded artifact and current Console forms.
 
