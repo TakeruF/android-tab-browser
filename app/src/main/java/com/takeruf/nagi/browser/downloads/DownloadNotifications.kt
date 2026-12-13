@@ -20,7 +20,7 @@ import com.takeruf.nagi.ui.localization.NagiStrings
 import java.text.NumberFormat
 import java.util.UUID
 
-/** HTTP transfers use DownloadManager notifications; this covers page-generated files. */
+/** Generated progress and completion notices for both generated and HTTP downloads. */
 class DownloadNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val strings = NagiStrings(context)
@@ -53,9 +53,12 @@ class DownloadNotifications(private val context: Context) {
             post(builder.setContentText(text).setOngoing(true).setProgress(100, (fraction * 100).toInt(), false))
         }
 
-        override fun finish(saved: Boolean) {
+        override fun finish(uri: android.net.Uri?) {
             if (finished) return
             finished = true
+            val saved = uri != null
+            if (uri != null) builder.setContentIntent(
+                OpenDownloadActivity.pendingIntent(context, uri, request.name, request.mimeType))
             post(builder.setSmallIcon(if (saved) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
                 .setContentText(strings(if (saved) R.string.ui_download_saved else R.string.ui_generated_download_failed))
                 .setOngoing(false).setAutoCancel(true).setProgress(0, 0, false))
@@ -76,13 +79,13 @@ class DownloadNotifications(private val context: Context) {
     }
 
     /**
-     * Result of an HTTP download moved into a chosen folder. [folder] is the folder's name,
-     * "" when it fell back to Downloads, and null with a null [uri] when saving failed.
+     * Result of a tracked HTTP download. [folder] is the folder's name, "" for Downloads,
+     * and null with a null [uri] when saving failed.
      */
-    fun folderResult(name: String, uri: android.net.Uri?, folder: String?) {
+    fun folderResult(name: String, uri: android.net.Uri?, folder: String?, mimeType: String? = null) {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, strings(R.string.ui_downloads), NotificationManager.IMPORTANCE_LOW))
-        val open = if (uri != null) Intent(Intent.ACTION_VIEW).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            else Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val open = if (uri != null) OpenDownloadActivity.pendingIntent(context, uri, name, mimeType)
+            else PendingIntent.getActivity(context, 0, Intent(DownloadManager.ACTION_VIEW_DOWNLOADS), PendingIntent.FLAG_IMMUTABLE)
         val text = when {
             uri == null -> strings(R.string.ui_download_failed_1_s, name)
             folder.isNullOrEmpty() -> strings(R.string.ui_download_saved)
@@ -91,8 +94,7 @@ class DownloadNotifications(private val context: Context) {
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(if (uri != null) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
             .setContentTitle(safeDownloadName(name)).setContentText(text).setAutoCancel(true).setSilent(true)
-            .setContentIntent(PendingIntent.getActivity(context, name.hashCode(), open,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setContentIntent(open)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
                 Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         try { manager.notify("folder-download-${UUID.randomUUID()}", 0, builder.build()) } catch (_: SecurityException) { }

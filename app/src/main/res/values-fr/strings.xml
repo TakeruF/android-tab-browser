@@ -499,4 +499,5 @@
     <string name="ui_no_shortcut_tabs">Aucun onglet disponible. Ouvrez d’abord un site Web.</string>
     <string name="ui_favorites_limit">Vous pouvez ajouter jusqu’à 12 favoris</string>
     <string name="ui_edit_search_query">Modifier la recherche : %1$s</string>
+    <string name="ui_cannot_open_download">Impossible d’ouvrir ce fichier. Une application compatible est peut-être nécessaire.</string>
 </resources>

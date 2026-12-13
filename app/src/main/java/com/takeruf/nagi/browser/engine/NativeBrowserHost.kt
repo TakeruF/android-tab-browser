@@ -231,9 +231,7 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
                     finish(DownloadResult.FAILED)
                 }
             }
-            // Ordinary HTTP notifications belong to DownloadManager. A chosen
-            // SAF folder instead uses Nagi's own completion/failure notification.
-            if (downloads.usesChosenFolder()) withDownloadNotifications(::enqueue) else enqueue()
+            withDownloadNotifications(::enqueue)
         }
     }
     override fun confirmGeneratedDownload(request: GeneratedDownload, result: (Boolean) -> Unit) {
@@ -263,18 +261,17 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
     }
     override fun trackGeneratedDownload(request: GeneratedDownload): DownloadProgress = downloadNotifications.start(request)
     override fun saveGeneratedDownload(request: GeneratedDownload, file: File) = saveGeneratedDownload(request, file) {}
-    override fun saveGeneratedDownload(request: GeneratedDownload, file: File, result: (Boolean) -> Unit) {
-        if (disposed) { file.delete(); result(false); return }
+    override fun saveGeneratedDownload(request: GeneratedDownload, file: File, result: (Uri?) -> Unit) {
+        if (disposed) { file.delete(); result(null); return }
         scope.launch {
             try {
-                val folder = withContext(Dispatchers.IO) {
-                    downloads.saveGenerated(request, file)
-                    downloads.destinationName()
+                val (uri, folder) = withContext(Dispatchers.IO) {
+                    downloads.saveGenerated(request, file) to downloads.destinationName()
                 }
                 showMessage(folder?.let { strings(R.string.ui_download_saved_to_1_s, it) } ?: strings(R.string.ui_download_saved))
-                result(true)
+                result(uri)
             } catch (error: Exception) {
-                result(false)
+                result(null)
                 if (error is CancellationException) throw error
                 showMessage(strings(R.string.ui_download_failed_1_s, error.message.orEmpty()))
             } finally { file.delete() }

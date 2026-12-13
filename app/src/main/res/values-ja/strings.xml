@@ -497,4 +497,5 @@
     <string name="ui_no_shortcut_tabs">追加できるタブがありません。先にサイトを開いてください。</string>
     <string name="ui_favorites_limit">お気に入りは12件まで追加できます</string>
     <string name="ui_edit_search_query">検索語を編集: %1$s</string>
+    <string name="ui_cannot_open_download">このファイルを開けません。対応するアプリが必要な場合があります。</string>
 </resources>

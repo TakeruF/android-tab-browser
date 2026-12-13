@@ -108,10 +108,30 @@ class BrowserActionsHostTest {
         } finally { host.dispose(); controller.pause().stop().destroy() }
     }
 
-    @Test fun ordinaryHttpDownloadsKeepDownloadManagerNotificationsWithoutAnAppPrompt() {
+    @Test fun ordinaryHttpDownloadsRequestCompletionNotificationsAndDenialStillDownloads() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).create()
         val activity = controller.get()
         shadowOf(activity.application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val host = NativeBrowserHost(activity)
+        controller.start().resume()
+        try {
+            var accepted: DownloadResult? = null
+            host.download(download) { accepted = it }
+            host.confirmDownload(host.downloadConfirmations.value.single())
+            val permission = shadowOf(activity).lastRequestedPermission
+            assertArrayEquals(arrayOf(Manifest.permission.POST_NOTIFICATIONS), permission.requestedPermissions)
+            assertNull(accepted)
+            assertEquals(0, shadowOf(activity.getSystemService(DownloadManager::class.java)).requestCount)
+            activity.onRequestPermissionsResult(permission.requestCode, permission.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED))
+            assertEquals(DownloadResult.ACCEPTED, accepted)
+            assertEquals(1, shadowOf(activity.getSystemService(DownloadManager::class.java)).requestCount)
+        } finally { host.dispose(); controller.pause().stop().destroy() }
+    }
+
+    @Test fun ordinaryHttpDownloadsStartWithoutAPromptWhenNotificationsAreAlreadyAllowed() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).create()
+        val activity = controller.get()
+        shadowOf(activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val host = NativeBrowserHost(activity)
         controller.start().resume()
         try {

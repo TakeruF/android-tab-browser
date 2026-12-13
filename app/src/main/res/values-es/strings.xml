@@ -499,4 +499,5 @@
     <string name="ui_no_shortcut_tabs">No hay pestañas disponibles. Abre primero un sitio web.</string>
     <string name="ui_favorites_limit">Puedes añadir hasta 12 favoritos</string>
     <string name="ui_edit_search_query">Editar búsqueda: %1$s</string>
+    <string name="ui_cannot_open_download">No se puede abrir este archivo. Puede que necesites instalar una aplicación compatible.</string>
 </resources>

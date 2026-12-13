@@ -35,7 +35,15 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/upload_paths" />
         </provider>
-        <!-- Moves HTTP downloads into the folder chosen in Settings; only DownloadManager may send this. -->
+        <provider android:name=".browser.downloads.DownloadFileProvider"
+            android:authorities="${applicationId}.downloads" android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/download_paths" />
+        </provider>
+        <activity android:name=".browser.downloads.OpenDownloadActivity" android:exported="false"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Finishes tracked HTTP downloads; only DownloadManager may send this. -->
         <receiver android:name=".browser.downloads.FolderDownloadReceiver" android:exported="true"
             android:permission="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS">
             <intent-filter>

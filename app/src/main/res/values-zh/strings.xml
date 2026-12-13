@@ -497,4 +497,5 @@
     <string name="ui_no_shortcut_tabs">没有可添加的标签页，请先打开一个网站。</string>
     <string name="ui_favorites_limit">最多可添加12个收藏</string>
     <string name="ui_edit_search_query">编辑搜索词：%1$s</string>
+    <string name="ui_cannot_open_download">无法打开此文件，可能需要安装支持此格式的应用。</string>
 </resources>

@@ -230,6 +230,20 @@ class DownloadUiTest {
         val rows = downloadRows()
         assertEquals("Expected one new fixture download: $rows", 1, rows.size)
         val id = rows.single().first
+        val filename = manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE))
+        }
+        val notifications = instrumentation.targetContext.getSystemService(android.app.NotificationManager::class.java)
+        waitFor { notifications.activeNotifications.any {
+            it.notification.extras.getString(android.app.Notification.EXTRA_TITLE) == filename &&
+                it.notification.extras.getString(android.app.Notification.EXTRA_TEXT) == compose.activity.getString(R.string.ui_download_saved)
+        } }
+        val completed = notifications.activeNotifications.single {
+            it.notification.extras.getString(android.app.Notification.EXTRA_TITLE) == filename
+        }
+        assertEquals(instrumentation.targetContext.packageName, completed.notification.contentIntent.creatorPackage)
+        notifications.cancel(completed.tag, completed.id)
         manager.openDownloadedFile(id).use { descriptor ->
             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                 val bytes = input.readBytes()

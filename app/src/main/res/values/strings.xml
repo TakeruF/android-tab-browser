@@ -500,4 +500,5 @@
     <string name="ui_no_shortcut_tabs">No available tabs. Open a website first.</string>
     <string name="ui_favorites_limit">Keep up to 12 favorites</string>
     <string name="ui_edit_search_query">Edit search: %1$s</string>
+    <string name="ui_cannot_open_download">Cannot open this file. A compatible app may need to be installed.</string>
 </resources>

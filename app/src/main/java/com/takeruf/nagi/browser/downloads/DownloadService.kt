@@ -13,15 +13,12 @@ class DownloadService(private val context: Context, private val folder: () -> Ur
     /** The chosen folder while Nagi can still write to it; otherwise null (system Downloads). */
     private fun usableFolder(): Uri? = folder()?.takeIf { DownloadFolder.writable(context, it) }
 
-    /** These downloads need Nagi's notification after the staged file is moved. */
-    fun usesChosenFolder(): Boolean = usableFolder() != null
-
     fun enqueue(download: DownloadRequest): Long {
         val filename = safeDownloadName(download.suggestedName)
         val request = DownloadManager.Request(Uri.parse(download.url))
             // A fixed description masks DownloadManager's remaining-time text.
             .setTitle(filename)
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .addRequestHeader("User-Agent", download.userAgent)
         download.cookies?.let { request.addRequestHeader("Cookie", it) }
         download.mimeType?.let(request::setMimeType)
@@ -38,7 +35,9 @@ class DownloadService(private val context: Context, private val folder: () -> Ur
         }
         if (Build.VERSION.SDK_INT >= 29) request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
         else request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, filename)
-        return manager.enqueue(request)
+        return manager.enqueue(request).also { id ->
+            PendingFolderDownloads.put(context, id, PendingFolderDownloads.Job(null, filename, download.mimeType))
+        }
     }
 
     /** Name of the folder that receives downloads, or null for the system Downloads folder. */

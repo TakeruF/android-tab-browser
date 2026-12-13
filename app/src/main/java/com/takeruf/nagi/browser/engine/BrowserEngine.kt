@@ -106,8 +106,8 @@ interface BrowserHost {
     fun download(request: DownloadRequest, result: (DownloadResult) -> Unit) { download(request); result(DownloadResult.FAILED) }
     fun confirmGeneratedDownload(request: GeneratedDownload, result: (Boolean) -> Unit) { result(false) }
     fun saveGeneratedDownload(request: GeneratedDownload, file: java.io.File) { file.delete() }
-    fun saveGeneratedDownload(request: GeneratedDownload, file: java.io.File, result: (Boolean) -> Unit) {
-        saveGeneratedDownload(request, file); result(true)
+    fun saveGeneratedDownload(request: GeneratedDownload, file: java.io.File, result: (android.net.Uri?) -> Unit) {
+        saveGeneratedDownload(request, file); result(null)
     }
     fun trackGeneratedDownload(request: GeneratedDownload): DownloadProgress? = null
     fun openExternal(url: String)
@@ -117,6 +117,7 @@ interface BrowserHost {
 
 interface DownloadProgress {
     fun update(bytes: Long)
-    fun finish(saved: Boolean)
+    /** Non-null only after the destination file has been saved. */
+    fun finish(uri: android.net.Uri?)
     fun cancel()
 }
