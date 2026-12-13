@@ -19,8 +19,9 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 Version 1.7.3 adds URL drag-and-drop destinations, keeps image-save actions
 available on long press, unifies app/site dialogs, and preserves unsaved pages
 until confirmation. It also improves download notification opening, private
-browsing Favorites/design and Copy/Share controls. Release preparation is in
-progress; public availability is not confirmed. See
+browsing Favorites/design and Copy/Share controls. Google Play submission for
+100% rollout was confirmed as **IN_REVIEW** on 2026-12-13; public availability
+is not confirmed. See
 [1.7.3 notes](docs/releases/1.7.3.md).
 
 Version 1.7.2 adds current-page sharing and link copying in the address field,
