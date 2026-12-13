@@ -1,5 +1,13 @@
 # Google Play release preparation
 
+## Current production submission — 2026-12-13
+
+**1.7.4 / code33 is IN_REVIEW**, independently confirmed at **14:25:56 JST on 2026-12-13**.
+Play accepted the signed AAB and all six release-note blocks for the requested
+100% production rollout. 1.7.3 remains the published release. The 177 countries
+and regions, store listings and other tracks were retained. See
+[1.7.4 verification](RELEASE_1.7.4_VERIFICATION.md).
+
 ## Latest production publication confirmed — 2026-12-13
 
 **1.7.3 / code32 is PUBLISHED**, independently confirmed through the official

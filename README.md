@@ -16,6 +16,11 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
+Version 1.7.4 shows links from copied text automatically, opens links from
+Android text shares in a new tab, and fixes mouse link drag previews and drops.
+The 100% Google Play production rollout was submitted for review on 2026-12-13.
+See [1.7.4 notes](docs/releases/1.7.4.md).
+
 Version 1.7.3 adds URL drag-and-drop destinations, keeps image-save actions
 available on long press, unifies app/site dialogs, and preserves unsaved pages
 until confirmation. It also improves download notification opening, private
