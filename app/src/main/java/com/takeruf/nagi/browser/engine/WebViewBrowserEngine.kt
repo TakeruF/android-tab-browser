@@ -51,8 +51,7 @@ class WebViewBrowserEngine(
     private val strings = NagiStrings(context)
     private val webTheme = android.view.ContextThemeWrapper(context, R.style.Theme_Nagi_Web_Light)
     private var zoomInteractionVersion = 0L
-    private var nativeDragHost: String? = null
-    private var nativeDragActive = false
+    private var nativeDragPending = false
     private val secondaryClick = NativeSecondaryClick(context)
     private val webView: WebView = object : WebView(webTheme) {
         private var floatingSelectionMode: android.view.ActionMode? = null
@@ -86,10 +85,10 @@ class WebViewBrowserEngine(
             // Keep the existing snapshot while WebView owns a selection toolbar.
             if (event.actionMasked == android.view.MotionEvent.ACTION_UP && tapCandidate && floatingSelectionMode == null && !selectionRelease) historyPreviews.interaction()
             if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-                nativeDragHost = if (nativePageDrag()) Uri.parse(state.value.url).host else null
+                nativeDragPending = nativePageDrag()
                 zoomInteractionVersion++; cancelZoomWork(); cancelSnapshotPresentationRestore()
             }
-            if (event.actionMasked == android.view.MotionEvent.ACTION_UP && !nativeDragActive) nativeDragHost = null
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP) nativeDragPending = false
             return super.dispatchTouchEvent(event)
         }
         override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
@@ -107,6 +106,7 @@ class WebViewBrowserEngine(
             return super.dispatchGenericMotionEvent(event)
         }
         override fun onDetachedFromWindow() {
+            nativeDragPending = false
             pointerSelection.invalidate()
             secondaryClick.reset()
             super.onDetachedFromWindow()
@@ -146,18 +146,17 @@ class WebViewBrowserEngine(
             return super.dispatchKeyEvent(event)
         }
         override fun onDragEvent(event: android.view.DragEvent): Boolean {
-            val nativeStart = event.action == android.view.DragEvent.ACTION_DRAG_STARTED && nativeDragHost != null
-            if (event.action == android.view.DragEvent.ACTION_DRAG_STARTED) {
-                nativeDragHost?.let { host ->
-                    nativeDragActive = true
+            var styledLink = false
+            if (event.action == android.view.DragEvent.ACTION_DRAG_STARTED && nativeDragPending) {
+                nativeDragPending = false
+                // Mouse drags can start in WebView without invoking the long-press listener.
+                // A hit-tested link supplies the destination host for the native preview.
+                hitLinkUrl()?.let { Uri.parse(it).host }?.let { host ->
                     updateDragShadow(LinkDragShadow(context, host, dragPreviewColors, fitCanvas = true))
+                    styledLink = true
                 }
             }
-            if (event.action == android.view.DragEvent.ACTION_DRAG_ENDED) {
-                nativeDragActive = false
-                nativeDragHost = null
-            }
-            return super.onDragEvent(event) || nativeStart
+            return super.onDragEvent(event) || styledLink
         }
         override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
             val connection = super.onCreateInputConnection(outAttrs)
@@ -352,23 +351,7 @@ class WebViewBrowserEngine(
             if (secondaryClick.selectionOnly) false
             // Image actions, including Save image, remain available with page dragging enabled.
             else if (image || secondaryClick.longPressActive || !nativePageDrag()) showPageContextMenu()
-            else if (startLinkDrag()) true
-            else {
-                nativeDragHost = Uri.parse(webView.hitTestResult?.extra.orEmpty()).host
-                    ?: Uri.parse(state.value.url).host
-                val interaction = zoomInteractionVersion
-                val generation = navigationGeneration
-                val handler = android.os.Handler(android.os.Looper.getMainLooper()) { message ->
-                    val host = Uri.parse(message.data.getString("url").orEmpty()).host
-                    if (!destroyed && generation == navigationGeneration && interaction == zoomInteractionVersion && nativeDragHost != null && host != null) {
-                        nativeDragHost = host
-                        if (nativeDragActive) webView.updateDragShadow(LinkDragShadow(webView.context, host, dragPreviewColors, fitCanvas = true))
-                    }
-                    true
-                }
-                webView.requestFocusNodeHref(handler.obtainMessage())
-                false
-            }
+            else startLinkDrag()
         }
         webView.setOnContextClickListener { showPageContextMenu() }
         webView.webViewClient = object : BrowserWebViewClient() {
@@ -1033,16 +1016,19 @@ class WebViewBrowserEngine(
             }
         }
     }
+    private fun hitLinkUrl(): String? = webView.hitTestResult
+        ?.takeIf { it.type == WebView.HitTestResult.SRC_ANCHOR_TYPE }
+        ?.extra?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+
     private fun startLinkDrag(): Boolean {
-        val hit = webView.hitTestResult ?: return false
-        // Images keep their action menu. Supply a URL explicitly for ordinary links,
-        // so address/search fields and website inputs receive the URL rather than its label.
-        if (hit.type != WebView.HitTestResult.SRC_ANCHOR_TYPE) return false
-        val url = hit.extra?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) } ?: return false
-        nativeDragHost = null
-        return webView.startDragAndDrop(android.content.ClipData.newPlainText("Link", url),
+        val url = hitLinkUrl() ?: return false
+        // Supply the URL explicitly so web inputs and app targets receive the destination.
+        nativeDragPending = false
+        val started = webView.startDragAndDrop(android.content.ClipData.newPlainText("Link", url),
             LinkDragShadow(webView.context, Uri.parse(url).host.orEmpty(), dragPreviewColors),
             null, android.view.View.DRAG_FLAG_GLOBAL)
+        nativeDragPending = !started
+        return started
     }
     override fun setDragPreviewColors(background: Int, content: Int, outline: Int, accent: Int) {
         dragPreviewColors = LinkDragPreviewColors(background, content, outline, accent)

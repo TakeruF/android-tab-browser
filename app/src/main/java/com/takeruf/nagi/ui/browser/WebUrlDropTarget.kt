@@ -30,15 +30,23 @@ fun WebUrlDropArea(modifier: Modifier = Modifier, shape: Shape = NagiShapes.Roun
 
 internal fun droppedWebUrl(clip: ClipData?): String? {
     if (clip == null) return null
+    fun webUrl(candidate: String): String? {
+        val text = candidate.trim().takeIf { it.length <= 8192 && it.none(Char::isWhitespace) } ?: return null
+        val uri = text.toUri()
+        return text.takeIf { uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank() }
+    }
     for (index in 0 until clip.itemCount.coerceAtMost(16)) {
         val item = clip.getItemAt(index)
+        val plainText = item.text?.toString()
         val htmlLink = item.htmlText?.takeIf { it.length <= 8192 }?.let {
             Jsoup.parse(it).selectFirst("a[href]")?.attr("href")
         }
-        for (candidate in listOfNotNull(item.uri?.toString(), item.text?.toString(), item.intent?.dataString, htmlLink)) {
-            val text = candidate.trim().takeIf { it.length <= 8192 } ?: continue
-            val uri = text.toUri()
-            if (uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank() && !text.any { it.isWhitespace() }) return text
+        for (candidate in listOfNotNull(item.uri?.toString(), plainText, item.intent?.dataString, htmlLink)) {
+            webUrl(candidate)?.let { return it }
+        }
+        // Chromium's native link drag sends the link title followed by a newline and the URL.
+        if (plainText != null && '\n' in plainText && clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
+            webUrl(plainText.substringAfterLast('\n'))?.let { return it }
         }
     }
     return null

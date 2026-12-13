@@ -2,6 +2,8 @@ package com.takeruf.nagi
 
 import android.webkit.CookieManager
 import android.graphics.Bitmap
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import androidx.compose.ui.test.*
@@ -119,9 +121,12 @@ class ReleaseFeaturesUiTest {
     @Test fun linkDragToBlankPageOpensReceivingTab() = dragLinkToAddressBar(split = true, blankPage = true)
     @Test fun linkDragBelowSidebarTabsOpensNewTab() = dragLinkToAddressBar(split = false, sidebarTail = true)
     @Test fun linkDragToNewTabButtonPreservesSplitPair() = dragLinkToAddressBar(split = true, newTabButton = true)
+    @Test fun mouseLinkDragToRightAddressBarFillsOnlyRightEditor() = dragLinkToAddressBar(split = true, mouse = true)
+    @Test fun mouseLinkDragBelowSidebarTabsOpensNewTab() = dragLinkToAddressBar(split = false, sidebarTail = true, mouse = true)
 
     private fun dragLinkToAddressBar(split: Boolean, homeSearch: Boolean = false,
-        pageInput: Boolean = false, cancel: Boolean = false, newTabButton: Boolean = false, blankPage: Boolean = false, sidebarTail: Boolean = false) {
+        pageInput: Boolean = false, cancel: Boolean = false, newTabButton: Boolean = false, blankPage: Boolean = false,
+        sidebarTail: Boolean = false, mouse: Boolean = false) {
         val prefix = when {
             homeSearch -> "link-drag-home-search"
             newTabButton -> "link-drag-new-tab-button"
@@ -131,13 +136,15 @@ class ReleaseFeaturesUiTest {
             cancel -> "link-drag-cancel"
             split -> "link-drag-split-light"
             else -> "link-drag-single-dark"
-        }
+        }.let { if (mouse) "$it-mouse" else it }
         val output = File(compose.activity.filesDir, "link-drag-polish")
         if (!split) runBlocking {
             container.settings.update { it.copy(theme = com.takeruf.nagi.domain.model.ThemeMode.DARK) }
         }
         runBlocking { container.workspace.dao.tabs(spaceId).filter { it.id != tabId }.forEach { container.tabs.close(it.id) } }
         val sourceId = runBlocking { container.tabs.create(spaceId, "${server.origin}/features") }
+        // Use a different hostname for pointer drags, like a link out to another site.
+        val linkUrl = if (mouse) "${server.origin.replace("127.0.0.1", "localhost")}/two" else "${server.origin}/two"
         compose.waitUntil(15_000) { runBlocking { container.workspace.dao.tab(sourceId)?.title == "Fixture Features" } }
         val destinationId = if (homeSearch || blankPage) runBlocking {
             container.tabs.create(spaceId, "about:blank", select = false).also { container.tabs.pair(sourceId, it) }
@@ -162,7 +169,17 @@ class ReleaseFeaturesUiTest {
             val source = compose.activity.findViewById<android.webkit.WebView>(R.id.browser_web_view)
             sourceView = source
             assertEquals("${server.origin}/features", source.url)
-            source.evaluateJavascript("JSON.stringify((()=>{document.getElementById('form-input').value='';document.getElementById('form-text').value='Unsent 日本語 draft';window.dragToken='live';let r=document.getElementById('drag-link').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth}})())") {
+            source.evaluateJavascript("""
+                JSON.stringify((()=>{
+                    document.getElementById('form-input').value='';
+                    document.getElementById('form-text').value='Unsent 日本語 draft';
+                    window.dragToken='live';
+                    const link = document.getElementById('drag-link');
+                    link.href = ${org.json.JSONObject.quote(linkUrl)};
+                    const r = link.getBoundingClientRect();
+                    return {x:r.x+r.width/2,y:r.y+r.height/2};
+                })())
+            """.trimIndent()) {
                 coordinates.complete(it)
             }
         }
@@ -183,9 +200,18 @@ class ReleaseFeaturesUiTest {
         screenshot("$prefix-before", output)
         val target = compose.onNodeWithTag(targetTag).fetchSemanticsNode().boundsInRoot
         val downTime = android.os.SystemClock.uptimeMillis()
-        fun pointer(action: Int, x: Float, y: Float) {
-            val event = android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
-            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        fun pointer(action: Int, x: Float, y: Float, buttons: Int = 0) {
+            val time = android.os.SystemClock.uptimeMillis()
+            val event = if (mouse) {
+                val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+                val point = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f }
+                MotionEvent.obtain(downTime, time, action, 1, arrayOf(properties), arrayOf(point),
+                    0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+            } else MotionEvent.obtain(downTime, time, action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            if (action == MotionEvent.ACTION_BUTTON_PRESS || action == MotionEvent.ACTION_BUTTON_RELEASE) {
+                MotionEvent::class.java.getMethod("setActionButton", Int::class.javaPrimitiveType)
+                    .invoke(event, MotionEvent.BUTTON_PRIMARY)
+            }
             try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
         }
         // Compose bounds are relative to its root; account for the edge-to-edge window's root position.
@@ -209,41 +235,46 @@ class ReleaseFeaturesUiTest {
                 endY = position[1] + (input.getDouble(1) * scale).toFloat()
             }
         }
-        pointer(android.view.MotionEvent.ACTION_DOWN, bounds.exactCenterX(), bounds.exactCenterY())
-        Thread.sleep(900)
+        val startX = bounds.exactCenterX()
+        val startY = bounds.exactCenterY()
+        val buttons = if (mouse) MotionEvent.BUTTON_PRIMARY else 0
+        if (mouse) pointer(MotionEvent.ACTION_HOVER_MOVE, startX, startY)
+        pointer(MotionEvent.ACTION_DOWN, startX, startY, buttons)
+        if (mouse) pointer(MotionEvent.ACTION_BUTTON_PRESS, startX, startY, buttons) else Thread.sleep(900)
         for (step in 1..15) {
-            pointer(android.view.MotionEvent.ACTION_MOVE, bounds.exactCenterX() + (endX - bounds.exactCenterX()) * step / 15,
-                bounds.exactCenterY() + (endY - bounds.exactCenterY()) * step / 15)
+            pointer(MotionEvent.ACTION_MOVE, startX + (endX - startX) * step / 15,
+                startY + (endY - startY) * step / 15, buttons)
             Thread.sleep(40)
         }
         screenshot("$prefix-hover", output)
-        pointer(if (cancel) android.view.MotionEvent.ACTION_CANCEL else android.view.MotionEvent.ACTION_UP, endX, endY)
+        if (mouse) pointer(MotionEvent.ACTION_BUTTON_RELEASE, endX, endY)
+        pointer(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, endX, endY)
         if (cancel || pageInput) {
-            if (pageInput) compose.waitUntil(5_000) { sourceJs("document.getElementById('form-input').value") == "\"${server.origin}/two\"" }
+            if (pageInput) compose.waitUntil(5_000) { sourceJs("document.getElementById('form-input').value") == "\"$linkUrl\"" }
             compose.onNodeWithTag("command-input").assertDoesNotExist()
             assertEquals("${server.origin}/features", runBlocking { container.workspace.dao.tab(sourceId)!!.url })
             assertEquals("\"Unsent 日本語 draft\"", sourceJs("document.getElementById('form-text').value"))
             assertEquals(0, server.requests.count { it.path == "/two" })
         } else if (newTabButton || blankPage || sidebarTail) {
             compose.waitUntil(15_000) { runBlocking {
-                container.workspace.dao.tabs(spaceId).any { it.url == "${server.origin}/two" && it.title == "Fixture Two" }
+                container.workspace.dao.tabs(spaceId).any { it.url == linkUrl && it.title == "Fixture Two" }
             } }
             compose.onNodeWithTag("command-input").assertDoesNotExist()
-            val opened = runBlocking { container.workspace.dao.tabs(spaceId).single { it.url == "${server.origin}/two" } }
+            val opened = runBlocking { container.workspace.dao.tabs(spaceId).single { it.url == linkUrl } }
             if (newTabButton || sidebarTail) assertNotEquals(sourceId, opened.id) else assertEquals(destinationId, opened.id)
             if (newTabButton && split) assertEquals(tabId, runBlocking { container.workspace.dao.tab(sourceId)!!.splitRightTabId })
             assertEquals("${server.origin}/features", runBlocking { container.workspace.dao.tab(sourceId)!!.url })
             assertEquals("\"Unsent 日本語 draft\"", sourceJs("document.getElementById('form-text').value"))
         } else {
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("command-input").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("command-input").assertTextEquals("${server.origin}/two")
+            compose.onNodeWithTag("command-input").assertTextEquals(linkUrl)
             assertEquals(0, server.requests.count { it.path == "/two" })
             assertEquals("${server.origin}/features", runBlocking { container.workspace.dao.tab(sourceId)!!.url })
             assertEquals("\"Unsent 日本語 draft\"", sourceJs("document.getElementById('form-text').value"))
             screenshot("$prefix-filled", output)
             // Drops leave a caret at the end, ready for editing before explicit navigation.
             compose.onNodeWithTag("command-input").performTextInput("#dropped")
-            compose.onNodeWithTag("command-input").assertTextEquals("${server.origin}/two#dropped")
+            compose.onNodeWithTag("command-input").assertTextEquals("$linkUrl#dropped")
             compose.onNodeWithTag("command-input").performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
             compose.waitUntil(15_000) { runBlocking { container.workspace.dao.tab(destinationId)?.title == "Fixture Two" } }
             if (split) assertEquals("${server.origin}/features", runBlocking { container.workspace.dao.tab(sourceId)!!.url })
