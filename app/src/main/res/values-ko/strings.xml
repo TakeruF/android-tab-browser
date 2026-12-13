@@ -517,4 +517,5 @@
     <string name="ui_private_cookie_protection">"서드 파티 쿠키 차단 중"</string>
     <string name="ui_private_session_details">"시크릿 브라우징을 종료하거나 최근 앱에서 Nagi를 닫으면 탭과 사이트 데이터가 삭제됩니다. 다운로드와 복사하거나 공유한 정보는 남습니다."</string>
     <string name="ui_private_session_title">"세션을 종료하면"</string>
+    <string name="ui_shared_text_no_link">공유된 텍스트에 열 수 있는 웹 링크가 없습니다</string>
 </resources>

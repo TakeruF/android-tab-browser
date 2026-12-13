@@ -146,10 +146,11 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
         pageLinkEdited, pageLink, input.composition) { visibleSuggestions(query) }
     val hasRecentSearches = suggestions.any { it.recentSearch }
     val hasCopiedLink = settings.commandBar.showSearch && query.isEmpty() && copiedLink.available
-    val copiedLinkOffset = if (hasCopiedLink) 1 else 0
+    val copiedUrls = if (hasCopiedLink) copiedLink.embeddedUrls else emptyList()
+    val copiedLinkOffset = if (hasCopiedLink) 1 + copiedUrls.size else 0
     val suggestionCount = suggestions.size + copiedLinkOffset
     // A hidden clipboard candidate requires an explicit tap or arrow-key selection.
-    var selected by remember(query, hasCopiedLink, hasPhoneShortcuts, hasRecentSearches, copiedLink.revision) {
+    var selected by remember(query, copiedLinkOffset, hasPhoneShortcuts, hasRecentSearches, copiedLink.revision) {
         mutableIntStateOf(if (hasCopiedLink || hasPhoneShortcuts || query.isEmpty() && hasRecentSearches) -1 else 0)
     }
     var recentSearchMenu by remember { mutableStateOf<String?>(null) }
@@ -176,14 +177,22 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
             else Toast.makeText(context, strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
         }
     }
+    fun openEmbeddedLink(url: String) {
+        if (input.composition != null || input.text.isNotEmpty()) return
+        val destination = copiedLink.readEmbeddedLink(url)
+        if (destination != null) onExecute(SuggestionAction.Navigate(destination))
+        else Toast.makeText(context, strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
+    }
     val execute = {
         if (input.composition == null) {
             val committed = input.text.toString()
             val clipboardIsCurrent = hasCopiedLink && committed.isEmpty()
-            if (clipboardIsCurrent && selected == 0) openCopiedLink()
+            if (clipboardIsCurrent && selected in 0 until copiedLinkOffset) {
+                if (selected == 0) openCopiedLink() else openEmbeddedLink(copiedUrls[selected - 1])
+            }
             else if (!clipboardIsCurrent || selected >= 0) {
                 val fresh = visibleSuggestions(committed)
-                val offset = if (clipboardIsCurrent) 1 else 0
+                val offset = if (clipboardIsCurrent) copiedLinkOffset else 0
                 val suggestion = fresh.getOrNull((selected - offset).coerceAtMost(fresh.lastIndex))
                 if (suggestion != null) executeSuggestion(suggestion)
                 else if (!(settings.commandBar.showCommands && committed.trimStart().startsWith('>'))) {
@@ -402,6 +411,10 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                                 if (!copiedLink.toggleReveal()) Toast.makeText(context,
                                     strings(R.string.ui_clipboard_no_content), Toast.LENGTH_SHORT).show()
                             })
+                    }
+                    itemsIndexed(copiedUrls, key = { index, _ -> "clipboard-url-$index" }) { index, url ->
+                        CopiedTextUrlRow(url, selected == index + 1, suggestionMinHeight, suggestionVerticalPadding,
+                            Modifier.testTag("suggestion:clipboard-url:$index")) { openEmbeddedLink(url) }
                     }
                     itemsIndexed(suggestions, key = { _, item -> item.id }) { index, item ->
                         val active = selected == index + copiedLinkOffset

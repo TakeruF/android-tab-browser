@@ -21,6 +21,8 @@ internal class CopiedLinkState(private val clipboard: CopiedLinkClipboard) {
         private set
     var revealedContent by mutableStateOf<CopiedContent?>(null)
         private set
+    private var embeddedContent by mutableStateOf<CopiedContent?>(null)
+    val embeddedUrls: List<String> get() = embeddedContent?.embeddedUrls.orEmpty()
     var isLink by mutableStateOf(false)
         private set
     var revision by mutableIntStateOf(0)
@@ -28,30 +30,49 @@ internal class CopiedLinkState(private val clipboard: CopiedLinkClipboard) {
     private var timestamp: Long? = null
     private var rejected: Long? = null
     private var validated: Long? = null
+    private var checkedForEmbeddedLinks = false
+
+    private fun clearPreviews() {
+        revealedContent = null
+        embeddedContent = null
+        checkedForEmbeddedLinks = false
+    }
 
     private fun version(next: Long?) {
         if (timestamp != next) {
             timestamp = next; rejected = null; validated = null
-            revealedContent = null; revision++
+            clearPreviews(); revision++
         }
     }
 
     fun refresh(contentChanged: Boolean = false) {
         // Two replacements may share a millisecond timestamp; the change event still hides details.
-        if (contentChanged) { rejected = null; validated = null; revealedContent = null; revision++ }
+        if (contentChanged) { rejected = null; validated = null; clearPreviews(); revision++ }
         val description = clipboard.metadata()
         version(description?.timestamp)
         available = description != null && !description.sensitive && rejected != timestamp &&
             (validated == timestamp || CopiedLinkPolicy.mayOffer(
                 text = description.text, uri = description.uri, sensitive = false))
-        if (validated == null) isLink = description?.let { it.uri || it.classifiedUrl == true } == true
+        if (!available) {
+            clearPreviews()
+        } else if (description?.text == true && !checkedForEmbeddedLinks) {
+            // Only the empty, focused editor calls refresh. Keep the prose behind the eye.
+            val clip = clipboard.read()?.takeIf { it.timestamp == description.timestamp && !it.sensitive }
+            checkedForEmbeddedLinks = clip != null
+            embeddedContent = CopiedLinkPolicy.content(clip?.text)?.takeIf { it.embeddedUrls.isNotEmpty() }
+        }
+        if (validated == null) {
+            isLink = embeddedContent == null && description?.let { it.uri || it.classifiedUrl == true } == true
+        }
     }
 
-    /** Called only from an explicit reveal/open action, never while constructing suggestions. */
+    /** Re-read the clipboard on an explicit reveal, search or navigation. */
     fun readContent(): CopiedContent? {
         val clip = clipboard.read()
         version(clip?.timestamp)
         val content = CopiedLinkPolicy.content(clip?.takeUnless { it.sensitive }?.text)
+        checkedForEmbeddedLinks = content != null
+        embeddedContent = content?.takeIf { it.embeddedUrls.isNotEmpty() }
         if (content == null) {
             rejected = timestamp; available = false; revealedContent = null
         } else {
@@ -66,9 +87,19 @@ internal class CopiedLinkState(private val clipboard: CopiedLinkClipboard) {
         return revealedContent != null
     }
 
+    fun readEmbeddedLink(url: String): String? {
+        val displayed = embeddedContent ?: return null
+        if (url !in displayed.embeddedUrls) return null
+        val displayedTimestamp = timestamp
+        if (readContent() == displayed && timestamp == displayedTimestamp) return url
+        revealedContent = null
+        return null
+    }
+
     fun clear() {
-        available = false; revealedContent = null; isLink = false
+        available = false; isLink = false
         version(null)
+        clearPreviews()
     }
 
     fun subscribe(onChange: () -> Unit): () -> Unit = clipboard.subscribe(onChange)
@@ -114,7 +145,7 @@ internal fun rememberCopiedLinkState(): CopiedLinkState {
     return remember(context, supplied) { CopiedLinkState(supplied ?: AndroidCopiedLinkClipboard(context.getSystemService(ClipboardManager::class.java))) }
 }
 
-/** Read metadata only while this editor's own Dialog window is resumed and focused. */
+/** Observe clipboard changes only while this editor's own Dialog window is resumed and focused. */
 @Composable
 internal fun ObserveCopiedLink(state: CopiedLinkState, enabled: Boolean) {
     val owner = LocalLifecycleOwner.current

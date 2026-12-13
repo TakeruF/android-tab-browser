@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.Window
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +15,7 @@ import com.takeruf.nagi.browser.search.BrowserLaunchRequest
 import com.takeruf.nagi.ui.NagiApp
 import com.takeruf.nagi.ui.browser.KeyboardShortcuts
 import com.takeruf.nagi.ui.browser.Shortcut
+import com.takeruf.nagi.ui.localization.NagiStrings
 import kotlinx.coroutines.flow.MutableSharedFlow
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -84,7 +86,11 @@ open class MainActivity : ComponentActivity() {
         if (isPrivateBrowsing) outState.clear()
     }
     private fun handleIntent(intent: Intent) {
-        BrowserLaunchRequest.fromIntent(intent)?.let { incomingRequests.tryEmit(it) }
+        val request = BrowserLaunchRequest.fromIntent(intent)
+        if (request != null) incomingRequests.tryEmit(request)
+        else if (BrowserLaunchRequest.isTextShare(intent)) {
+            Toast.makeText(this, NagiStrings(this)(R.string.ui_shared_text_no_link), Toast.LENGTH_SHORT).show()
+        }
     }
     private fun handleShortcut(event: KeyEvent): Boolean {
         val shortcut = KeyboardShortcuts.map(event)

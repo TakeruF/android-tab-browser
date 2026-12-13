@@ -520,4 +520,5 @@
     <string name="ui_private_cookie_protection">"Third-party cookies are blocked"</string>
     <string name="ui_private_session_details">"Closing private browsing or removing Nagi from Recents clears its tabs and site data. Downloads and information you copy or share remain."</string>
     <string name="ui_private_session_title">"When you end this session"</string>
+    <string name="ui_shared_text_no_link">No web link found in the shared text</string>
 </resources>

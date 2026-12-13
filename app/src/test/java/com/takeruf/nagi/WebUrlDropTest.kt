@@ -20,8 +20,16 @@ class WebUrlDropTest {
         assertEquals(url, droppedWebUrl(ClipData.newHtmlText("link", "Example", "<a href='$url'>Example</a>")))
     }
     @Test fun filesExecutableSchemesAndOrdinaryTextDoNotNavigate() {
-        listOf("javascript:alert(1)", "content://files/image.png", "file:///private/file", "ordinary text", "https://").forEach {
+        listOf("javascript:alert(1)", "content://files/image.png", "file:///private/file", "ordinary text", "https://",
+            "See https://example.com", "Example\ncontent://files/image.png",
+            "https://example.com/source\njavascript:alert(1)").forEach {
             assertNull(droppedWebUrl(ClipData.newPlainText("drop", it)))
         }
+    }
+
+    @Test fun chromiumLinkDragUsesTheUrlAfterTheTitle() {
+        val target = "https://example.com/destination?q=tablet"
+        assertEquals(target, droppedWebUrl(ClipData.newPlainText(null, "Product & download\n$target")))
+        assertEquals(target, droppedWebUrl(ClipData.newPlainText(null, "https://example.org/source\n$target")))
     }
 }

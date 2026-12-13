@@ -37,4 +37,11 @@ class BrowserIntentResolutionTest {
         assertTrue(matches(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)))
         assertTrue(matches(Intent(Intent.ACTION_WEB_SEARCH)))
     }
+
+    @Test fun sharesheetOffersNagiForTextAndHtml() {
+        assertTrue(matches(Intent(Intent.ACTION_SEND).setType("text/plain")))
+        assertTrue(matches(Intent(Intent.ACTION_SEND).setType("text/html")))
+        assertFalse(matches(Intent(Intent.ACTION_SEND).setType("image/png")))
+        assertFalse(matches(Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain")))
+    }
 }

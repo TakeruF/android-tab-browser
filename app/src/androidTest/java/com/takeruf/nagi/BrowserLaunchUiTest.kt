@@ -9,6 +9,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -128,6 +130,51 @@ class BrowserLaunchUiTest {
             runBlocking { withTimeout(15_000) { appContainer.workspace.snapshot.first { workspace ->
                 workspace.tabs.any { it.spaceId == space && it.url == InputResolver.search(engine, query).url }
             } } }
+        }
+    }
+
+    @Test fun sharedTextOpensOnlyTheLastHttpLinkInANewTabOnWarmDelivery() {
+        val space = setup()
+        val activity = compose.activity
+        val originalIntent = activity.intent
+        FixtureServer().use { server ->
+            try {
+                val source = runBlocking { container.tabs.create(space, "${server.origin}/one") }
+                awaitTitle(space, "Fixture One")
+                compose.onNodeWithTag("url-drop-$source").performClick()
+                compose.onNodeWithTag("command-input").assertExists()
+                val intent = Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(activity.packageName)
+                    .putExtra(Intent.EXTRA_TEXT, "Other: ${server.origin}/ua-ignored\nRead: (${server.origin}/two).")
+                compose.runOnIdle { activity.startActivity(intent) }
+                awaitTitle(space, "Fixture Two")
+                compose.onNodeWithTag("command-input").assertDoesNotExist()
+                assertEquals(1, server.requests.count { it.path == "/two" })
+                assertEquals(0, server.requests.count { it.path == "/ua-ignored" })
+                assertEquals("${server.origin}/one", runBlocking { container.workspace.dao.tab(source)!!.url })
+            } finally {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { activity.intent = originalIntent }
+            }
+        }
+    }
+
+    @Test fun sharedQuoteOpensTheLinkOnColdActivityLaunch() {
+        setup()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        FixtureServer().use { server ->
+            val url = "${server.origin}/two"
+            compose.activityRule.scenario.close()
+            ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
+                .setAction(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "“日本語の引用”\n$url")).use { scenario ->
+                compose.waitUntil(15_000) {
+                    var loaded = false
+                    scenario.onActivity { activity ->
+                        loaded = views(activity.window.decorView).any { it.url == url && it.title == "Fixture Two" }
+                    }
+                    loaded
+                }
+                assertEquals(1, server.requests.count { it.path == "/two" })
+            }
         }
     }
 
