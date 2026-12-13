@@ -161,28 +161,34 @@ plain text starts with the text label; after an explicit read, a valid web URL
 uses the link label. Revealing keeps the editor focused and does not paste,
 navigate or fetch search results, the site or a favicon. A previously cached
 favicon may be displayed for a link; private mode keeps its isolated globe behavior.
-Tapping the row reads the current clipboard again. A valid HTTP(S) URL opens in
+With the editor focused and empty, each distinct HTTP(S) link in copied plain
+text gets an **Open** row under the copied-text search row, in the order it
+appears in the text. The eye button controls the text preview. Selecting the
+main row searches the full text. Selecting an Open row validates the current
+clipboard item and opens the URL in the target pane.
+The rows are also selectable with the arrow keys and Enter.
+Tapping the main clipboard row reads the current clipboard again. A valid HTTP(S) URL opens in
 the target pane; ordinary text is searched verbatim with the configured default
 search engine in that pane. Engine keywords and command prefixes within copied
 text are part of the search query. Replacement content takes precedence over the
 old preview, including when its type changes between text and link. Empty,
 unsupported or sensitive content removes the candidate and shows a message.
 
-The clipboard text is read only after an explicit reveal/open/search action.
+The empty editor checks plain text for links when it gains focus and when the
+clipboard item changes. It reads the current item again on reveal, search or navigation.
 Sensitive metadata and unsupported MIME types do not create a candidate.
-Plain text classified as non-URL is supported too. URI items and unclassified
-plain text can create an opaque candidate, including on older Android versions;
-they are validated on action. Unsupported URL schemes retain the typed-address
-restriction and are not opened or searched.
+Plain text classified as non-URL is supported too. URI-only items offer a
+hidden candidate, including on older Android versions, and are validated on
+action. Unsupported URL schemes retain the typed-address restriction.
 Only the first item's direct text or URI string is used, without invoking a
 content provider. A clipboard change, typing, window-focus loss, backgrounding
 or closing the editor clears the revealed content. Clipboard content is not saved
 in workspace data, preferences or saved editor state.
 
 The clipboard row starts without keyboard selection, so Go/Enter on the empty
-editor does not open or search it automatically. Use arrow keys to select it before Enter,
-or tap the row. Arrow selection scrolls to the clipboard row beneath even a long
-Favorite grid, without reading it until activation. CJK composition guards still
+editor does not open or search it automatically. Use arrow keys to select a
+row before Enter, or tap it. Arrow selection scrolls to the clipboard row
+beneath even a long Favorite grid. CJK composition guards still
 apply. Both Command Bar layouts and all compact-spacing modes use the existing
 suggestion density.
 
@@ -251,7 +257,7 @@ keyboard clearance, both Split panes in light/dark themes, stable input position
 with empty results, shortcut entry, text retention while resizing and live
 WebView/draft retention across opening and dismissing the dropdown.
 
-`CopiedLinkTest` checks metadata-only text/link offers, URL validation, default
+`CopiedLinkTest` checks automatic embedded URL offers, URL validation, default
 search encoding, literal queries, explicit reads, reveal/hide, type replacement
 and clearing. `CopiedLinkUiTest` covers phone,
 wide and centered presentation, keyboard selection, query/theme retention and

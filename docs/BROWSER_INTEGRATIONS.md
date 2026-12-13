@@ -49,6 +49,14 @@ for these standard Android intents does not establish inclusion in a vendor's
 own allowlisted picker. References: [Android intent data matching](https://developer.android.com/guide/topics/manifest/data-element),
 [Chromium's separate MIME and untyped link filters](https://chromium.googlesource.com/chromium/src/+/HEAD/chrome/android/java/AndroidManifest.xml).
 
+Nagi also receives Android **Share** intents for plain text and HTML. It opens
+one explicit HTTP(S) link in a new tab in the current Space, including URLs
+that follow a shared quotation and carry a text fragment. For multiple links,
+Nagi follows [Chromium's single-link share handler](https://chromium.googlesource.com/chromium/src/+/HEAD/chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java#1313):
+the last HTTPS URL takes priority, followed by the last HTTP URL. Rich-text
+hyperlinks serve as a fallback when the plain text has no web URL. If there
+is no usable link, Nagi shows a message and keeps the current tab.
+
 External-app links such as Google Play retain the existing launch/block policy.
 When a blocked or unavailable app falls back to a web page, the engine queues
 that load until `shouldOverrideUrlLoading` returns. A `target="_blank"` child can
@@ -383,7 +391,9 @@ a soft shadow, and the current Space's light/dark surface colors. The card sits
 above the touch point. Address-bar drop feedback follows the bar's pill shape
 with a thin outline and subtle tint; blank-page targets keep their rounded shape.
 WebView-started drags use the same card while preserving their original payload.
-Their preview fits the native drag surface, which can reduce its size.
+Nagi's drop targets read the destination from Chromium's title-and-URL text payload,
+and the card uses the hit-tested link's destination host. The card fits the native
+drag surface, which can reduce its size.
 
 ## Reloading a pending page
 

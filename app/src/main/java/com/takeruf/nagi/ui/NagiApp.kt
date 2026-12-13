@@ -211,7 +211,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         if (sidebarAdaptation.compact) setSidebarCollapsed(true)
         scope.launch { pendingNewTabId = vm.createTab() }
     }
-    fun openDroppedLinkInNewTab(url: String) {
+    fun openLinkInNewTab(url: String) {
         omniboxOpen = false
         rightFocused = false
         vm.newTab(url)
@@ -350,10 +350,12 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
     LaunchedEffect(incomingRequests) { incomingRequests.collect { request ->
         vm.state.first { it.ready }
         when (request) {
-            is BrowserLaunchRequest.Navigate -> vm.newTab(request.url)
-            is BrowserLaunchRequest.WebSearch -> vm.newSearchTab(request.query)
+            is BrowserLaunchRequest.Navigate -> openLinkInNewTab(request.url)
+            is BrowserLaunchRequest.WebSearch -> {
+                vm.newSearchTab(request.query)
+                navigate("browser")
+            }
         }
-        navigate("browser")
     } }
     LaunchedEffect(state.currentSpace?.id) {
         state.currentSpace?.id?.let { id ->
@@ -560,7 +562,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                                             openOmnibox(tab = tab, entryBounds = bounds, animate = false, droppedUrl = url)
                                         },
                                         onNewTab = ::newTab, onTabs = { setSidebarCollapsed(false) },
-                                        onNewTabUrl = ::openDroppedLinkInNewTab,
+                                        onNewTabUrl = ::openLinkInNewTab,
                                         pageMenuState = pageMenuState,
                                         phoneShortcutActions = phoneShortcutActions,
                                         onClosePrivateBrowsing = closePrivateBrowsing,
@@ -623,7 +625,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                         CompactBrowserBar(state.visibleTabs.size,
                             canGoBack = focusedPage?.readerArticle != null || focusedPage?.canGoBack == true || canCloseTabOnBack,
                             onBack = ::back, onNewTab = ::newTab,
-                            onNewTabUrl = ::openDroppedLinkInNewTab,
+                            onNewTabUrl = ::openLinkInNewTab,
                             onHome = { showFind = false; focusedEngine?.loadUrl("about:blank") },
                             onSearch = if (state.settings.bottomSearchBar) null else { { openOmnibox() } },
                             onTabs = { setSidebarCollapsed(false) },

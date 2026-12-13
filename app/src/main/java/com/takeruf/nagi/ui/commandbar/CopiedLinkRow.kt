@@ -10,10 +10,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.takeruf.nagi.R
 import com.takeruf.nagi.browser.search.CopiedContent
 import com.takeruf.nagi.ui.components.AddressActionButton
@@ -54,6 +59,38 @@ internal fun CopiedLinkRow(content: CopiedContent?, isLink: Boolean, active: Boo
                     if (content == null) R.string.ui_show_copied_text else R.string.ui_hide_copied_text
                 }),
                 Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+internal fun CopiedTextUrlRow(url: String, active: Boolean, minHeight: Dp, verticalPadding: Dp,
+    modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val strings = rememberNagiStrings()
+    val colors = MaterialTheme.colorScheme
+    val foreground = if (active) colors.onSecondaryContainer else colors.onSurface
+    val detailColor = if (active) foreground else colors.onSurfaceVariant
+    val uri = url.toUri()
+    val origin = "${uri.scheme}://${uri.encodedAuthority}"
+    val detail = url.removePrefix(origin)
+    Row(
+        modifier.fillMaxWidth().clip(NagiShapes.Rounded)
+            .background(if (active) colors.secondaryContainer else Color.Transparent)
+            .semantics { selected = active; contentDescription = strings(R.string.ui_open_1_s, url) }
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = minHeight).padding(horizontal = 12.dp, vertical = verticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            Icon(NagiIcons.Link, null, Modifier.size(20.dp), tint = foreground)
+        }
+        // Keep the path readable even in a Split pane whose address dropdown is narrow.
+        Column(Modifier.weight(1f).clearAndSetSemantics { }) {
+            Text(strings(R.string.ui_open_1_s, origin), color = foreground,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            if (detail.isNotEmpty()) Text(detail, color = detailColor, style = MaterialTheme.typography.bodySmall,
+                maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
         }
     }
 }

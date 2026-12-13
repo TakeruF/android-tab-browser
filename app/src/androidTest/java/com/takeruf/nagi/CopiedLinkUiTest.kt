@@ -88,13 +88,14 @@ class CopiedLinkUiTest {
             if (text) clipboard.url = "asa"
             favorites = items(3)
             start(411, dark = text)
+            val automaticReads = if (text) 1 else 0
             val input = compose.onNodeWithTag("command-input")
             val tiles = compose.onNodeWithTag("phone-favorites-grid").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val copied = compose.onNodeWithTag("suggestion:clipboard").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             assertTrue("Favorites appear above copied text and links", tiles.bottom <= copied.top)
             compose.onNodeWithTag("suggestion:clipboard").assertIsNotSelected()
             input.performImeAction()
-            compose.runOnIdle { assertEquals(0, clipboard.reads); assertTrue(actions.isEmpty()) }
+            compose.runOnIdle { assertEquals(automaticReads, clipboard.reads); assertTrue(actions.isEmpty()) }
             screenshot(if (text) "favorites-first-dark-text" else "favorites-first-light-link")
             // Legacy collections can be larger than today's new-Favorite limit.
             compose.runOnIdle { favorites = items(48) }
@@ -102,16 +103,18 @@ class CopiedLinkUiTest {
             input.performKeyInput { pressKey(Key.DirectionDown) }
             compose.onNodeWithTag("suggestion:clipboard").assertIsSelected().assertIsDisplayed()
             input.assertIsFocused()
-            compose.runOnIdle { assertEquals(0, clipboard.reads); assertTrue(actions.isEmpty()) }
+            compose.runOnIdle { assertEquals(automaticReads, clipboard.reads); assertTrue(actions.isEmpty()) }
             input.performKeyInput { pressKey(Key.Enter) }
-            compose.runOnIdle { assertEquals(1, clipboard.reads); assertEquals(1, actions.size) }
+            compose.runOnIdle { assertEquals(automaticReads + 1, clipboard.reads); assertEquals(1, actions.size) }
             assertEquals("", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
             compose.runOnIdle { settings = settings.copy(commandBar = settings.commandBar.copy(showSearch = false)) }
             compose.onNodeWithTag("phone-favorites-grid").assertDoesNotExist()
             compose.onNodeWithTag("suggestion:clipboard").assertDoesNotExist()
             compose.runOnIdle { settings = settings.copy(commandBar = settings.commandBar.copy(showSearch = true)) }
             compose.onNodeWithTag("phone-favorite-copied-order-0").assertIsDisplayed()
-            compose.runOnIdle { assertEquals(1, clipboard.reads); assertEquals(1, actions.size) }
+            val expectedReads = automaticReads * 2 + 1
+            if (text) compose.waitUntil(10_000) { compose.runOnIdle { clipboard.reads } >= expectedReads }
+            compose.runOnIdle { assertEquals(expectedReads, clipboard.reads); assertEquals(1, actions.size) }
         }
     }
 
@@ -187,7 +190,7 @@ class CopiedLinkUiTest {
         compose.onNodeWithTag("suggestion:clipboard").assertTextContains(instrumentation.targetContext.getString(R.string.ui_copied_text))
         compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertDoesNotExist()
         input.performImeAction()
-        compose.runOnIdle { assertEquals(0, clipboard.reads); assertTrue(actions.isEmpty()) }
+        compose.runOnIdle { assertEquals(1, clipboard.reads); assertTrue(actions.isEmpty()) }
         screenshot("phone-dark-text-hidden")
         compose.onNodeWithTag("clipboard-reveal").performClick()
         compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertTextEquals("asa")
@@ -195,7 +198,7 @@ class CopiedLinkUiTest {
         screenshot("phone-dark-text-revealed")
         compose.onNodeWithTag("clipboard-reveal").performClick()
         compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertDoesNotExist()
-        compose.runOnIdle { assertEquals(1, clipboard.reads); assertTrue(actions.isEmpty()) }
+        compose.runOnIdle { assertEquals(2, clipboard.reads); assertTrue(actions.isEmpty()) }
         compose.onNodeWithTag("clipboard-reveal").performClick()
         val latest = "chatgpt 日本語 & 中文\n한국어"
         compose.runOnIdle { clipboard.replace(latest, text = true) }
@@ -206,6 +209,43 @@ class CopiedLinkUiTest {
             assertEquals(listOf(SuggestionAction.Navigate(InputResolver.search(engine, latest).url)), actions)
         }
         assertEquals("", input.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test fun phoneShowsEmbeddedLinksWithoutRevealingTextAndArrowsCanOpenOne() {
+        val first = "https://example.test/one"
+        val second = "https://example.test/two"
+        clipboard.textClip = true
+        clipboard.url = "See $first and $second."
+        settings = settings.copy(defaultSearchEngineId = "google")
+        start(411, dark = true)
+        compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertDoesNotExist()
+        val search = compose.onNodeWithTag("suggestion:clipboard")
+        val url = compose.onNodeWithTag("suggestion:clipboard-url:0")
+        assertTrue(search.fetchSemanticsNode().boundsInRoot.bottom <= url.fetchSemanticsNode().boundsInRoot.top)
+        screenshot("phone-dark-automatic-links")
+        search.performClick()
+        val engine = DefaultSearchEngines.all.first { it.id == "google" }
+        compose.runOnIdle {
+            assertEquals(listOf(SuggestionAction.Navigate(InputResolver.search(engine, clipboard.url).url)), actions)
+            actions.clear()
+        }
+        val input = compose.onNodeWithTag("command-input")
+        input.performKeyInput { repeat(3) { pressKey(Key.DirectionDown) } }
+        compose.onNodeWithTag("suggestion:clipboard-url:1").assertIsSelected()
+        input.performKeyInput { pressKey(Key.Enter) }
+        compose.runOnIdle { assertEquals(listOf(SuggestionAction.Navigate(second)), actions) }
+        compose.onNodeWithTag("clipboard-reveal").performClick()
+        compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("clipboard-reveal").performClick()
+        compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertDoesNotExist()
+        compose.runOnIdle { theme = ThemeMode.LIGHT }
+        compose.onNodeWithTag("suggestion:clipboard-url:1").assertIsDisplayed()
+        screenshot("phone-light-automatic-links")
+        val replacement = "https://example.test/next"
+        compose.runOnIdle { clipboard.replace("Next: $replacement", text = true) }
+        val label = instrumentation.targetContext.getString(R.string.ui_open_1_s, replacement)
+        compose.onNodeWithTag("suggestion:clipboard-url:0").assertContentDescriptionEquals(label)
+        compose.onNodeWithTag("suggestion:clipboard-url:1").assertDoesNotExist()
     }
 
     @Test fun wideCopiedTextKeepsRevealAndQueryRulesAcrossLayoutsAndDensities() {
@@ -224,9 +264,10 @@ class CopiedLinkUiTest {
         compose.onNodeWithTag("suggestion:clipboard").assertDoesNotExist()
         input.assertTextEquals("保持する入力")
         input.performTextReplacement("")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("suggestion:clipboard").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertDoesNotExist()
         compose.runOnIdle { settings = settings.copy(commandBar = settings.commandBar.copy(showSearch = false)) }
         compose.onNodeWithTag("suggestion:clipboard").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(1, clipboard.reads); assertTrue(actions.isEmpty()) }
+        compose.runOnIdle { assertEquals(3, clipboard.reads); assertTrue(actions.isEmpty()) }
     }
 }

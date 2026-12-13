@@ -517,4 +517,5 @@
     <string name="ui_private_cookie_protection">"已阻止第三方 Cookie"</string>
     <string name="ui_private_session_details">"关闭无痕模式或从最近使用的应用中移除 Nagi，会清除无痕标签页和网站数据。下载的文件及您复制或分享的信息仍会保留。"</string>
     <string name="ui_private_session_title">"结束无痕会话时"</string>
+    <string name="ui_shared_text_no_link">分享的文字中没有可打开的网页链接</string>
 </resources>

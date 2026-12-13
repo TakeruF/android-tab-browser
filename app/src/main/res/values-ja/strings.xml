@@ -517,4 +517,5 @@
     <string name="ui_private_cookie_protection">"サードパーティCookieをブロック"</string>
     <string name="ui_private_session_details">"シークレットモードを終了するか、最近使ったアプリからNagiを閉じると、タブとサイトデータが削除されます。ダウンロードやコピー・共有した情報は残ります。"</string>
     <string name="ui_private_session_title">"セッションを終了すると"</string>
+    <string name="ui_shared_text_no_link">共有されたテキストに開けるリンクがありません</string>
 </resources>

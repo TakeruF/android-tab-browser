@@ -519,4 +519,5 @@
     <string name="ui_private_cookie_protection">"Las cookies de terceros están bloqueadas"</string>
     <string name="ui_private_session_details">"Al cerrar la navegación privada o quitar Nagi de las aplicaciones recientes, se borran sus pestañas y los datos de sitios. Las descargas y la información que copies o compartas permanecen."</string>
     <string name="ui_private_session_title">"Al finalizar esta sesión"</string>
+    <string name="ui_shared_text_no_link">No se encontró ningún enlace web en el texto compartido</string>
 </resources>

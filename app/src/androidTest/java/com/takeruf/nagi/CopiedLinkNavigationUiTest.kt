@@ -143,6 +143,45 @@ class CopiedLinkNavigationUiTest {
         assertEquals(initialTabIds, runBlocking { container.workspace.dao.tabs(space).filter { it.closedAt == null }.map { it.id }.toSet() })
     }
 
+    @Test fun automaticEmbeddedLinksOpenTheChosenUrlInTheTargetSplitPane() {
+        val web = views()
+        val leftView = web.first { js(it, "location.pathname") == "\"/ua-clipboard-left\"" }
+        val rightView = web.first { it !== leftView }
+        js(leftView, "document.getElementById('draft').value='保持する日本語';true")
+        val first = "${copied.origin}/ua-first-link"
+        val chosen = "${copied.origin}/ua-second-link"
+        val text = "参考：$first。次：($chosen)"
+        compose.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("QA text", text)) }
+        compose.onNodeWithTag("url-drop-$right").performClick()
+        compose.onNodeWithTag("command-input").performTextReplacement("")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("suggestion:clipboard-url:0").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("suggestion:clipboard").assertTextContains(
+            instrumentation.targetContext.getString(R.string.ui_copied_text))
+        compose.onNodeWithTag("clipboard-text", useUnmergedTree = true).assertDoesNotExist()
+        fun openLabel(url: String) = instrumentation.targetContext.getString(R.string.ui_open_1_s, url)
+        compose.onNodeWithTag("suggestion:clipboard-url:0").assertContentDescriptionEquals(openLabel(first))
+        val target = compose.onNodeWithTag("suggestion:clipboard-url:1")
+        target.assertContentDescriptionEquals(openLabel(chosen))
+        val screenshot = instrumentation.uiAutomation.takeScreenshot()
+        try {
+            java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "copied-link-split-automatic-links.png")
+                .outputStream().use { screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        } finally {
+            screenshot.recycle()
+        }
+        assertTrue(copied.requests.isEmpty())
+        target.performClick()
+        compose.waitUntil(20_000) {
+            var loaded = false
+            compose.runOnIdle { loaded = rightView.url == chosen && rightView.progress == 100 }
+            loaded
+        }
+        assertEquals(1, copied.requests.count { it.path == "/ua-second-link" })
+        assertEquals(0, copied.requests.count { it.path == "/ua-first-link" })
+        assertEquals("\"保持する日本語\"", js(leftView, "document.getElementById('draft').value"))
+        assertEquals(initialTabIds, runBlocking { container.workspace.dao.tabs(space).filter { it.closedAt == null }.map { it.id }.toSet() })
+    }
+
     @Test fun realCopiedTextRevealMakesNoRequestAndTapSearchesInTheChosenPaneWithItsPartnerRetained() {
         val engine = SearchEngine("clipboard-fixture", "Clipboard Fixture", "clipboardfixture", "${copied.origin}/ua-search?q={query}")
         runBlocking {

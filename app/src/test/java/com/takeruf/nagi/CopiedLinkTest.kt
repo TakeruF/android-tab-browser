@@ -16,8 +16,35 @@ class CopiedLinkTest {
         override fun subscribe(onChange: () -> Unit): () -> Unit = {}
     }
 
-    @Test fun metadataCanOfferAnUnclassifiedHiddenCandidateWithoutReadingText() {
+    @Test fun copiedProseKeepsItsSearchTextAndListsUniqueLinksInOrder() {
+        val first = "https://example.test/wiki/Thing_(film)"
+        val fragment = "https://example.test/article#:~:text=%E6%97%A5%E6%9C%AC%E8%AA%9E,summary"
+        val text = "$first\n参考：($first)、引用「$fragment」。"
+        val content = requireNotNull(CopiedLinkPolicy.content(text))
+        assertEquals(text, content.text)
+        assertNull(content.url)
+        assertEquals(listOf(first, fragment), content.embeddedUrls)
+        assertTrue(requireNotNull(CopiedLinkPolicy.content(fragment)).embeddedUrls.isEmpty())
+    }
+
+    @Test fun anEmbeddedLinkActionRejectsAReplacementEvenWithTheSameTimestamp() {
         val clipboard = Clipboard()
+        val first = "https://example.test/one"
+        clipboard.description = CopiedLinkMetadata(1, text = true, uri = false, classifiedUrl = true)
+        clipboard.contents = CopiedLinkContent(1, "Open: $first")
+        val state = CopiedLinkState(clipboard)
+        state.refresh()
+        assertEquals(listOf(first), state.embeddedUrls)
+        assertNull(state.revealedContent)
+        assertFalse(state.isLink)
+        assertEquals(first, state.readEmbeddedLink(first))
+        clipboard.contents = CopiedLinkContent(1, "A different copy: $first")
+        assertNull(state.readEmbeddedLink(first))
+        assertNull(state.revealedContent)
+    }
+
+    @Test fun metadataCanOfferAUriWithoutReadingItsContents() {
+        val clipboard = Clipboard().apply { description = CopiedLinkMetadata(1, text = false, uri = true) }
         val state = CopiedLinkState(clipboard)
         state.refresh()
         assertTrue(state.available)
@@ -48,12 +75,12 @@ class CopiedLinkTest {
         state.refresh()
         assertTrue(state.toggleReveal())
         assertEquals("https://example.test/one", state.revealedContent?.url)
-        assertEquals(1, clipboard.reads)
+        assertEquals(2, clipboard.reads)
         assertTrue(state.toggleReveal())
         assertNull(state.revealedContent?.url)
         state.refresh()
         assertTrue(state.available)
-        assertEquals(1, clipboard.reads)
+        assertEquals(2, clipboard.reads)
     }
 
     @Test fun aNewClipboardItemHidesPreviousDetails() {
@@ -67,7 +94,7 @@ class CopiedLinkTest {
         assertTrue(state.available)
         assertNull(state.revealedContent?.url)
         assertTrue(state.revision > revision)
-        assertEquals(1, clipboard.reads)
+        assertEquals(3, clipboard.reads)
     }
 
     @Test fun openingReadsTheCurrentClipboardRatherThanTheOldPreview() {
@@ -83,11 +110,11 @@ class CopiedLinkTest {
         val clipboard = Clipboard()
         val state = CopiedLinkState(clipboard)
         state.refresh(); state.toggleReveal()
-        clipboard.contents = CopiedLinkContent(1, "https://example.test/replaced")
+        clipboard.contents = CopiedLinkContent(1, "New: https://example.test/replaced")
         state.refresh(contentChanged = true)
         assertNull(state.revealedContent?.url)
-        assertEquals(1, clipboard.reads)
-        assertEquals("https://example.test/replaced", state.readContent()?.url)
+        assertEquals(3, clipboard.reads)
+        assertEquals(listOf("https://example.test/replaced"), state.embeddedUrls)
     }
 
     @Test fun anEmptyItemStaysRejectedUntilTheClipboardChanges() {
@@ -104,11 +131,14 @@ class CopiedLinkTest {
     }
 
     @Test fun clearingOrBackgroundingDropsAllRevealedUiState() {
-        val clipboard = Clipboard()
+        val clipboard = Clipboard().apply { contents = CopiedLinkContent(1, "See https://example.test/one") }
         val state = CopiedLinkState(clipboard)
-        state.refresh(); state.toggleReveal(); state.clear()
+        state.refresh()
+        assertEquals(listOf("https://example.test/one"), state.embeddedUrls)
+        state.toggleReveal(); state.clear()
         assertFalse(state.available)
         assertNull(state.revealedContent?.url)
+        assertTrue(state.embeddedUrls.isEmpty())
         clipboard.description = null; clipboard.contents = null
         state.refresh()
         assertFalse(state.available)
@@ -125,7 +155,7 @@ class CopiedLinkTest {
         assertNull(state.revealedContent?.url)
     }
 
-    @Test fun classifiedPlainTextIsOfferedHiddenAndOnlyReadOnReveal() {
+    @Test fun classifiedPlainTextIsScannedOnceAndItsBodyStaysHidden() {
         val clipboard = Clipboard().apply {
             description = CopiedLinkMetadata(1, true, false, classifiedUrl = false)
             contents = CopiedLinkContent(1, "asa 日本語 & 中文\n次の行")
@@ -135,13 +165,26 @@ class CopiedLinkTest {
         assertTrue(state.available)
         assertFalse(state.isLink)
         assertNull(state.revealedContent)
-        assertEquals(0, clipboard.reads)
+        assertTrue(state.embeddedUrls.isEmpty())
+        assertEquals(1, clipboard.reads)
         assertTrue(state.toggleReveal())
         assertEquals("asa 日本語 & 中文\n次の行", state.revealedContent?.text)
         assertFalse(state.isLink)
         assertTrue(state.toggleReveal())
         assertNull(state.revealedContent)
+        assertEquals(2, clipboard.reads)
+    }
+
+    @Test fun sensitiveMetadataClearsAutomaticLinksWithoutReadingTheReplacement() {
+        val clipboard = Clipboard().apply { contents = CopiedLinkContent(1, "See https://example.test/one") }
+        val state = CopiedLinkState(clipboard)
+        state.refresh()
+        assertEquals(listOf("https://example.test/one"), state.embeddedUrls)
+        clipboard.description = CopiedLinkMetadata(1, text = true, uri = false, sensitive = true)
+        state.refresh(contentChanged = true)
         assertEquals(1, clipboard.reads)
+        assertTrue(state.embeddedUrls.isEmpty())
+        assertFalse(state.available)
     }
 
     @Test fun copiedTextSearchesTheConfiguredDefaultLiterallyWithoutCommandOrKeywordDispatch() {
@@ -164,7 +207,7 @@ class CopiedLinkTest {
         state.refresh(); state.toggleReveal()
         assertTrue(state.isLink)
         clipboard.contents = CopiedLinkContent(2, "newest text")
-        assertEquals(CopiedContent("newest text", null), state.readContent())
+        assertEquals(CopiedContent("newest text", null, emptyList()), state.readContent())
         assertNull(state.revealedContent)
         assertFalse(state.isLink)
         assertTrue(state.toggleReveal())
