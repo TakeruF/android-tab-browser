@@ -110,7 +110,11 @@ data class BrowserSettings(
     val compactUiMode: CompactUiMode = CompactUiMode.AUTO,
     val commandBarLayout: CommandBarLayout = CommandBarLayout.ANCHORED,
     val commandBarLayoutNoticeDismissed: Boolean = false,
+    val allowedExternalApps: Set<AllowedExternalApp> = emptySet(),
 )
+
+/** Scheme used to route later implicit links to a package the user picked. */
+data class AllowedExternalApp(val packageName: String, val scheme: String)
 
 data class WorkspaceSnapshot(
     val spaces: List<Space> = emptyList(), val tabs: List<BrowserTab> = emptyList(),

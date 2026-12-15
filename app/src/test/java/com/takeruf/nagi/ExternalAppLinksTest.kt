@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import com.takeruf.nagi.browser.engine.ExternalAppLinks
 import com.takeruf.nagi.browser.engine.NativeBrowserHost
 import com.takeruf.nagi.data.datastore.SettingsStore
+import com.takeruf.nagi.domain.model.AllowedExternalApp
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
@@ -116,6 +117,54 @@ class ExternalAppLinksTest {
         } finally { host.dispose(); controller.pause().stop().destroy() }
     }
 
+    @Test fun allowingAPackageDoesNotDisableBlockingForOtherApps() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).create()
+        val activity = controller.get()
+        val host = NativeBrowserHost(activity)
+        controller.start().resume()
+        try {
+            var allowed = emptySet<AllowedExternalApp>()
+            host.blockExternalApps = { true }
+            host.allowedExternalApps = { allowed }
+            val url = "intent://open#Intent;scheme=demo;package=demo.chosen;end"
+            host.openExternalLink(url) {}
+            host.allowBlockedExternalApp(host.blockedExternalApps.value!!) { allowed += it }
+            assertEquals("demo.chosen", shadowOf(activity).nextStartedActivity.`package`)
+            assertEquals(setOf(AllowedExternalApp("demo.chosen", "demo")), allowed)
+
+            host.openExternalLink("demo://next") {}
+            assertNull(host.blockedExternalApps.value)
+            assertEquals("demo.chosen", shadowOf(activity).nextStartedActivity.`package`)
+
+            host.openExternalLink("intent://open#Intent;scheme=demo;package=demo.other;end") {}
+            assertNotNull(host.blockedExternalApps.value)
+            assertNull(shadowOf(activity).nextStartedActivity)
+
+            allowed = emptySet()
+            host.openExternalLink(url) {}
+            assertNotNull(host.blockedExternalApps.value)
+            assertNull(shadowOf(activity).nextStartedActivity)
+            assertTrue(host.blockExternalApps())
+        } finally { host.dispose(); controller.pause().stop().destroy() }
+    }
+
+    @Test fun implicitAllowAlwaysWaitsForAndroidToSelectAnApp() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).create()
+        val activity = controller.get()
+        val host = NativeBrowserHost(activity)
+        controller.start().resume()
+        try {
+            host.blockExternalApps = { true }
+            val allowed = mutableSetOf<AllowedExternalApp>()
+            host.openExternalLink("demo://open") {}
+            host.allowBlockedExternalApp(host.blockedExternalApps.value!!) { allowed += it }
+            val chooser = shadowOf(activity).nextStartedActivity
+            assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+            assertTrue(allowed.isEmpty())
+            assertTrue(host.blockExternalApps())
+        } finally { host.dispose(); controller.pause().stop().destroy() }
+    }
+
     @Test fun webLinksStayInNagiUnlessAnAppHandlesTheHost() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).create()
         val activity = controller.get()
@@ -148,9 +197,16 @@ class ExternalAppLinksTest {
         try {
             val settings = SettingsStore(RuntimeEnvironment.getApplication(), store)
             assertFalse(settings.settings.first().blockExternalApps)
-            settings.update { it.copy(blockExternalApps = true) }
+            assertTrue(settings.settings.first().allowedExternalApps.isEmpty())
+            val app = AllowedExternalApp("demo.app", "demo")
+            settings.update { it.copy(blockExternalApps = true, allowedExternalApps = setOf(app)) }
             settings.update { it.copy(openLinksInNewTab = true) }
-            assertTrue(SettingsStore(RuntimeEnvironment.getApplication(), store).settings.first().blockExternalApps)
+            val saved = SettingsStore(RuntimeEnvironment.getApplication(), store).settings.first()
+            assertTrue(saved.blockExternalApps)
+            assertEquals(setOf(app), saved.allowedExternalApps)
+            settings.update { it.copy(allowedExternalApps = emptySet()) }
+            assertTrue(settings.settings.first().blockExternalApps)
+            assertTrue(settings.settings.first().allowedExternalApps.isEmpty())
             settings.update { it.copy(blockExternalApps = false) }
             assertFalse(settings.settings.first().blockExternalApps)
         } finally { scope.cancel(); file.delete() }

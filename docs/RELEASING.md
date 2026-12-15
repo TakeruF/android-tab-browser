@@ -17,7 +17,7 @@ The previously checked Play app-signing certificate differs from the GitHub/webs
 For a local comparison APK, use
 `./gradlew :app:assemblePlayDebug -PnagiSideBySide=true -PnagiAutofillDiagnostics=false --no-parallel`.
 This Debug-only variant is labeled **Nagi Test**, uses package
-`com.takeruf.nagi.preview`, and displays **1.7.4-beta**. Its version code remains
+`com.takeruf.nagi.preview`, and displays **1.7.5-beta**. Its version code remains
 the configured development code. This does not change the normal Debug or
 Release version, prepare a Play upload, or publish a release.
 

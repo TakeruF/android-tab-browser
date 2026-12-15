@@ -306,6 +306,8 @@
     <string name="ui_external_apps_blocked">外部アプリへの起動をブロックしました</string>
     <string name="ui_allow_once">一度だけ許可</string>
     <string name="ui_allow_always">常に許可</string>
+    <string name="ui_edit_external_app_allowlist">外部アプリの許可リストを編集</string>
+    <string name="ui_external_app_allowlist_empty">常に許可した外部アプリはありません。</string>
     <string name="ui_dismiss_external_app_notice">外部アプリの通知を閉じる</string>
     <string name="ui_video">動画</string>
     <string name="ui_video_auto_pip">ホームに戻ったときにPiPで再生</string>

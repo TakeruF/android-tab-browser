@@ -306,6 +306,8 @@
     <string name="ui_external_apps_blocked">"Apertura de aplicación externa bloqueada"</string>
     <string name="ui_allow_once">"Permitir una vez"</string>
     <string name="ui_allow_always">"Permitir siempre"</string>
+    <string name="ui_edit_external_app_allowlist">Editar lista de apps externas permitidas</string>
+    <string name="ui_external_app_allowlist_empty">No hay apps externas con permiso permanente.</string>
     <string name="ui_dismiss_external_app_notice">"Cerrar aviso de aplicación externa"</string>
     <string name="ui_video">"Vídeo"</string>
     <string name="ui_video_auto_pip">"Activar imagen en imagen automáticamente"</string>

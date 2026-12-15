@@ -13,6 +13,10 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
+        <!-- Maps' host-specific HTTPS handler can be hidden from scheme-only queries. -->
+        <package android:name="com.google.android.apps.maps" />
+        <!-- Display WeChat's installed app name in the allowlist. -->
+        <package android:name="com.tencent.mm" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />

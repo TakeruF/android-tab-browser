@@ -59,6 +59,7 @@ import com.takeruf.nagi.browser.search.AiSearchEngines
 import com.takeruf.nagi.browser.search.CommonSearchEngines
 import com.takeruf.nagi.browser.search.SearchEngineOrder
 import com.takeruf.nagi.browser.search.BrowserCommand
+import com.takeruf.nagi.browser.engine.externalAppLabel
 import com.takeruf.nagi.domain.model.*
 import com.takeruf.nagi.ui.browser.*
 import com.takeruf.nagi.ui.components.ToolButton
@@ -140,6 +141,11 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
     var clearHistory by remember { mutableStateOf(false) }
     var clearSiteData by remember { mutableStateOf(false) }
     val prefs = state.settings
+    var editExternalApps by rememberSaveable { mutableStateOf(false) }
+    if (editExternalApps) ExternalAppAllowlistDialog(prefs.allowedExternalApps,
+        onRemove = { packageName -> vm.updateSettings { settings ->
+            settings.copy(allowedExternalApps = settings.allowedExternalApps.filterNot { it.packageName == packageName }.toSet())
+        } }, onDismiss = { editExternalApps = false })
     var pendingSpacesEnabled by rememberSaveable { mutableStateOf<Boolean?>(null) }
     pendingSpacesEnabled?.let { enabled ->
         NagiDialog(
@@ -211,6 +217,9 @@ fun SettingsScreen(state: BrowserUiState, vm: BrowserViewModel, onClearSiteData:
                                 }
                                 SettingToggle(strings(R.string.ui_open_links_in_new_tab), null, prefs.openLinksInNewTab) { value -> vm.updateSettings { it.copy(openLinksInNewTab = value) } }
                                 SettingToggle(strings(R.string.ui_block_external_apps), null, prefs.blockExternalApps) { value -> vm.updateSettings { it.copy(blockExternalApps = value) } }
+                                SettingsAction(strings(R.string.ui_edit_external_app_allowlist), Modifier.testTag("external-app-allowlist")) {
+                                    editExternalApps = true
+                                }
                                 SettingToggle(strings(R.string.ui_page_drag), null, prefs.nativePageDrag) { value -> vm.updateSettings { it.copy(nativePageDrag = value) } }
                                 SettingToggle(strings(R.string.ui_restore_tabs_on_launch), null, prefs.restoreTabs) { value -> vm.updateSettings { it.copy(restoreTabs = value) } }
                                 SettingToggle(strings(R.string.ui_desktop_site_by_default), null, prefs.desktopDefault) { value -> vm.updateSettings { it.copy(desktopDefault = value) } }
@@ -645,6 +654,32 @@ private fun SearchEngineTitle(title: String, isAi: Boolean, isDefault: Boolean) 
             }
         }
     }
+}
+
+@Composable
+private fun ExternalAppAllowlistDialog(allowed: Set<AllowedExternalApp>, onRemove: (String) -> Unit, onDismiss: () -> Unit) {
+    val strings = rememberNagiStrings()
+    val context = LocalContext.current
+    val apps = remember(context, allowed) {
+        allowed.map { it.packageName }.distinct().map { it to externalAppLabel(context, it) }.sortedBy { it.second }
+    }
+    NagiDialog(onDismissRequest = onDismiss,
+        title = { Text(strings(R.string.ui_edit_external_app_allowlist)) },
+        text = {
+            Column {
+                if (apps.isEmpty()) Text(strings(R.string.ui_external_app_allowlist_empty))
+                apps.forEach { (packageName, name) ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                            if (packageName != name) Text(packageName, style = MaterialTheme.typography.bodySmall)
+                        }
+                        ToolButton(NagiIcons.Trash2, strings(R.string.ui_remove_1_s, name)) { onRemove(packageName) }
+                    }
+                }
+            }
+        },
+        confirmButton = { NagiConfirmButton(onClick = onDismiss) { Text(strings(R.string.ui_new_tab_done)) } })
 }
 
 @Composable

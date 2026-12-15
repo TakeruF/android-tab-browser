@@ -1,10 +1,19 @@
 package com.takeruf.nagi.browser.engine
 
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import java.util.Locale
 
 internal data class ExternalAppLink(val intent: Intent, val webFallback: String?, val isWebLink: Boolean)
+
+internal fun externalAppLabel(context: Context, packageName: String): String = try {
+    val manager = context.packageManager
+    manager.getApplicationInfo(packageName, 0).loadLabel(manager).toString()
+} catch (_: PackageManager.NameNotFoundException) {
+    packageName
+}
 
 internal object ExternalAppLinks {
     private val blockedSchemes = setOf("about", "javascript", "data", "file", "content", "blob", "intent", "android-app")

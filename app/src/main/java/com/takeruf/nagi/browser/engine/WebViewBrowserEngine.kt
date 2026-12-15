@@ -10,6 +10,8 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
 import android.os.Message
+import android.os.SystemClock
+import android.view.View
 import android.webkit.*
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
@@ -53,6 +55,7 @@ class WebViewBrowserEngine(
     private var zoomInteractionVersion = 0L
     private var nativeDragPending = false
     private val secondaryClick = NativeSecondaryClick(context)
+    private val externalAppNavigation = ExternalAppNavigation(SystemClock::elapsedRealtime)
     private val webView: WebView = object : WebView(webTheme) {
         private var floatingSelectionMode: android.view.ActionMode? = null
         // Only a tap can reach SPA click handlers. A scroll/fling release must not pay
@@ -107,9 +110,14 @@ class WebViewBrowserEngine(
         }
         override fun onDetachedFromWindow() {
             nativeDragPending = false
+            externalAppNavigation.clear()
             pointerSelection.invalidate()
             secondaryClick.reset()
             super.onDetachedFromWindow()
+        }
+        override fun onWindowVisibilityChanged(visibility: Int) {
+            if (visibility != View.VISIBLE) externalAppNavigation.clear()
+            super.onWindowVisibilityChanged(visibility)
         }
         override fun startActionMode(callback: android.view.ActionMode.Callback, type: Int): android.view.ActionMode? {
             if (type != android.view.ActionMode.TYPE_FLOATING) return super.startActionMode(callback, type)
@@ -398,17 +406,28 @@ class WebViewBrowserEngine(
                 // Frame downloads go through request interception so blocking and
                 // mixed-content policy run before the native handoff.
                 if (!request.isForMainFrame) return false
-                if (request.method.equals("GET", true)) HttpDownloadIntent.navigationName(request.url.toString())?.let { name ->
-                    if (canHandoffBeforeResponse(request.url.toString())) {
-                        offerHttpDownload(request.url.toString(), view.settings.userAgentString, null, null, name,
+                val url = request.url.toString()
+                val get = request.method.equals("GET", true)
+                if (get) HttpDownloadIntent.navigationName(url)?.let { name ->
+                    if (canHandoffBeforeResponse(url)) {
+                        externalAppNavigation.clear()
+                        offerHttpDownload(url, view.settings.userAgentString, null, null, name,
                             restoreDocument = request.isRedirect)
                         return true
                     }
                 }
                 val requestGeneration = ++navigationRequestGeneration
-                val url = request.url.toString()
                 val scheme = request.url.scheme?.lowercase()
-                if (request.hasGesture() && host.openExternalLink(url) { fallback ->
+                val web = scheme == "http" || scheme == "https"
+                val hasGesture = request.hasGesture()
+                val visible = view.isVisibleForExternalAppNavigation()
+                if (!visible || hasGesture) externalAppNavigation.clear()
+                // Direct gestures also work during Chromium's initial, still-unattached popup load.
+                val initialPopup = isPopupWindow && !hasCommittedDocument &&
+                    popupOpener?.webView?.isVisibleForExternalAppNavigation() == true
+                val canOpenApp = if (hasGesture) visible || initialPopup
+                else !web && visible && externalAppNavigation.consume(view.url, request.isRedirect)
+                if (get && canOpenApp && host.openExternalLink(url) { fallback ->
                         // A popup's initial navigation can call us while Chromium is
                         // still attaching its native contents. Re-entering loadUrl
                         // here can terminate the process; finish this callback first.
@@ -416,21 +435,24 @@ class WebViewBrowserEngine(
                             if (!destroyed && requestGeneration == navigationRequestGeneration) loadUrl(fallback)
                         }
                     }) return true
-                if (scheme == "http" || scheme == "https") {
-                    if (request.hasGesture() && openLinksInNewTab() && !(isPopupWindow && !hasCommittedDocument)) {
+                if (web) {
+                    if (hasGesture && openLinksInNewTab() && !(isPopupWindow && !hasCommittedDocument)) {
                         eventChannel.trySend(EngineEvent.OpenTab(url)); return true
                     }
+                    val sameDocument = isSameDocumentFragment(url)
+                    if (get && visible && !sameDocument) {
+                        externalAppNavigation.followWebRequest(url, view.url, hasGesture, request.isRedirect)
+                    } else externalAppNavigation.clear()
                     pendingExplicitLoad?.let { pending ->
-                        if (request.isRedirect && request.method.equals("GET", true)) pendingExplicitLoad = pending.copy(currentUrl = url)
-                        else if (request.hasGesture() || !request.method.equals("GET", true)) pendingExplicitLoad = null
+                        if (request.isRedirect && get) pendingExplicitLoad = pending.copy(currentUrl = url)
+                        else if (hasGesture || !get) pendingExplicitLoad = null
                     }
-                    if (!isSameDocumentFragment(url) && !request.isRedirect) {
-                        if (request.hasGesture()) translationNavigation.followLink()
+                    if (!sameDocument && !request.isRedirect) {
+                        if (hasGesture) translationNavigation.followLink()
                         else if (!state.value.isLoading) translationNavigation.reset()
                     }
                     val mode = displayModeFor(url)
-                    if (request.method.equals("GET", true) && !isSameDocumentFragment(url) &&
-                        mode != null && mode != currentDisplayMode()) {
+                    if (get && !sameDocument && mode != null && mode != currentDisplayMode()) {
                         // The UA setter can reload the old visible URL while WebView is
                         // processing a link or redirect. Cancel this request first, then
                         // start the target with its chosen UA after the callback returns.
@@ -439,7 +461,9 @@ class WebViewBrowserEngine(
                         }?.value?.takeIf(String::isNotBlank)
                         val headers = referer?.let { mapOf("Referer" to it) }.orEmpty()
                         view.post {
-                            if (!destroyed && requestGeneration == navigationRequestGeneration) loadUrl(url, headers, preserveTranslation = true)
+                            if (!destroyed && requestGeneration == navigationRequestGeneration) {
+                                loadUrl(url, headers, preserveTranslation = true, preserveExternalAppNavigation = true)
+                            }
                         }
                         return true
                     }
@@ -449,11 +473,12 @@ class WebViewBrowserEngine(
                     return false
                 }
                 if (scheme == "about") return url != "about:blank"
-                host.showMessage(strings(R.string.ui_this_address_type_is_not_supported))
+                if (canOpenApp) host.showMessage(strings(R.string.ui_this_address_type_is_not_supported))
                 return true
             }
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 if (url == "about:blank" && state.value.url != "about:blank" && pendingLoadPresentation?.first != url) return
+                externalAppNavigation.documentStarted(url)
                 scriptDialogReply?.invoke(null)
                 pendingLoadPresentation?.also { pendingLoadPresentation = null }?.second?.invoke()
                 liveDocumentUrl = url
@@ -499,6 +524,7 @@ class WebViewBrowserEngine(
                 // An initial/cancelled blank page must not replace a requested web page
                 // in PageState or Room. Start/finish callbacks enforce the same boundary.
                 if (url == "about:blank" && state.value.url != "about:blank") return
+                if (isReload) externalAppNavigation.clear()
                 liveDocumentUrl = url
                 applyPageDarkening(view, url)
                 val sameDocument = historyPreviews.historyUpdated()
@@ -566,6 +592,7 @@ class WebViewBrowserEngine(
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) {
+                    externalAppNavigation.clear()
                     loadingTimeout?.cancel()
                     failedNavigation = true
                     val kind = when (error.errorCode) {
@@ -1122,9 +1149,11 @@ class WebViewBrowserEngine(
         pointerSelection.invalidate()
         if (secondaryClick.selectionOnly) secondaryClick.reset()
     }
-    private fun loadUrl(url: String, extraHeaders: Map<String, String>, preserveTranslation: Boolean = false) {
+    private fun loadUrl(url: String, extraHeaders: Map<String, String>, preserveTranslation: Boolean = false,
+        preserveExternalAppNavigation: Boolean = false) {
         if (destroyed) return
         if (url != "about:blank" && !url.startsWith("http://", true) && !url.startsWith("https://", true)) return
+        if (!preserveExternalAppNavigation) externalAppNavigation.clear()
         HttpDownloadIntent.navigationName(url)?.takeIf { canHandoffBeforeResponse(url) }?.let { name ->
             offerHttpDownload(url, webView.settings.userAgentString, null, null, name)
             return
@@ -1169,6 +1198,7 @@ class WebViewBrowserEngine(
         if (extraHeaders.isEmpty()) webView.loadUrl(url) else webView.loadUrl(url, extraHeaders)
     }
     override fun reload() { if (!destroyed) {
+        externalAppNavigation.clear()
         scriptDialogReply?.invoke(null)
         pageLeaveReply?.invoke(false)
         pendingLoadPresentation = null
@@ -1215,6 +1245,7 @@ class WebViewBrowserEngine(
     }
 
     override fun goBack() { cancelPointerSelectionMenu(); if (state.value.readerArticle != null) { toggleReader(); return }; if (canGoBack()) {
+        externalAppNavigation.clear()
         scriptDialogReply?.invoke(null)
         pageLeaveReply?.invoke(false)
         pendingLoadPresentation = null
@@ -1233,6 +1264,7 @@ class WebViewBrowserEngine(
         update { it.copy(isLoading = true, error = null) }; watchLoading(); webView.goBack()
     } }
     override fun goForward() { if (canGoForward()) {
+        externalAppNavigation.clear()
         scriptDialogReply?.invoke(null)
         pageLeaveReply?.invoke(false)
         pendingLoadPresentation = null
@@ -1467,6 +1499,8 @@ class WebViewBrowserEngine(
         return (url.contains('#') || current.contains('#')) &&
             url.substringBefore('#') == current.substringBefore('#')
     }
+    private fun WebView.isVisibleForExternalAppNavigation(): Boolean =
+        isAttachedToWindow && isShown && windowVisibility == View.VISIBLE
     override fun setDesktopMode(enabled: Boolean) {
         if (destroyed) return
         siteDisplayModes.remember(state.value.url, enabled)
@@ -1536,7 +1570,10 @@ class WebViewBrowserEngine(
         pageTranslation.reset(restore = true)
     } }
     override fun setVisible(visible: Boolean) {
-        if (!visible) cancelPointerSelectionMenu()
+        if (!visible) {
+            externalAppNavigation.clear()
+            cancelPointerSelectionMenu()
+        }
         pageTranslation.setVisible(visible)
         humanVerification.setVisible(visible)
         if (visible) webView.onResume() else webView.onPause()
@@ -1549,6 +1586,7 @@ class WebViewBrowserEngine(
     }
     override fun restoreState(snapshot: EngineSnapshot): Boolean {
         if (snapshot !is WebViewSnapshot) return false
+        externalAppNavigation.clear()
         pendingExplicitLoad = null
         cancelZoomWork(); cancelSnapshotPresentationRestore()
         navigationRequestGeneration++
@@ -1602,6 +1640,7 @@ class WebViewBrowserEngine(
             !fullscreenActive && pendingHttpDownloads.isEmpty() && zoomJob?.isActive != true && restoredZoomPercent == null && !pageDownloads.isBusy && !pageTranslation.active) }
     }
     override fun destroy() {
+        externalAppNavigation.clear()
         scriptDialogReply?.invoke(null)
         pageLeaveReply?.invoke(false)
         pendingLoadPresentation = null

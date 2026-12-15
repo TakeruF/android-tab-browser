@@ -2,6 +2,7 @@ package com.takeruf.nagi
 
 import android.net.Uri
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -53,7 +54,7 @@ class ExternalAppPopupUiTest {
             <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>External popup opener</title>
             <a id="play" href="$playUrl" target="_blank" rel="noopener noreferrer"
-               style="display:block;margin:40px;width:180px;height:80px">Google Play</a>
+               style="position:fixed;left:40px;bottom:40px;width:180px;height:80px">Google Play</a>
             <textarea id="draft">Unsent 日本語</textarea>
             <script>window.openerToken='same live document';</script>
         """.trimIndent(), "/external-fallback" to """
@@ -87,11 +88,9 @@ class ExternalAppPopupUiTest {
 
     private fun tapLink(element: String = "document.getElementById('play')") {
         compose.waitForIdle()
-        // A prior app-block notice can cover the fixture's top-of-page link on
-        // phones. Dismiss it explicitly rather than tapping through an overlay.
+        // A prior app-block notice can cover links on the live page.
         val notices = compose.onAllNodesWithTag("external-app-notice").fetchSemanticsNodes()
         if (notices.isNotEmpty()) {
-            android.util.Log.i("NagiPopupInput", "Dismissing prior notice at ${notices.single().boundsInRoot}")
             compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_dismiss_external_app_notice)).performClick()
             compose.waitForIdle()
         }
@@ -102,16 +101,22 @@ class ExternalAppPopupUiTest {
         runBlocking { withTimeout(5_000) { painted.await() } }
         val point = JSONArray(js(opener, """(()=>{const r=($element).getBoundingClientRect();
             return [r.x+r.width/2,r.y+r.height/2,innerWidth]})()"""))
+        val touch = FloatArray(2)
         main {
             val location = IntArray(2).also(opener::getLocationOnScreen)
-            val decor = IntArray(2).also(compose.activity.window.decorView::getLocationOnScreen)
             val scale = opener.width / point.getDouble(2)
-            val x = (location[0] - decor[0] + point.getDouble(0) * scale).toFloat()
-            val y = (location[1] - decor[1] + point.getDouble(1) * scale).toFloat()
-            val now = SystemClock.uptimeMillis()
-            for ((action, offset) in listOf(MotionEvent.ACTION_DOWN to 0L, MotionEvent.ACTION_UP to 60L)) {
-                val event = MotionEvent.obtain(now, now + offset, action, x, y, 0)
-                try { compose.activity.window.callback.dispatchTouchEvent(event) } finally { event.recycle() }
+            touch[0] = (location[0] + point.getDouble(0) * scale).toFloat()
+            touch[1] = (location[1] + point.getDouble(1) * scale).toFloat()
+        }
+        val downTime = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, touch[0], touch[1], 0)
+            try {
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue("Could not inject touch at ${touch[0]}, ${touch[1]}",
+                    instrumentation.uiAutomation.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
             }
         }
     }

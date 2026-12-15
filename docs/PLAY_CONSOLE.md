@@ -1,6 +1,14 @@
 # Google Play release preparation
 
-## Current production submission — 2026-12-13
+## Current production release — 2026-12-15
+
+**1.7.5 / code 34 is IN_REVIEW and 1.7.4 / code 33 is PUBLISHED**. The official production lifecycle was read at 20:56:45 JST on 2026-12-15.
+Play accepted the signed bundle and six languages of release notes for the
+100% rollout. The production configuration still covers the existing 177
+countries and regions. Managed publishing is off.
+See [1.7.5 verification](RELEASE_1.7.5_VERIFICATION.md).
+
+## Historical production submission — 2026-12-13
 
 **1.7.4 / code33 is IN_REVIEW**, independently confirmed at **14:25:56 JST on 2026-12-13**.
 Play accepted the signed AAB and all six release-note blocks for the requested

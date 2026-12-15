@@ -19,6 +19,10 @@ fun ExternalAppNotice(request: BlockedExternalAppRequest, onAllowOnce: () -> Uni
     val buttonShape = NagiShapes.Rounded
     BrowserNoticeCard(strings(R.string.ui_external_apps_blocked), strings(R.string.ui_dismiss_external_app_notice), onDismiss,
         modifier.testTag("external-app-notice")) {
+            request.appLabel?.let { label ->
+                Text(label, Modifier.padding(horizontal = 16.dp), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+            }
             Text(request.url, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
