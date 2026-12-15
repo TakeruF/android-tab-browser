@@ -307,6 +307,8 @@
     <string name="ui_external_apps_blocked">External app launch blocked</string>
     <string name="ui_allow_once">Allow once</string>
     <string name="ui_allow_always">Always allow</string>
+    <string name="ui_edit_external_app_allowlist">Edit external app allowlist</string>
+    <string name="ui_external_app_allowlist_empty">No external apps are always allowed.</string>
     <string name="ui_dismiss_external_app_notice">Dismiss external app notice</string>
     <string name="ui_video">Video</string>
     <string name="ui_video_auto_pip">Automatically enter picture-in-picture</string>

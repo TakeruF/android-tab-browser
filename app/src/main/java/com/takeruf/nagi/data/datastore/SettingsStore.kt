@@ -43,6 +43,7 @@ class SettingsStore(context: Context, private val store: androidx.datastore.core
         val desktop = booleanPreferencesKey("desktop_default")
         val newLinks = booleanPreferencesKey("open_links_new_tab")
         val blockExternal = booleanPreferencesKey("block_external_apps")
+        val allowedExternalApps = stringSetPreferencesKey("allowed_external_apps")
         val autoVideoPip = booleanPreferencesKey("auto_video_pip")
         val videoPopups = booleanPreferencesKey("video_popups")
         val adBlocking = booleanPreferencesKey("ad_blocking")
@@ -98,6 +99,11 @@ class SettingsStore(context: Context, private val store: androidx.datastore.core
         openLinksInNewTab = p[Keys.newLinks] ?: false,
         nativePageDrag = p[Keys.pageDrag] ?: true,
         blockExternalApps = p[Keys.blockExternal] ?: false,
+        allowedExternalApps = p[Keys.allowedExternalApps].orEmpty().mapNotNull { entry ->
+            val scheme = entry.substringBefore(':')
+            val packageName = entry.substringAfter(':', "")
+            if (scheme.isBlank() || packageName.isBlank()) null else AllowedExternalApp(packageName, scheme)
+        }.toSet(),
         autoVideoPip = p[Keys.autoVideoPip] ?: true,
         videoPopups = p[Keys.videoPopups] ?: true,
         adBlockingEnabled = p[Keys.adBlocking] ?: true,
@@ -150,6 +156,7 @@ class SettingsStore(context: Context, private val store: androidx.datastore.core
             p[Keys.videoPopups] = next.videoPopups
             p[Keys.pageDrag] = next.nativePageDrag
             p[Keys.blockExternal] = next.blockExternalApps
+            p[Keys.allowedExternalApps] = next.allowedExternalApps.map { "${it.scheme}:${it.packageName}" }.toSet()
             next.defaultAiEngineId?.let { p[Keys.aiEngine] = it } ?: p.remove(Keys.aiEngine)
             next.commonSearchEngineIds?.let { p[Keys.commonEngines] = it } ?: p.remove(Keys.commonEngines)
             p[Keys.themeColor] = next.themeColor

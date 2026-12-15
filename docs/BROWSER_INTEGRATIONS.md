@@ -57,7 +57,18 @@ the last HTTPS URL takes priority, followed by the last HTTP URL. Rich-text
 hyperlinks serve as a fallback when the plain text has no web URL. If there
 is no usable link, Nagi shows a message and keeps the current tab.
 
-External-app links such as Google Play retain the existing launch/block policy.
+Nagi hands browsable app links, including custom schemes and `intent:` links,
+to Android from visible pages. A top-level web navigation with a WebView user
+gesture can carry that gesture through server and script redirects for up to
+five seconds, for one app launch. Subframes, background tabs, explicit loads,
+reloads and history restoration do not inherit that gesture. Android receives
+a sanitized `ACTION_VIEW` intent. With external apps blocked, **Always allow**
+remembers the destination package. For an implicit link, Android's app picker
+identifies the app and Nagi binds later links of that scheme to the selected
+package. An unavailable or ambiguous saved destination for an implicit link
+prompts again. Other apps still require confirmation. Remove individual apps in **Settings → General
+→ Edit external app allowlist**. Private browsing keeps its own in-memory list.
+
 When a blocked or unavailable app falls back to a web page, the engine queues
 that load until `shouldOverrideUrlLoading` returns. A `target="_blank"` child can
 reach this callback while Chromium is still attaching its native popup contents;

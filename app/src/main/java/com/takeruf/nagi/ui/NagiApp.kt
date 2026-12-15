@@ -96,7 +96,10 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         !sidebarAdaptation.compact && smallestWidthDp >= 600 && state.settings.desktopDefault
     SideEffect { savedDesktopDefault = desktopDefault }
     val currentDesktopDefault by rememberUpdatedState(desktopDefault)
-    SideEffect { host.blockExternalApps = { currentSettings.blockExternalApps } }
+    SideEffect {
+        host.blockExternalApps = { currentSettings.blockExternalApps }
+        host.allowedExternalApps = { currentSettings.allowedExternalApps }
+    }
     val sessions = remember(host) { BrowserSessionController(container) { tabId, desktop ->
         WebViewBrowserEngine(activity, host, host, { currentSettings.openLinksInNewTab }, desktop,
             nativePageDrag = { currentSettings.nativePageDrag }, siteDisplayModes = container.siteDisplayModes,
@@ -673,10 +676,12 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                     ExternalAppNotice(request,
                         onAllowOnce = { host.allowBlockedExternalApp(request) },
                         onAllowAlways = {
-                            scope.launch {
-                                if (host.blockedExternalApps.value !== request) return@launch
-                                container.settings.update { it.copy(blockExternalApps = false) }
-                                host.allowBlockedExternalApp(request)
+                            host.allowBlockedExternalApp(request) { permission ->
+                                container.scope.launch {
+                                    container.settings.update {
+                                        it.copy(allowedExternalApps = it.allowedExternalApps + permission)
+                                    }
+                                }
                             }
                         },
                         onDismiss = { host.dismissBlockedExternalApp(request) },

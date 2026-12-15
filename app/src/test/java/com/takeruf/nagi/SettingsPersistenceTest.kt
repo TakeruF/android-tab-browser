@@ -44,6 +44,7 @@ class SettingsPersistenceTest {
         compactUiMode = CompactUiMode.ON,
         commandBarLayout = CommandBarLayout.CENTERED,
         commandBarLayoutNoticeDismissed = true,
+        allowedExternalApps = setOf(AllowedExternalApp("example.maps", "https"), AllowedExternalApp("example.chat", "chat")),
     )
 
     private class SettingsFile(val context: Application) {
@@ -152,10 +153,11 @@ class SettingsPersistenceTest {
                 p[stringSetPreferencesKey("dark_mode_excluded_hosts")] = setOf("light.example")
             }
             file.reopen()
-            assertEquals(saved, file.settings.settings.first())
+            val legacy = saved.copy(allowedExternalApps = emptySet())
+            assertEquals(legacy, file.settings.settings.first())
             file.settings.update { it.copy(theme = ThemeMode.LIGHT) }
             file.reopen()
-            assertEquals(saved.copy(theme = ThemeMode.LIGHT), file.settings.settings.first())
+            assertEquals(legacy.copy(theme = ThemeMode.LIGHT), file.settings.settings.first())
         }
     }
 

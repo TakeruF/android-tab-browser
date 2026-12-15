@@ -4,7 +4,12 @@ import com.takeruf.nagi.R
 import com.takeruf.nagi.ui.localization.NagiStrings
 
 import android.Manifest
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.view.View
@@ -13,13 +18,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
+import com.takeruf.nagi.domain.model.AllowedExternalApp
 import java.io.File
 import kotlinx.coroutines.*
 import com.takeruf.nagi.browser.downloads.DownloadService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class BlockedExternalAppRequest(val url: String, internal val launch: () -> Unit)
+class BlockedExternalAppRequest(val url: String, internal val launch: () -> Unit,
+    val appLabel: String? = null, internal val launchAndRemember: (((AllowedExternalApp) -> Unit) -> Unit)? = null)
 
 class DownloadConfirmation(val name: String, val source: String, val size: Long?, internal val accept: () -> Unit)
 
@@ -31,16 +39,19 @@ class ScriptDialogPrompt(val request: ScriptDialogRequest, internal val reply: (
 
 class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, FullscreenHost {
     var blockExternalApps: () -> Boolean = { false }
+    var allowedExternalApps: () -> Set<AllowedExternalApp> = { emptySet() }
+    private var cancelExternalAppChooser: (() -> Unit)? = null
     private val blockedExternalApp = MutableStateFlow<BlockedExternalAppRequest?>(null)
     val blockedExternalApps = blockedExternalApp.asStateFlow()
 
     fun dismissBlockedExternalApp(request: BlockedExternalAppRequest) {
         if (blockedExternalApp.value === request) blockedExternalApp.value = null
     }
-    fun allowBlockedExternalApp(request: BlockedExternalAppRequest) {
+    fun allowBlockedExternalApp(request: BlockedExternalAppRequest, remember: ((AllowedExternalApp) -> Unit)? = null) {
         if (disposed || blockedExternalApp.value !== request) return
         blockedExternalApp.value = null
-        request.launch()
+        val launchAndRemember = request.launchAndRemember
+        if (remember != null && launchAndRemember != null) launchAndRemember(remember) else request.launch()
     }
     private val strings = NagiStrings(activity)
     private val pendingScriptDialogs = MutableStateFlow<List<ScriptDialogPrompt>>(emptyList())
@@ -326,6 +337,8 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
             if (targets.isEmpty()) return false
             intent.setPackage(targets.first().activityInfo.packageName)
         }
+        val packageName = intent.`package`
+        val scheme = intent.scheme.orEmpty().lowercase(java.util.Locale.ROOT)
         fun webFallbackOrMessage() {
             val target = link.webFallback ?: if (link.isWebLink) intent.dataString else null
             target?.let(fallback) ?: showMessage(strings(R.string.ui_no_app_can_open_this_link))
@@ -334,17 +347,66 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
             val target = if (link.isWebLink) intent.dataString else link.webFallback
             target?.let(fallback)
         }
+        fun start(target: Intent): Boolean = !disposed && runCatching { activity.startActivity(target) }.isSuccess
         fun launch() {
-            if (!disposed) runCatching { activity.startActivity(intent) }.onFailure { webFallbackOrMessage() }
+            if (!disposed && !start(intent)) webFallbackOrMessage()
         }
-        if (blockExternalApps()) {
-            blockedExternalApp.value = BlockedExternalAppRequest(intent.dataString.orEmpty(), ::launch)
-            stayInBrowser()
-        } else {
+        val allowed = allowedExternalApps()
+        if (!blockExternalApps() || (packageName != null && allowed.any { it.packageName == packageName })) {
             blockedExternalApp.value = null
             launch()
+            return true
         }
+        // Pin an implicit link to the user's selected package. If it is unavailable,
+        // ask again instead of silently handing the link to another app.
+        if (packageName == null) {
+            val preferred = allowed.singleOrNull { it.scheme == scheme }
+            if (preferred != null && start(Intent(intent).setPackage(preferred.packageName))) {
+                blockedExternalApp.value = null
+                return true
+            }
+        }
+        blockedExternalApp.value = BlockedExternalAppRequest(intent.dataString.orEmpty(), ::launch,
+            appLabel = packageName?.let { externalAppLabel(activity, it) }, launchAndRemember = { remember ->
+                if (packageName != null) {
+                    if (start(intent)) remember(AllowedExternalApp(packageName, scheme)) else if (!disposed) webFallbackOrMessage()
+                } else if (!disposed) {
+                    chooseExternalApp(intent, ::webFallbackOrMessage) { selected ->
+                        if (selected != activity.packageName) remember(AllowedExternalApp(selected, scheme))
+                    }
+                }
+            })
+        stayInBrowser()
         return true
+    }
+
+    private fun chooseExternalApp(intent: Intent, onFailure: () -> Unit, onSelected: (String) -> Unit) {
+        cancelExternalAppChooser?.invoke()
+        // Android fills in the component the user actually selected. This avoids
+        // guessing from the subset of handlers visible to PackageManager.
+        val action = "${activity.packageName}.external-app-chosen.${java.util.UUID.randomUUID()}"
+        val callback = PendingIntent.getBroadcast(activity, 0, Intent(action).setPackage(activity.packageName),
+            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_MUTABLE)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, result: Intent) {
+                val component = IntentCompat.getParcelableExtra(result, Intent.EXTRA_CHOSEN_COMPONENT, ComponentName::class.java)
+                cancelExternalAppChooser?.invoke()
+                if (!disposed && component != null) onSelected(component.packageName)
+            }
+        }
+        try {
+            ContextCompat.registerReceiver(activity, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+            cancelExternalAppChooser = {
+                cancelExternalAppChooser = null
+                callback.cancel()
+                activity.unregisterReceiver(receiver)
+            }
+            activity.startActivity(Intent.createChooser(intent, null, callback.intentSender))
+        } catch (_: android.content.ActivityNotFoundException) {
+            cancelExternalAppChooser?.invoke()
+            callback.cancel()
+            onFailure()
+        }
     }
     override fun showMessage(message: String) { Toast.makeText(activity, message, Toast.LENGTH_SHORT).show() }
     override fun showFullscreen(view: View, exit: () -> Unit) {
@@ -373,6 +435,7 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
         pageLeaves.forEach { it.reply(false) }
         notificationPermissionResults.clear()
         blockedExternalApp.value = null
+        cancelExternalAppChooser?.invoke()
         finishPermission(emptySet())
         browserActionPrompt.value?.let(::dismissBrowserActions)
         finishFiles(null)

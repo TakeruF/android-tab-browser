@@ -306,6 +306,8 @@
     <string name="ui_external_apps_blocked">외부 앱 실행을 차단했습니다</string>
     <string name="ui_allow_once">한 번만 허용</string>
     <string name="ui_allow_always">항상 허용</string>
+    <string name="ui_edit_external_app_allowlist">외부 앱 허용 목록 편집</string>
+    <string name="ui_external_app_allowlist_empty">항상 허용된 외부 앱이 없습니다.</string>
     <string name="ui_dismiss_external_app_notice">외부 앱 알림 닫기</string>
     <string name="ui_video">동영상</string>
     <string name="ui_video_auto_pip">홈으로 돌아갈 때 자동으로 PIP 실행</string>

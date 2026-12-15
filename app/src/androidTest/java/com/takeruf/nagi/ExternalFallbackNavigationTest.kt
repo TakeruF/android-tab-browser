@@ -1,6 +1,8 @@
 package com.takeruf.nagi
 
 import android.net.Uri
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -23,6 +25,7 @@ class ExternalFallbackNavigationTest {
     private lateinit var view: WebView
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
+    private val externalRequests = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val host = object : BrowserHost, FullscreenHost {
         override fun chooseFiles(request: FileSelectionRequest, result: (List<String>?) -> Unit) = result(null)
         override fun requestPermission(origin: String, permissions: Set<SitePermission>, result: (Set<SitePermission>) -> Unit) = result(emptySet())
@@ -30,6 +33,7 @@ class ExternalFallbackNavigationTest {
         override fun openExternal(url: String) {}
         override fun openExternalLink(url: String, fallback: (String) -> Unit): Boolean {
             if (url != "nagiqa://deferred") return false
+            externalRequests.add(url)
             fallback(server.origin + "/stale-fallback")
             return true
         }
@@ -39,7 +43,16 @@ class ExternalFallbackNavigationTest {
     }
 
     @Before fun setup() {
-        server = FixtureServer()
+        server = FixtureServer(pages = mapOf(
+            "/app-link" to """<title>Open app</title><a style="position:fixed;inset:0" href="/app-redirect">Open app</a>""",
+            "/app-bridge" to """
+                <title>App bridge</title>
+                <script>setTimeout(() => {
+                    fetch('/app-attempted', {keepalive:true});
+                    location.href = 'nagiqa://deferred';
+                }, 200);</script>
+            """.trimIndent(),
+        ), redirects = mapOf("/app-redirect" to "/app-bridge"))
         scenario = ActivityScenario.launch(MainActivity::class.java)
         scenario.onActivity { activity ->
             engine = WebViewBrowserEngine(activity, host, host, { false }, false)
@@ -80,5 +93,37 @@ class ExternalFallbackNavigationTest {
         instrumentation.waitForIdleSync()
         assertEquals(0, server.requests.count { it.path == "/stale-fallback" })
         assertEquals(server.origin + "/one", engine.state.value.url)
+    }
+
+    @Test fun webLinkHandsOffAfterServerAndScriptRedirects() {
+        main { engine.loadUrl(server.origin + "/app-link") }
+        awaitPage("/app-link")
+        val center = IntArray(2)
+        main {
+            view.getLocationOnScreen(center)
+            center[0] += view.width / 2
+            center[1] += view.height / 2
+        }
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, center[0].toFloat(), center[1].toFloat(), 0)
+            try { instrumentation.sendPointerSync(event) } finally { event.recycle() }
+        }
+
+        awaitPage("/stale-fallback")
+        assertEquals(listOf("nagiqa://deferred"), externalRequests.toList())
+    }
+
+    @Test fun explicitlyLoadingTheAppBridgeDoesNotHandOff() {
+        main { engine.loadUrl(server.origin + "/app-bridge") }
+        awaitPage("/app-bridge")
+        runBlocking {
+            withTimeout(5_000) {
+                while (server.requests.none { it.path == "/app-attempted" }) kotlinx.coroutines.delay(25)
+            }
+        }
+        instrumentation.waitForIdleSync()
+        assertTrue(externalRequests.isEmpty())
+        assertEquals(server.origin + "/app-bridge", engine.state.value.url)
     }
 }
