@@ -16,6 +16,11 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
+Version 1.7.5 improves opening external apps from web pages and adds an
+editable per-app allowlist in **Settings → General**. Google Play is reviewing
+the 100% production rollout. The current published version is 1.7.4.
+See [1.7.5 notes](docs/releases/1.7.5.md).
+
 Version 1.7.4 shows links from copied text automatically, opens links from
 Android text shares in a new tab, and fixes mouse link drag previews and drops.
 The 100% Google Play production rollout was submitted for review on 2026-12-13.
