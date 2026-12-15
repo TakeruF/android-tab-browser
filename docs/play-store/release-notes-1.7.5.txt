@@ -1,0 +1,29 @@
+<en-US>
+• Improved opening external apps such as WeChat and Google Maps from web pages.
+• Choose “Always allow” for individual apps and revoke permissions from the allowlist in Settings.
+</en-US>
+
+<es-ES>
+• Se ha mejorado la apertura de apps externas como WeChat y Google Maps desde páginas web.
+• Puedes elegir «Permitir siempre» para cada app y revocar el permiso desde la lista de apps permitidas en Ajustes.
+</es-ES>
+
+<fr-FR>
+• L’ouverture d’applis externes comme WeChat et Google Maps depuis les pages Web a été améliorée.
+• Vous pouvez choisir « Toujours autoriser » pour chaque appli et retirer cette autorisation depuis la liste des applis autorisées dans les paramètres.
+</fr-FR>
+
+<ja-JP>
+• WeChat や Google マップなど、ウェブページから外部アプリを開く動作を改善しました。
+• 外部アプリごとに「常に許可」を設定し、設定の許可リストから取り消せるようになりました。
+</ja-JP>
+
+<zh-CN>
+• 改善了从网页打开微信、Google 地图等外部应用的体验。
+• 可为每个外部应用单独设置「始终允许」，并在设置的允许列表中撤销授权。
+</zh-CN>
+
+<ko-KR>
+• 웹페이지에서 WeChat, Google 지도 등 외부 앱을 여는 동작을 개선했습니다.
+• 외부 앱별로 ‘항상 허용’을 선택하고 설정의 허용 목록에서 권한을 취소할 수 있습니다.
+</ko-KR>
