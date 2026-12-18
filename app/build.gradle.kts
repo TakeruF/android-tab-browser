@@ -19,8 +19,8 @@ android {
         applicationId = "com.takeruf.nagi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "1.7.5"
+        versionCode = 35
+        versionName = "1.7.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["nagiAppLabel"] = "@string/app_name"
         buildConfigField("boolean", "PASSWORD_AUTOFILL_DIAGNOSTICS", "false")
@@ -72,7 +72,7 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         if (providers.gradleProperty("nagiSideBySide").orNull == "true") {
-            variant.outputs.forEach { it.versionName.set("1.7.5-beta") }
+            variant.outputs.forEach { it.versionName.set("1.7.6-beta") }
         }
     }
 }

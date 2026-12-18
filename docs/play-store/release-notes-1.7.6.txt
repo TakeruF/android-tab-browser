@@ -1,0 +1,53 @@
+<en-US>
+• Fixed an issue saving Word documents, PDFs and other files from sites that require sign-in.
+• Fixed flickering site icons when the keyboard opens or closes.
+• Removed unnecessary external app errors on some sites.
+• Press Ctrl+Y to open your browsing history.
+• Press Alt+Home or Ctrl+Shift+H to return to Home.
+• Improved keyboard shortcut targeting in Split view.
+</en-US>
+
+<es-ES>
+• Corregimos un problema al guardar archivos de Word, PDF y otros documentos de sitios que requieren iniciar sesión.
+• Los iconos de algunos sitios ya no parpadean al abrir o cerrar el teclado.
+• Eliminamos avisos de error innecesarios sobre apps externas en algunos sitios.
+• Pulsa Ctrl+Y para abrir el historial.
+• Pulsa Alt+Inicio o Ctrl+Mayús+H para volver al inicio.
+• Los atajos de teclado se aplican con más precisión al panel activo en la vista dividida.
+</es-ES>
+
+<fr-FR>
+• Correction d’un problème d’enregistrement des fichiers Word, PDF et autres documents sur les sites nécessitant une connexion.
+• Les icônes de certains sites ne clignotent plus à l’ouverture ou à la fermeture du clavier.
+• Suppression de messages d’erreur inutiles liés aux applis externes sur certains sites.
+• Ctrl+Y ouvre l’historique.
+• Alt+Début ou Ctrl+Maj+H permet de revenir à l’accueil.
+• En vue partagée, les raccourcis clavier ciblent mieux le volet actif.
+</fr-FR>
+
+<ja-JP>
+• ログインが必要なサイトからのファイルダウンロードを改善し、WordやPDFなどの文書が正常に保存されない問題を修正しました。
+• キーボードの表示・非表示時に、一部のサイトのアイコンがちらつく問題を修正しました。
+• 一部のサイトで外部アプリに関する不要なエラーメッセージが表示される問題を修正しました。
+• Ctrl＋Yで閲覧履歴を開けるようになりました。
+• Alt＋HomeまたはCtrl＋Shift＋Hでホームに戻れるようになりました。
+• 分割表示でのキーボード操作の正確性を改善しました。
+</ja-JP>
+
+<zh-CN>
+• 改进了需要登录的网站的文件下载功能，修复了 Word、PDF 等文档无法正常保存的问题。
+• 修复了键盘弹出或收起时部分网站图标闪烁的问题。
+• 移除了部分网站上不必要的外部应用错误提示。
+• 按 Ctrl+Y 可打开浏览历史记录。
+• 按 Alt+Home 或 Ctrl+Shift+H 可返回主页。
+• 改进了分屏浏览时的键盘操作，让快捷键更准确地作用于当前窗格。
+</zh-CN>
+
+<ko-KR>
+• 로그인이 필요한 사이트에서 Word, PDF 등의 문서가 제대로 저장되지 않던 문제를 해결했습니다.
+• 키보드를 열거나 닫을 때 일부 사이트의 아이콘이 깜빡이던 문제를 해결했습니다.
+• 일부 사이트에서 외부 앱과 관련해 불필요하게 표시되던 오류 메시지를 없앴습니다.
+• Ctrl+Y로 방문 기록을 열 수 있습니다.
+• Alt+Home 또는 Ctrl+Shift+H로 홈으로 돌아갈 수 있습니다.
+• 분할 화면에서 키보드 단축키가 선택한 창에 더 정확히 적용됩니다.
+</ko-KR>

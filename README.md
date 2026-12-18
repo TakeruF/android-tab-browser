@@ -16,9 +16,13 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
+Version 1.7.6 improves signed-in document downloads, site icons, external app
+messages and keyboard navigation in Split. It adds shortcuts for History and
+Home. See [1.7.6 notes](docs/releases/1.7.6.md).
+
 Version 1.7.5 improves opening external apps from web pages and adds an
-editable per-app allowlist in **Settings → General**. Google Play is reviewing
-the 100% production rollout. The current published version is 1.7.4.
+editable per-app allowlist in **Settings → General**. Google Play publication
+was confirmed on 2026-12-19.
 See [1.7.5 notes](docs/releases/1.7.5.md).
 
 Version 1.7.4 shows links from copied text automatically, opens links from
@@ -162,6 +166,8 @@ Privacy policy: [takeruf.com/nagi/privacy](https://takeruf.com/nagi/privacy), wi
 | Ctrl / Command + F | Find in page |
 | Ctrl / Command + + / − / 0 | Zoom the focused page in / out / reset. `=` and numpad keys also work. |
 | Ctrl / Command + H | Open browsing history |
+| Ctrl + Y | Open browsing history, except while editing text |
+| Alt + Home or Ctrl + Shift + H | Open Nagi Home in the focused tab |
 | Ctrl / Command + , | Open Settings |
 | Ctrl / Command + Shift + N | Open private browsing when supported |
 | Alt + Left / Right | Back / forward |
@@ -187,7 +193,7 @@ Archive runs on launch and on manual request.
 - Cookies are enabled; third-party cookies are blocked. “Clear cookies and site data” resets site logins, storage, and page cache across Spaces while retaining tabs, Bookmarks, and history. Certificate errors are canceled; site permissions require confirmation.
 - User-initiated `target="_blank"` and `window.open` retain their live child window in a new tab, including opener communication and script-written `about:blank` documents. Provider restrictions on embedded-browser authentication still apply.
 - Android's **Web search** app chooser can open selected text in Nagi using the configured search engine.
-- HTTP downloads use DownloadManager. Main-frame Blob/data exports up to 32 MB use a bounded page-file transfer after confirmation, then save to Downloads. Android 8–9 uses app-specific Downloads; Android 10+ uses public Downloads. Generated downloads need a supported WebView message API; iframe-generated exports are not supported.
+- HTTP downloads normally use DownloadManager. Recognized same-origin downloads with cookies use one request and save the original response after confirmation. Main-frame Blob/data exports up to 32 MB use a bounded page-file transfer after confirmation, then save to Downloads. Android 8–9 uses app-specific Downloads; Android 10+ uses public Downloads. Generated downloads need a supported WebView message API; iframe-generated exports are not supported.
 - Uploads use the system document picker, with a photo option for single-image or unrestricted uploads. Image capture requests open the camera directly and return a scoped content URI. Camera output is JPEG; video/audio capture and folder uploads are not implemented.
 - Sync, in-app AI chat, and Userscripts are not implemented.
 - Advertisement/tracker blocking uses Brave adblock-rust, EasyList/EasyPrivacy, and AdGuard's Japanese filter, with a global switch, site exceptions, and site-session pause/resume. Site-specific cosmetic rules also collapse matching advertising containers.
