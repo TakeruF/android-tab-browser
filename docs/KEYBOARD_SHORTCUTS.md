@@ -5,7 +5,7 @@ key combination to the app. The [README shortcut table](../README.md#using-nagi)
 lists the supported bindings. Existing tab, search, navigation and find bindings
 remain available.
 
-The additional bindings are limited to six actions:
+Additional shortcuts include the following actions.
 
 | Keys | Action |
 | --- | --- |
@@ -13,12 +13,18 @@ The additional bindings are limited to six actions:
 | Ctrl / Command + `−` | Zoom the focused page out. Numpad `−` also works. |
 | Ctrl / Command + `0` | Reset the focused page's zoom. Numpad `0` also works. |
 | Ctrl / Command + `H` | Open browsing history. |
+| Ctrl + `Y` | Open the same browsing history outside text editors. Editors keep Redo. |
+| Alt + `Home` or Ctrl + Shift + `H` | Open Nagi Home in the focused tab. |
 | Ctrl / Command + `,` | Open Settings. |
 | Ctrl / Command + Shift + `N` | Open the existing private-browsing screen when the WebView provider supports isolation. |
 
-Zoom applies only to the focused pane while its ordinary page is visible.
+The Home shortcuts use the same navigation as the phone's Home button.
+They keep the current tab and Split pair and honor the page's leave confirmation.
+The Home key here is the keyboard navigation key, distinct from Android's system Home button.
+
+Home and zoom apply only to the focused pane while its ordinary page is visible.
 Settings, History, Reader, the Omnibox, Find, fullscreen video, the compact tab
-sheet, translation options and external-app confirmation exclude page zoom.
+sheet, translation options and external-app confirmation exclude both actions.
 Opening History or Settings dismisses the Omnibox and Find UI. Private browsing
 uses the existing support check and does not open another private screen from a
 private Activity.
@@ -56,6 +62,16 @@ The choices follow familiar [browser shortcut conventions](https://support.googl
 where Nagi has a corresponding feature. Android or a desktop host can reserve
 some key combinations before Nagi receives them; synthetic key-event coverage
 does not establish physical-keyboard/OEM behavior.
+
+## Home shortcuts (2026-12-19, local)
+
+The side-by-side Play Debug build passed 11 keyboard unit tests and eight
+selected API 36 emulator tests using WebView 133.0.6943.137. The Split test
+initially sent the right pane's Home action to the left pane immediately after
+a tap. Resolving the focused pane at key dispatch passed the same test twice,
+retaining the other pane's draft and the pair. Phone tests covered the current
+tab, the Omnibox, and both Stay and Leave on a page with unsaved input.
+These tests injected Android key events. Physical keyboards remain unverified.
 
 ## Verification (2026-11-10)
 

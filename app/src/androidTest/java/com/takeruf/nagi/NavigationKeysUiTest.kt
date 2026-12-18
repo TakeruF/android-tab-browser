@@ -147,6 +147,50 @@ class NavigationKeysUiTest {
         assertEquals(1, server.requests.count { it.path == "/keys-one" })
     }
 
+    private fun awaitHome(tabId: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("new-tab-page").fetchSemanticsNodes().isNotEmpty() &&
+                runBlocking { container.workspace.dao.tab(tabId)?.url == "about:blank" }
+        }
+    }
+
+    @Test fun controlShiftHUsesTheCurrentPhoneTabAndLeavesTheOmniboxAlone() {
+        configure(411, ThemeMode.LIGHT)
+        val target = runBlocking { container.tabs.create(spaceId, server.origin + "/keys-one") }
+        val web = awaitPage("/keys-one")
+        val before = openIds()
+        val ctrlShift = KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON
+        key(KeyEvent.KEYCODE_L, KeyEvent.META_CTRL_ON)
+        compose.onNodeWithTag("command-input").performTextReplacement("Unsent query")
+        key(KeyEvent.KEYCODE_H, ctrlShift)
+        compose.onNodeWithTag("command-input").assertTextEquals("Unsent query")
+        assertTrue(ready(web, "/keys-one"))
+        key(KeyEvent.KEYCODE_ESCAPE)
+        compose.waitUntil(10_000) { compose.activity.hasWindowFocus() && compose.onAllNodesWithTag("command-input").fetchSemanticsNodes().isEmpty() }
+        key(KeyEvent.KEYCODE_H, ctrlShift)
+        awaitHome(target)
+        assertEquals(before, openIds())
+        assertEquals(target, activeId())
+    }
+
+    @Test fun altHomeNavigatesOnlyTheFocusedSplitPane() {
+        configure(1000, ThemeMode.DARK)
+        val left = runBlocking { container.tabs.create(spaceId, server.origin + "/keys-peer") }
+        val right = runBlocking { container.tabs.create(spaceId, server.origin + "/keys-one", select = false) }
+        runBlocking { container.tabs.pair(left, right) }
+        val peer = awaitPage("/keys-peer")
+        awaitPage("/keys-one")
+        val before = openIds()
+        compose.onNodeWithTag("browser-pane-right-$right").performTouchInput { click(center.copy(y = height * .65f)) }
+        key(KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_ALT_ON)
+        awaitHome(right)
+        assertEquals(before, openIds())
+        assertEquals(right, runBlocking { container.workspace.dao.tab(left)?.splitRightTabId })
+        assertTrue(ready(peer, "/keys-peer"))
+        assertEquals("\"Unsent 日本語\"", js(peer, "document.getElementById('draft').value"))
+        assertEquals(1, server.requests.count { it.path == "/keys-peer" })
+    }
+
     @Test fun controlArrowsTraverseFocusedSplitHistoryWithoutClosingAtBoundaries() {
         configure(1000, ThemeMode.DARK)
         val left = runBlocking { container.tabs.create(spaceId, server.origin + "/keys-peer") }

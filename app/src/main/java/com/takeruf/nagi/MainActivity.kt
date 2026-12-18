@@ -93,10 +93,8 @@ open class MainActivity : ComponentActivity() {
         }
     }
     private fun handleShortcut(event: KeyEvent): Boolean {
-        val shortcut = KeyboardShortcuts.map(event)
-        // Ctrl+arrows remain word/caret movement while a native or Compose editor owns focus.
-        if ((shortcut == Shortcut.HISTORY_BACK || shortcut == Shortcut.HISTORY_FORWARD) &&
-            currentFocus?.onCheckIsTextEditor() == true) return false
+        // Leave Ctrl+Y and Ctrl+arrows to the focused editor for redo and caret movement.
+        val shortcut = KeyboardShortcuts.map(event, editingText = currentFocus?.onCheckIsTextEditor() == true)
         if (shortcut != null && shortcutHandler?.invoke(shortcut) == true) return true
         return false
     }

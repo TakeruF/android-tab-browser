@@ -54,10 +54,41 @@ class KeyboardShortcutsTest {
         assertEquals(Shortcut.PREVIOUS_TAB, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_TAB, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)))
         assertEquals(Shortcut.RESTORE_TAB, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_T, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)))
     }
+    @Test fun homeUsesAltHomeOrControlShiftHOnly() {
+        val shift = KeyEvent.META_SHIFT_ON
+        val ctrlShift = KeyEvent.META_CTRL_ON or shift
+        val alt = KeyEvent.META_ALT_ON
+        for ((code, modifiers) in listOf(KeyEvent.KEYCODE_MOVE_HOME to alt, KeyEvent.KEYCODE_H to ctrlShift)) {
+            assertEquals(Shortcut.HOME, KeyboardShortcuts.map(key(code, modifiers)))
+            assertNull(KeyboardShortcuts.map(key(code, modifiers, action = KeyEvent.ACTION_UP)))
+            assertNull(KeyboardShortcuts.map(key(code, modifiers, repeat = 1)))
+            assertNull(KeyboardShortcuts.map(key(code, modifiers or KeyEvent.META_META_ON)))
+            assertNull(KeyboardShortcuts.map(key(code, modifiers or KeyEvent.META_SYM_ON)))
+        }
+        assertEquals(Shortcut.HOME, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_ALT_LEFT_ON)))
+        assertEquals(Shortcut.HOME, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_H, KeyEvent.META_CTRL_RIGHT_ON or KeyEvent.META_SHIFT_LEFT_ON)))
+        assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_HOME, alt)))
+        for (meta in listOf(0, shift, KeyEvent.META_CTRL_ON, alt or shift, alt or KeyEvent.META_CTRL_ON)) {
+            assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_MOVE_HOME, meta)))
+        }
+        assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_H, KeyEvent.META_META_ON or shift)))
+        assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_H, ctrlShift or alt)))
+    }
+    @Test fun controlYOpensHistoryButLeavesRedoWithEditors() {
+        val y = KeyEvent.KEYCODE_Y
+        assertEquals(Shortcut.HISTORY, KeyboardShortcuts.map(key(y)))
+        assertEquals(Shortcut.HISTORY, KeyboardShortcuts.map(key(y, KeyEvent.META_CTRL_RIGHT_ON or KeyEvent.META_CAPS_LOCK_ON)))
+        assertNull(KeyboardShortcuts.map(key(y), editingText = true))
+        assertEquals(Shortcut.HISTORY, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_H), editingText = true))
+        assertNull(KeyboardShortcuts.map(key(y, KeyEvent.META_META_ON)))
+        assertNull(KeyboardShortcuts.map(key(y, action = KeyEvent.ACTION_UP)))
+        assertNull(KeyboardShortcuts.map(key(y, repeat = 1)))
+    }
     @Test fun controlArrowsNavigateHistoryWithoutBroadeningEditingOrModifierChords() {
         for ((code, shortcut) in listOf(KeyEvent.KEYCODE_DPAD_LEFT to Shortcut.HISTORY_BACK,
             KeyEvent.KEYCODE_DPAD_RIGHT to Shortcut.HISTORY_FORWARD)) {
             assertEquals(shortcut, KeyboardShortcuts.map(key(code)))
+            assertNull(KeyboardShortcuts.map(key(code), editingText = true))
             assertEquals(shortcut, KeyboardShortcuts.map(key(code, KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CAPS_LOCK_ON)))
             for (meta in listOf(0, KeyEvent.META_META_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON,
                 KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_META_ON)) {
@@ -89,10 +120,11 @@ class KeyboardShortcutsTest {
         assertEquals(Shortcut.RESET_ZOOM, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_NUMPAD_0, KeyEvent.META_META_RIGHT_ON or KeyEvent.META_NUM_LOCK_ON)))
     }
     @Test fun unrelatedModifierCombinationsAndUnusedChordsReachThePageOrPlatform() {
-        for (code in listOf(KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_COMMA)) {
+        for (code in listOf(KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_Y, KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_COMMA)) {
             for (meta in listOf(0, KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON,
                 KeyEvent.META_META_ON or KeyEvent.META_ALT_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_META_ON,
                 KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON, KeyEvent.META_CTRL_ON or KeyEvent.META_SYM_ON)) {
+                if (code == KeyEvent.KEYCODE_H && meta == (KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)) continue
                 assertNull("code=$code, modifiers=$meta", KeyboardShortcuts.map(key(code, meta)))
             }
         }

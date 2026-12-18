@@ -170,7 +170,8 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         (state.activeTab?.id == leftTabId || state.activeTab?.id == rightTabId)
     val left = if (splitVisible) splitLeft else state.activeTab
     val right = splitRight.takeIf { splitVisible }
-    val focusedTab = if (rightFocused && right != null) right else left
+    fun currentPaneTab() = if (rightFocused && right != null) right else left
+    val focusedTab = currentPaneTab()
     val focusedEngine = focusedTab?.let { sessions.pool.peek(it.id) }
     val openVideoTabIds = state.workspace.tabs.filter { it.closedAt == null && it.archivedAt == null }.map { it.id }.toSet()
     SideEffect {
@@ -258,6 +259,10 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         }
     }
     val canCloseTabOnBack = focusedTab != null && !focusedTab.isPinned && state.visibleTabs.size > 1
+    fun goHome(engine: BrowserEngine?) {
+        showFind = false
+        engine?.loadUrl("about:blank")
+    }
     fun back() {
         if (pages[focusedTab?.id]?.readerArticle != null) focusedEngine?.toggleReader()
         else if (focusedEngine?.canGoBack() == true) focusedEngine.goBack()
@@ -290,12 +295,14 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
         BrowserCommand.DESKTOP -> focusedEngine?.let { it.setDesktopMode(!it.state.value.desktopMode) }
     } }
     val shortcutHandler by rememberUpdatedState<(Shortcut) -> Boolean>({ shortcut ->
+        // A pane tap can precede the next composition. Resolve its engine at key dispatch.
+        val pageEngine = currentPaneTab()?.let { sessions.pool.peek(it.id) }
         val escapeHandled = fullscreen != null || omniboxOpen || showFind || (sidebarAdaptation.compact && !sidebarCollapsed)
         val pageShortcutAllowed = state.ready && route == "browser" && !omniboxOpen && !showFind && fullscreen == null &&
             blockedExternalApp == null && translationRequest == null &&
-            (!sidebarAdaptation.compact || sidebarCollapsed) && focusedEngine?.state?.value?.readerArticle == null
-        val zoomShortcut = when (shortcut) {
-            Shortcut.ZOOM_IN, Shortcut.ZOOM_OUT, Shortcut.RESET_ZOOM -> true
+            (!sidebarAdaptation.compact || sidebarCollapsed) && pageEngine?.state?.value?.readerArticle == null
+        val requiresPage = when (shortcut) {
+            Shortcut.HOME, Shortcut.ZOOM_IN, Shortcut.ZOOM_OUT, Shortcut.RESET_ZOOM -> true
             else -> false
         }
         val navigationShortcut = when (shortcut) {
@@ -303,7 +310,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             else -> false
         }
         val pageHistoryShortcut = shortcut == Shortcut.HISTORY_BACK || shortcut == Shortcut.HISTORY_FORWARD
-        if ((zoomShortcut && (!pageShortcutAllowed || focusedEngine == null)) ||
+        if ((requiresPage && (!pageShortcutAllowed || pageEngine == null)) ||
             (pageHistoryShortcut && !pageShortcutAllowed) || (navigationShortcut && !state.ready)) false else {
             when (shortcut) {
                 Shortcut.OMNIBOX -> openOmnibox(animate = false)
@@ -322,15 +329,16 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                         navigate("browser")
                     }
                 }
-                Shortcut.RELOAD -> focusedEngine?.reload()
+                Shortcut.RELOAD -> pageEngine?.reload()
+                Shortcut.HOME -> goHome(pageEngine)
                 Shortcut.BACK -> back()
-                Shortcut.FORWARD -> focusedEngine?.goForward()
-                Shortcut.HISTORY_BACK -> focusedEngine?.goBack()
-                Shortcut.HISTORY_FORWARD -> focusedEngine?.goForward()
+                Shortcut.FORWARD -> pageEngine?.goForward()
+                Shortcut.HISTORY_BACK -> pageEngine?.goBack()
+                Shortcut.HISTORY_FORWARD -> pageEngine?.goForward()
                 Shortcut.FIND -> { showFind = true; navigate("browser") }
-                Shortcut.ZOOM_IN -> focusedEngine?.zoomIn()
-                Shortcut.ZOOM_OUT -> focusedEngine?.zoomOut()
-                Shortcut.RESET_ZOOM -> focusedEngine?.resetZoom()
+                Shortcut.ZOOM_IN -> pageEngine?.zoomIn()
+                Shortcut.ZOOM_OUT -> pageEngine?.zoomOut()
+                Shortcut.RESET_ZOOM -> pageEngine?.resetZoom()
                 Shortcut.HISTORY -> { omniboxOpen = false; showFind = false; command(BrowserCommand.HISTORY) }
                 Shortcut.SETTINGS -> { omniboxOpen = false; showFind = false; command(BrowserCommand.SETTINGS) }
                 Shortcut.PRIVATE_BROWSING -> activity.openPrivateBrowsing()
@@ -629,7 +637,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                             canGoBack = focusedPage?.readerArticle != null || focusedPage?.canGoBack == true || canCloseTabOnBack,
                             onBack = ::back, onNewTab = ::newTab,
                             onNewTabUrl = ::openLinkInNewTab,
-                            onHome = { showFind = false; focusedEngine?.loadUrl("about:blank") },
+                            onHome = { goHome(focusedEngine) },
                             onSearch = if (state.settings.bottomSearchBar) null else { { openOmnibox() } },
                             onTabs = { setSidebarCollapsed(false) },
                             onPageMenu = { pageMenuState.toggle(focusedTab?.id) }, pageMenuTag = "page-menu-${focusedTab?.id}",
