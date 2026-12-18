@@ -216,6 +216,7 @@
     <string name="ui_search_1_s">"Buscar en %1$s"</string>
     <string name="ui_1_s_wants_to_use_your_2_s_access_lasts_for_this_request">"%1$s solicita acceso a: %2$s. El permiso solo se aplica a esta solicitud."</string>
     <string name="ui_download_failed_1_s">"Error de descarga: %1$s"</string>
+    <string name="ui_download_unexpected_web_page">El sitio devolvió una página web en lugar del archivo. Comprueba tu sesión y vuelve a intentarlo.</string>
     <string name="ui_emoji">"Emoji"</string>
     <string name="ui_custom_emoji">"Emoji personalizado"</string>
     <string name="ui_customize_search_engines">"Personalizar motores de búsqueda"</string>

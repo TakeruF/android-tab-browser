@@ -1,5 +1,57 @@
 # Validation
 
+## External app messages and favicon changes (2026-12-18, local)
+
+On the API 36 QA emulator with WebView 133.0.6943.137, a diagnostic Nagi
+engine followed four taps to the public realme launch page. At phone width
+the page loaded and requested `store://` without a web fallback. The fixed
+engine marked that request as silent. The probe recorded app handoffs
+without launching another app. `ExternalAppLinksTest` separately checks
+the toast and fallback behavior with an unavailable Android handler.
+
+On the live ChatGPT page in dark mode, the probe alternated focus and
+WebView height after loading. At wide width it saw 12 changes to the
+published dark icon path during resizing before the fix and zero after.
+The fixed phone run also saw zero during resizing. Initial loading can
+still change the icon. These are sampled cache observations on public
+pages, separate from the rendered Favorite checks in `FaviconThemeUiTest`.
+Local logs are under ignored `artifacts/tap-icons-20261218/`.
+
+## Single-request authenticated attachments (2026-12-17, local)
+
+The API 36 emulator with WebView 133.0.6943.137 served a cookie-protected
+attachment whose second GET returned login HTML. The recognized attachment
+path saved exactly the bytes from the first response with one attachment
+GET, including a course-page redirect, popup and iframe. A separate opaque
+link still reached the late callback and rejected the HTML on replay.
+The fixture used ZIP bytes with a .docx filename and checked byte equality.
+It did not exercise Word, live Moodle, a physical device or a chosen SAF tree.
+
+- During development, the popup test exposed missing request headers on
+  WebView navigation. After the null-safe fix, 19 focused phone tests passed
+  on Play Debug, including all 15 HttpDownloadUiTest cases.
+- After hardening response closure, the side-by-side 1.7.5-beta/code 34
+  build passed six focused phone/light and eight wide/dark checks including
+  Split acceptance and cancellation. The installed and local APK hashes
+  matched. Evidence is under ignored `artifacts/auth-download-20261217/`.
+- The focused 51 JVM tests passed on both builds, including redirect
+  cookie isolation, cookie rotation, loop handling and HTML rejection.
+  Side-by-side Debug and Play Release lint reported 0 errors and 94/93
+  warnings respectively. No Play upload or release was performed.
+
+## HTML returned for a document download (2026-12-17, initial guard)
+
+On the dedicated API 36 phone emulator with WebView 133.0.6943.137, the
+cookie-protected fixture returned attachment headers to WebView and HTTP 200
+HTML on the second request. The original build reported “Saved to Downloads”.
+After the change, all 11 `HttpDownloadUiTest` cases passed, including the
+failure notice with no public document or remaining DownloadManager row,
+and a control that compared the exact bytes of a ZIP fixture named .docx.
+Play Debug app and instrumentation builds passed. The focused download and
+localization JVM tests passed (40), and Play Debug lint reported 0 errors
+and 93 warnings. The fixture does not establish why a live site returned
+HTML. No physical device, live Moodle login or chosen-folder UI was tested.
+
 ## Nagi 1.7.3 release candidate integration (2026-12-13, local)
 
 The candidate integrates the current development fixes and planned 1.7.3

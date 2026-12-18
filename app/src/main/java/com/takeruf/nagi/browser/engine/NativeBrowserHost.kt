@@ -38,6 +38,8 @@ class PageLeavePrompt(val origin: String, internal val reply: (Boolean) -> Unit)
 class ScriptDialogPrompt(val request: ScriptDialogRequest, internal val reply: (String?) -> Unit)
 
 class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, FullscreenHost {
+    // Accepted transfers can outlive a closing popup or Activity. Retain only application services.
+    private companion object { val transferScope = CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     var blockExternalApps: () -> Boolean = { false }
     var allowedExternalApps: () -> Set<AllowedExternalApp> = { emptySet() }
     private var cancelExternalAppChooser: (() -> Unit)? = null
@@ -260,6 +262,30 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
         sitePermissionPrompt.value = null; callback?.invoke(granted)
     }
     override fun download(request: DownloadRequest) = download(request) {}
+    override fun downloadResponse(response: DownloadResponse, result: (DownloadResult) -> Unit) {
+        val app = activity.applicationContext
+        fun decision(outcome: DownloadResult) {
+            if (outcome != DownloadResult.ACCEPTED) transferScope.launch { response.close() }
+            result(outcome)
+        }
+        showDownloadConfirmation(response.name, response.host, response.size.takeIf { it >= 0 }, ::decision) { finish ->
+            withDownloadNotifications {
+                val folder = downloadFolder?.let(Uri::parse)
+                val service = DownloadService(app) { folder }
+                val notices = com.takeruf.nagi.browser.downloads.DownloadNotifications(app)
+                val request = GeneratedDownload(response.name, response.mimeType, response.size, response.host)
+                transferScope.launch {
+                    response.use {
+                        val progress = notices.start(request, http = true)
+                        val saved = runCatching { service.saveResponse(response, progress::update) }.getOrNull()
+                        progress.finish(saved)
+                    }
+                }
+                showMessage(strings(R.string.ui_download_started))
+                finish(DownloadResult.ACCEPTED)
+            }
+        }
+    }
     override fun download(request: DownloadRequest, result: (DownloadResult) -> Unit) {
         val normalized = request.copy(suggestedName = com.takeruf.nagi.browser.downloads.safeDownloadName(request.suggestedName))
         showDownloadConfirmation(normalized.suggestedName, Uri.parse(normalized.url).host.orEmpty(), null, result) { finish ->
@@ -321,12 +347,13 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
     override fun openExternal(url: String) {
         openExternalLink(url) { showMessage(strings(R.string.ui_no_app_can_open_this_link)) }
     }
-    override fun openExternalLink(url: String, fallback: (String) -> Unit): Boolean {
+    override fun openExternalLink(url: String, reportUnavailable: Boolean, fallback: (String) -> Unit): Boolean {
         val link = ExternalAppLinks.parse(url) ?: return false
         val intent = link.intent
         if (intent.`package` == activity.packageName) {
             if (link.isWebLink) return false
-            link.webFallback?.let(fallback) ?: showMessage(strings(R.string.ui_no_app_can_open_this_link))
+            if (link.webFallback != null) fallback(link.webFallback)
+            else if (reportUnavailable) showMessage(strings(R.string.ui_no_app_can_open_this_link))
             return true
         }
         if (link.isWebLink && intent.`package` == null) {
@@ -339,22 +366,23 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
         }
         val packageName = intent.`package`
         val scheme = intent.scheme.orEmpty().lowercase(java.util.Locale.ROOT)
-        fun webFallbackOrMessage() {
+        fun webFallbackOrMessage(report: Boolean) {
             val target = link.webFallback ?: if (link.isWebLink) intent.dataString else null
-            target?.let(fallback) ?: showMessage(strings(R.string.ui_no_app_can_open_this_link))
+            if (target != null) fallback(target)
+            else if (report) showMessage(strings(R.string.ui_no_app_can_open_this_link))
         }
         fun stayInBrowser() {
             val target = if (link.isWebLink) intent.dataString else link.webFallback
             target?.let(fallback)
         }
         fun start(target: Intent): Boolean = !disposed && runCatching { activity.startActivity(target) }.isSuccess
-        fun launch() {
-            if (!disposed && !start(intent)) webFallbackOrMessage()
+        fun launch(report: Boolean) {
+            if (!disposed && !start(intent)) webFallbackOrMessage(report)
         }
         val allowed = allowedExternalApps()
         if (!blockExternalApps() || (packageName != null && allowed.any { it.packageName == packageName })) {
             blockedExternalApp.value = null
-            launch()
+            launch(reportUnavailable)
             return true
         }
         // Pin an implicit link to the user's selected package. If it is unavailable,
@@ -366,12 +394,12 @@ class NativeBrowserHost(private val activity: ComponentActivity) : BrowserHost, 
                 return true
             }
         }
-        blockedExternalApp.value = BlockedExternalAppRequest(intent.dataString.orEmpty(), ::launch,
+        blockedExternalApp.value = BlockedExternalAppRequest(intent.dataString.orEmpty(), { launch(true) },
             appLabel = packageName?.let { externalAppLabel(activity, it) }, launchAndRemember = { remember ->
                 if (packageName != null) {
-                    if (start(intent)) remember(AllowedExternalApp(packageName, scheme)) else if (!disposed) webFallbackOrMessage()
+                    if (start(intent)) remember(AllowedExternalApp(packageName, scheme)) else if (!disposed) webFallbackOrMessage(true)
                 } else if (!disposed) {
-                    chooseExternalApp(intent, ::webFallbackOrMessage) { selected ->
+                    chooseExternalApp(intent, { webFallbackOrMessage(true) }) { selected ->
                         if (selected != activity.packageName) remember(AllowedExternalApp(selected, scheme))
                     }
                 }

@@ -217,6 +217,7 @@
     <string name="ui_search_1_s">"Search %1$s"</string>
     <string name="ui_1_s_wants_to_use_your_2_s_access_lasts_for_this_request">"%1$s wants to use your %2$s. Access lasts for this request."</string>
     <string name="ui_download_failed_1_s">"Download failed: %1$s"</string>
+    <string name="ui_download_unexpected_web_page">The site returned a web page instead of the file. Check your sign-in and try again.</string>
     <string name="ui_emoji">Emoji</string>
     <string name="ui_custom_emoji">Custom emoji</string>
     <string name="ui_customize_search_engines">"Customize search engines"</string>

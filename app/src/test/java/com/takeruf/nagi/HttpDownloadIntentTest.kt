@@ -8,6 +8,17 @@ import java.net.URLEncoder
 
 class HttpDownloadIntentTest {
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+    @Test fun protectedContentAndForcedDownloadsDoNotHijackOrdinaryViewers() {
+        val url = "https://courses.example/files/42/resource/content/3/Lesson%20%209.docx"
+        assertEquals(HttpDownloadIntent.Candidate("Lesson  9.docx", true), HttpDownloadIntent.candidate(url))
+        assertNull(HttpDownloadIntent.candidate("$url?forcedownload=0"))
+        assertNull(HttpDownloadIntent.candidate(url.replace("docx", "pdf")))
+        assertNull(HttpDownloadIntent.candidate(url.replace("content/3", "content/view")))
+        assertEquals(HttpDownloadIntent.Candidate("Lesson  9.pdf", true),
+            HttpDownloadIntent.candidate(url.replace("docx", "pdf?forcedownload=1")))
+        assertNull(HttpDownloadIntent.candidate("https://example.com/view?filename=lesson.docx"))
+        assertNull(HttpDownloadIntent.candidate("https://example.com/documents/lesson.docx"))
+    }
     @Test fun recognizesExplicitIntentAcrossUnrelatedDownloadRoutes() {
         val name = "配布資料（Handouts）.zip"
         for (url in listOf(

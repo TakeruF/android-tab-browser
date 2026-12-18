@@ -32,6 +32,7 @@ class FaviconThemeUiTest {
     private lateinit var originalNight: String
     private lateinit var server: FixtureServer
     private lateinit var spaceId: String
+    private lateinit var homeId: String
     private lateinit var tabId: String
     private val favoriteId = UUID.randomUUID().toString()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
@@ -117,9 +118,11 @@ class FaviconThemeUiTest {
         runBlocking {
             container.workspace.ready.await()
             original = container.settings.settings.first()
-            container.settings.update { BrowserSettings(theme = ThemeMode.DARK, automaticSearchRegion = false) }
+            container.settings.update { BrowserSettings(theme = ThemeMode.DARK, automaticSearchRegion = false,
+                commandBarLayoutNoticeDismissed = true) }
             container.spaces.create("Theme favicon QA")
             spaceId = container.settings.settings.first().selectedSpaceId
+            homeId = requireNotNull(container.workspace.dao.spaces().first { it.id == spaceId }.activeTabId)
             tabId = container.tabs.create(spaceId, "${server.origin}/redirect")
         }
         resize(1000)
@@ -179,8 +182,8 @@ class FaviconThemeUiTest {
         assertSame(page, views().first())
         capture("split-dark")
         resize(411)
-        compose.onNodeWithTag("compact-tabs-button").performClick()
-        compose.onNodeWithText("Favorites").performClick()
+        // Phone Favorites are on Home. The compact tabs sheet only contains tabs.
+        runBlocking { container.tabs.select(homeId) }
         awaitFavorite(Color.WHITE)
         capture("phone-dark")
         theme(ThemeMode.LIGHT); awaitFavorite(Color.BLACK)
@@ -195,11 +198,40 @@ class FaviconThemeUiTest {
         assertEquals(store.icons.value[faviconOrigin(server.origin)], reopened.icons.value[faviconOrigin(server.origin)])
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithTag("compact-tabs-button").performClick()
-        if (compose.onAllNodesWithContentDescription("Favorite Theme icon").fetchSemanticsNodes().isEmpty()) {
-            compose.onNodeWithText("Favorites").performClick()
-        }
         awaitFavorite(Color.BLACK)
+    }
+
+    @Test fun heightChangesKeepTheSettledIconUntilThePageChangesItsLinks() {
+        val page = views().single()
+        val origin = faviconOrigin(server.origin)
+        val initial = requireNotNull(store.icons.value[origin]?.dark)
+        val candidate = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        fun resizePage() {
+            page.layout(page.left, page.top, page.right, page.bottom - 120)
+        }
+        runBlocking {
+            val changed = async(Dispatchers.Main.immediate, start = CoroutineStart.UNDISPATCHED) {
+                store.icons.first { it[origin]?.dark != initial }
+            }
+            try {
+                repeat(2) {
+                    compose.runOnIdle {
+                        resizePage()
+                        // Supply the alternate bitmap even on providers that do not replay it.
+                        requireNotNull(page.webChromeClient).onReceivedIcon(page, candidate)
+                    }
+                    delay(500)
+                }
+                assertFalse("Resize published a different icon", changed.isCompleted)
+            } finally { changed.cancelAndJoin() }
+        }
+        awaitFavorite(Color.WHITE)
+        compose.runOnIdle {
+            resizePage()
+            page.evaluateJavascript("document.getElementById('icon').href='/fixed.png'", null)
+        }
+        awaitVariant(true, Color.GREEN)
+        awaitFavorite(Color.GREEN)
     }
 
     @Test fun matchingMediaAndJavascriptUpdatesAreObservedWithoutFallbackOverwrites() {

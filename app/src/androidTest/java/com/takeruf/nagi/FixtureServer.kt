@@ -16,7 +16,9 @@ class FixtureServer(private val rootIconAvailable: Boolean = true, private val h
     private val statusCodes: Map<String, Int> = emptyMap(), port: Int = 0,
     private val pageDelaysMs: Map<String, Long> = emptyMap(),
     private val oneShotDownloads: Map<String, ByteArray> = emptyMap(), host: String = "127.0.0.1",
-    private val cookieProtectedDownloads: Set<String> = emptySet()) : AutoCloseable {
+    private val cookieProtectedDownloads: Set<String> = emptySet(),
+    private val documents: Map<String, ByteArray> = emptyMap(),
+    private val expiringDocuments: Set<String> = emptySet()) : AutoCloseable {
     private val socket = ServerSocket(port)
     private val executor = Executors.newCachedThreadPool()
     val origin = "http://$host:${socket.localPort}"
@@ -41,6 +43,18 @@ class FixtureServer(private val rootIconAvailable: Boolean = true, private val h
                 requests.add(Request(path, headers["user-agent"].orEmpty(), headers["referer"], headers["sec-ch-ua-mobile"]))
                 if (path in cookieProtectedDownloads && !headers["cookie"].orEmpty().contains("nagi_download_auth=fixture")) {
                     client.getOutputStream().write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    return@use
+                }
+                documents[path]?.let { document ->
+                    val first = downloadAttempts.computeIfAbsent(path) { java.util.concurrent.atomic.AtomicInteger() }.getAndIncrement() == 0
+                    val expired = !first && path in expiringDocuments
+                    val output = client.getOutputStream()
+                    val metadata = if (expired) "Content-Type: text/html; charset=utf-8\r\n" else
+                        "Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n" +
+                            "Content-Disposition: attachment; filename=\"${path.substringBefore('?').substringAfterLast('/')}\"\r\n"
+                    val data = if (expired) "<!DOCTYPE html>\n<html><title>Sign in</title></html>".toByteArray() else document
+                    output.write(("HTTP/1.1 200 OK\r\n${metadata}Content-Length: ${data.size}\r\nConnection: close\r\n\r\n").toByteArray())
+                    output.write(data)
                     return@use
                 }
                 oneShotDownloads[path]?.let { data ->

@@ -86,13 +86,13 @@ object DownloadFolder {
  * This is transient job bookkeeping, not a user setting, so it lives apart from DataStore.
  */
 internal object PendingFolderDownloads {
-    data class Job(val folder: Uri?, val name: String, val mimeType: String?)
+    data class Job(val folder: Uri?, val name: String, val mimeType: String?, val checkDocument: Boolean = false)
 
     private fun prefs(context: Context) = context.getSharedPreferences("pending-folder-downloads", Context.MODE_PRIVATE)
 
     fun put(context: Context, id: Long, job: Job) {
         prefs(context).edit().putString(id.toString(),
-            listOf(job.folder?.toString().orEmpty(), job.name, job.mimeType.orEmpty()).joinToString("\n")).commit()
+            listOf(job.folder?.toString().orEmpty(), job.name, job.mimeType.orEmpty(), job.checkDocument.toString()).joinToString("\n")).commit()
     }
 
     /** Removes and returns the job, so a repeated broadcast cannot move the file twice. */
@@ -101,7 +101,9 @@ internal object PendingFolderDownloads {
         prefs(context).edit().remove(id.toString()).commit()
         val parts = stored.split("\n")
         if (parts.size < 3) return null
-        return Job(parts[0].takeIf { it.isNotEmpty() }?.let(Uri::parse), parts[1], parts[2].ifBlank { null })
+        // Jobs queued before document staging may already point to a public file.
+        return Job(parts[0].takeIf { it.isNotEmpty() }?.let(Uri::parse), parts[1], parts[2].ifBlank { null },
+            parts.getOrNull(3) == "true")
     }
 }
 
@@ -130,21 +132,35 @@ class FolderDownloadReceiver : BroadcastReceiver() {
             notifications.folderResult(job.name, null, null)
             return
         }
-        if (job.folder == null) {
-            // Keep the original DownloadManager row/file; only staged SAF copies are removed.
+        if (job.folder == null && !job.checkDocument) {
+            // Keep the original DownloadManager row/file for direct downloads.
             notifications.folderResult(job.name, manager.getUriForDownloadedFile(id), "",
                 manager.getMimeTypeForDownloadedFile(id) ?: job.mimeType)
             return
         }
-        val saved = runCatching {
-            context.contentResolver.openInputStream(local)!!.use { input ->
-                if (DownloadFolder.writable(context, job.folder)) {
-                    DownloadFolder.write(context, job.folder, job.name, job.mimeType, input) to DownloadFolder.displayName(context, job.folder)
-                } else DownloadFolder.writeToDownloads(context, job.name, job.mimeType, input) to null
+        fun source() = requireNotNull(context.contentResolver.openInputStream(local))
+        if (job.checkDocument) {
+            val html = runCatching { source().use(DocumentDownload::isHtml) }.getOrElse {
+                notifications.folderResult(job.name, null, null)
+                return
             }
-        }.recoverCatching {
-            // The chosen folder failed mid-copy (removed or revoked): keep the file in Downloads.
-            context.contentResolver.openInputStream(local)!!.use { input ->
+            if (html) {
+                manager.remove(id)
+                notifications.folderResult(job.name, null, null, unexpectedWebPage = true)
+                return
+            }
+        }
+        val chosen = job.folder?.let { folder ->
+            runCatching {
+                if (!DownloadFolder.writable(context, folder)) return@runCatching null
+                source().use { input ->
+                    DownloadFolder.write(context, folder, job.name, job.mimeType, input) to DownloadFolder.displayName(context, folder)
+                }
+            }.getOrNull()
+        }
+        // Use Downloads for the default destination or if the chosen folder became unavailable.
+        val saved = chosen ?: runCatching {
+            source().use { input ->
                 DownloadFolder.writeToDownloads(context, job.name, job.mimeType, input) to null
             }
         }.getOrNull()
