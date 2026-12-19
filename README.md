@@ -18,7 +18,8 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 Version 1.7.6 improves signed-in document downloads, site icons, external app
 messages and keyboard navigation in Split. It adds shortcuts for History and
-Home. See [1.7.6 notes](docs/releases/1.7.6.md).
+Home. As of 2026-12-19, Google Play showed 1.7.6 in review and 1.7.5
+published. See [1.7.6 notes](docs/releases/1.7.6.md).
 
 Version 1.7.5 improves opening external apps from web pages and adds an
 editable per-app allowlist in **Settings → General**. Google Play publication
