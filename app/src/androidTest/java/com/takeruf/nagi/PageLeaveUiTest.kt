@@ -1,6 +1,7 @@
 package com.takeruf.nagi
 
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -136,6 +137,24 @@ class PageLeaveUiTest {
         pending("address")
         compose.onNodeWithTag("page-leave-stay").performClick(); preserved()
     }
+    @Test fun homeShortcutsRespectStayAndLeave() {
+        fun press(code: Int, modifiers: Int) {
+            val now = SystemClock.uptimeMillis()
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                instrumentation.sendKeySync(KeyEvent(now, now, action, code, 0, modifiers))
+            }
+        }
+        press(KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_ALT_ON)
+        pending("alt-home")
+        compose.onNodeWithTag("page-leave-stay").performClick()
+        preserved()
+        compose.waitUntil(5_000) { compose.activity.hasWindowFocus() }
+        press(KeyEvent.KEYCODE_H, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
+        pending("ctrl-shift-h")
+        compose.onNodeWithTag("page-leave-confirm").performClick()
+        compose.waitUntil(10_000) { tab().url == "about:blank" }
+    }
+
     @Test fun homeDoesNotHideThePageBeforeConfirmation() {
         compose.onNodeWithTag("compact-home-button").performClick()
         pending("home")

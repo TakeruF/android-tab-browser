@@ -216,6 +216,7 @@
     <string name="ui_search_1_s">"%1$s 검색"</string>
     <string name="ui_1_s_wants_to_use_your_2_s_access_lasts_for_this_request">"%1$s에서 %2$s 사용을 요청합니다. 접근은 이번 요청에만 허용됩니다."</string>
     <string name="ui_download_failed_1_s">"다운로드 실패: %1$s"</string>
+    <string name="ui_download_unexpected_web_page">사이트에서 파일 대신 웹페이지를 보냈습니다. 로그인 상태를 확인한 후 다시 시도하세요.</string>
     <string name="ui_emoji">이모지</string>
     <string name="ui_custom_emoji">사용자 이모지</string>
     <string name="ui_customize_search_engines">"검색 엔진 맞춤 설정"</string>

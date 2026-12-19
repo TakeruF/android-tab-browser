@@ -1,7 +1,12 @@
 package com.takeruf.nagi
 
 import android.app.DownloadManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.ContentUris
 import android.graphics.Bitmap
+import android.provider.MediaStore
+import androidx.test.filters.SdkSuppress
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -45,6 +50,11 @@ class HttpDownloadUiTest {
     private val framePath = "/zip_download/zip_download?ZipFileName=${URLEncoder.encode(filename, "UTF-8")}&signature=fixture"
     private val attributePath = "/opaque?id=fixture"
     private val secondFramePath = framePath.replace("signature=fixture", "signature=second")
+    private val documentPath = "/lesson-${System.nanoTime()}.docx"
+    private val expiredPath = "/expired-${System.nanoTime()}.docx"
+    private val resource = "/mod/resource/view.php?id=42"
+    private val redirected = "/pluginfile.php/8/mod_resource/content/3/lesson-${System.nanoTime()}.docx?forcedownload=1"
+    private val fallback = "/opaque-${System.nanoTime()}.docx"
     private var ownsCookie = false
     private val bytes = ByteArrayOutputStream().also { output ->
         ZipOutputStream(output).use { zip ->
@@ -134,7 +144,10 @@ class HttpDownloadUiTest {
             f.hidden=true;f.src=${JSONObject.quote(framePath)};document.body.append(f);};</script>
         """.trimIndent(), "/viewer?filename=archive.zip" to "<!doctype html><title>Ordinary viewer</title><h1>Keep browsing</h1>"),
             oneShotDownloads = mapOf(framePath to bytes, secondFramePath to bytes, attributePath to bytes), host = "127.0.0.2",
-            cookieProtectedDownloads = setOf("/download"))
+            redirects = mapOf(resource to redirected),
+            cookieProtectedDownloads = setOf("/download", documentPath, expiredPath, resource, redirected, fallback),
+            documents = listOf(documentPath, expiredPath, redirected, fallback).associateWith { bytes },
+            expiringDocuments = setOf(expiredPath, redirected, fallback))
         container = (compose.activity.application as NagiApplication).container
         runBlocking {
             container.workspace.ready.await()
@@ -223,24 +236,86 @@ class HttpDownloadUiTest {
         assertEquals(1, server.requests.count { it.path == "/viewer?filename=archive.zip" })
         assertSource()
     }
-    @Test fun cookieBearingAttributeKeepsBrowserFirstHopAndHeaderFilename() {
+    private fun setDownloadCookie() {
         val set = CompletableDeferred<Unit>()
         main { CookieManager.getInstance().setCookie(server.origin, "nagi_download_auth=fixture; Path=/; HttpOnly") { set.complete(Unit) } }
         runBlocking { withTimeout(5_000) { set.await() } }
         ownsCookie = true
+    }
+    @Test @SdkSuppress(minSdkVersion = 29)
+    fun authenticatedOneUseDocumentSavesFirstResponse() = checkDocument(expiredPath)
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    fun authenticatedResourceRedirectKeepsFirstDocumentResponse() {
+        checkDocument(redirected, link = resource, attribute = false)
+        assertEquals(1, server.requests.count { it.path == resource })
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    fun authenticatedDocumentWithoutDownloadAttributeInPopup() =
+        checkDocument(redirected, attribute = false, popup = true)
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    fun authenticatedFrameSavesOneUseDocument() = checkDocument(redirected, frame = true)
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    fun loginHtmlOnOpaqueFallbackIsNotSavedAsDocument() =
+        checkDocument(fallback, attribute = false, expectSaved = false)
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    fun authenticatedDocumentKeepsOriginalBytes() = checkDocument(documentPath)
+
+    private fun checkDocument(path: String, link: String = path, attribute: Boolean = true, popup: Boolean = false,
+        expectSaved: Boolean = true, frame: Boolean = false) {
+        setDownloadCookie()
+        val context = instrumentation.targetContext
+        val name = path.substringBefore('?').substringAfterLast('/')
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        js("""(()=>{const a=document.getElementById('authenticated'); a.href=${JSONObject.quote(link)};
+            if (!$attribute) a.removeAttribute('download'); if (!$popup) a.target=''; return true})()""")
+        if (frame) js("""(()=>{const f=document.createElement('iframe'); f.hidden=true;
+            f.src=${JSONObject.quote(link)};document.body.append(f);return true})()""")
+        else tap("authenticated")
+        waitFor { visibleConfirmation() }
+        compose.onNodeWithText(name).assertIsDisplayed()
+        assertEquals(1, server.requests.count { it.path == path })
+        confirm(true)
+        fun notice() = notifications.activeNotifications.firstOrNull {
+            it.notification.extras.getString(Notification.EXTRA_TITLE) == name &&
+                it.notification.flags and Notification.FLAG_ONGOING_EVENT == 0
+        }
+        waitFor { notice() != null }
+        val result = requireNotNull(notice())
+        notifications.cancel(result.tag, result.id)
+        assertEquals(if (expectSaved) 1 else 2, server.requests.count { it.path == path })
+        val expected = if (expectSaved) R.string.ui_download_saved else R.string.ui_download_unexpected_web_page
+        assertEquals(context.getString(expected), result.notification.extras.getString(Notification.EXTRA_TEXT))
+        waitFor { rows().isEmpty() }
+        val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name), null)!!.use { cursor ->
+            assertEquals(if (expectSaved) 1 else 0, cursor.count)
+            if (cursor.moveToFirst()) {
+                val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                try { resolver.openInputStream(uri)!!.use { assertArrayEquals(bytes, it.readBytes()) } }
+                finally { resolver.delete(uri, null, null) }
+            }
+        }
+        waitFor { runBlocking { container.workspace.dao.spaces().first { it.id == spaceId }.activeTabId } == parentId }
+        if (!frame) assertEquals("1", js("window.authClicks"))
+        assertSource()
+    }
+    @Test fun cookieBearingAttributeHonorsHeaderFilenameAndCancellation() {
+        setDownloadCookie()
         tap("authenticated"); waitFor { visibleConfirmation() }
         compose.onNodeWithText("nagi.txt").assertIsDisplayed()
         assertEquals(1, server.requests.count { it.path == "/download" })
+        confirm(false)
+        waitFor { js("window.__nagiPageDownloads.isBusy()") == "false" }
         assertTrue(rows().isEmpty())
-        confirm(true)
-        waitFor { rows().any { it.second in setOf(DownloadManager.STATUS_SUCCESSFUL, DownloadManager.STATUS_FAILED) } }
-        assertEquals(DownloadManager.STATUS_SUCCESSFUL, rows().single().second)
-        ParcelFileDescriptor.AutoCloseInputStream(manager.openDownloadedFile(rows().single().first)).use {
-            assertEquals("Nagi download fixture", it.readBytes().toString(Charsets.UTF_8))
-        }
-        assertEquals(2, server.requests.count { it.path == "/download" })
+        assertEquals(1, server.requests.count { it.path == "/download" })
         assertEquals("1", js("window.authClicks"))
-        waitFor { runBlocking { container.workspace.dao.spaces().first { it.id == spaceId }.activeTabId } == parentId }
         assertSource()
     }
     @Test fun repeatedExportsWithSameNameKeepBothFiles() {

@@ -92,6 +92,12 @@ data class FileSelectionRequest(val mimeTypes: List<String>, val multiple: Boole
 data class GeneratedDownload(val name: String, val mimeType: String, val size: Long, val origin: String)
 data class DownloadRequest(val url: String, val userAgent: String, val contentDisposition: String?,
     val mimeType: String?, val cookies: String?, val suggestedName: String)
+class DownloadResponse(val name: String, val host: String, val mimeType: String, val size: Long,
+    val input: java.io.InputStream) : java.io.Closeable {
+    override fun close() {
+        try { input.close() } catch (_: java.io.IOException) { /* The connection was already lost. */ }
+    }
+}
 enum class DownloadResult { ACCEPTED, CANCELLED, FAILED }
 data class PageContextAction(val label: String, val execute: () -> Unit)
 enum class ScriptDialogType { ALERT, CONFIRM, PROMPT }
@@ -114,6 +120,11 @@ interface BrowserHost {
     fun download(request: DownloadRequest)
     /** Acceptance means the native service queued it; dismissal and failure remain distinct. */
     fun download(request: DownloadRequest, result: (DownloadResult) -> Unit) { download(request); result(DownloadResult.FAILED) }
+    /** The host now owns the open response, including closing it on dismissal or disposal. */
+    fun downloadResponse(response: DownloadResponse, result: (DownloadResult) -> Unit) {
+        response.close()
+        result(DownloadResult.FAILED)
+    }
     fun confirmGeneratedDownload(request: GeneratedDownload, result: (Boolean) -> Unit) { result(false) }
     fun saveGeneratedDownload(request: GeneratedDownload, file: java.io.File) { file.delete() }
     fun saveGeneratedDownload(request: GeneratedDownload, file: java.io.File, result: (android.net.Uri?) -> Unit) {
@@ -121,7 +132,7 @@ interface BrowserHost {
     }
     fun trackGeneratedDownload(request: GeneratedDownload): DownloadProgress? = null
     fun openExternal(url: String)
-    fun openExternalLink(url: String, fallback: (String) -> Unit): Boolean = false
+    fun openExternalLink(url: String, reportUnavailable: Boolean = true, fallback: (String) -> Unit): Boolean = false
     fun showMessage(message: String)
 }
 

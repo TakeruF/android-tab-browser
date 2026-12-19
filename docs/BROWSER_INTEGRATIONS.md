@@ -69,6 +69,11 @@ package. An unavailable or ambiguous saved destination for an implicit link
 prompts again. Other apps still require confirmation. Remove individual apps in **Settings → General
 → Edit external app allowlist**. Private browsing keeps its own in-memory list.
 
+If a site tries to open its own app during a web navigation and Android has
+no handler or web fallback, Nagi leaves the page visible without a toast.
+Direct taps on app links and explicit user approval still report an unavailable
+app. This distinction does not change eligibility for handoff or blocking.
+
 When a blocked or unavailable app falls back to a web page, the engine queues
 that load until `shouldOverrideUrlLoading` returns. A `target="_blank"` child can
 reach this callback while Chromium is still attaching its native popup contents;
@@ -238,11 +243,12 @@ card as page translation, following the active Space color and light/dark theme.
 Two equal-width, at least 48dp-tall buttons provide an outlined Cancel action
 and a filled Download action. Cancel is the only dismiss button; the header
 has no duplicate close icon. The card remains modal while awaiting a decision.
-The filename and source remain visible, with size shown for generated files.
-Cancel, Back and outside dismissal do not start a transfer.
+The filename and source remain visible. Generated files and authenticated
+responses of known length also show their size. Cancel, Back and outside
+dismissal do not save the file.
 
-HTTP(S) attachments continue through Android DownloadManager with ongoing
-notifications. Nagi posts completion/failure notices for tracked HTTP downloads,
+Cookie-free HTTP(S) attachments and the response-only fallback use Android
+DownloadManager with ongoing notifications. Nagi posts completion/failure notices for tracked HTTP downloads,
 including those using the system Downloads folder. The request supplies a filename without a fixed
 description, allowing Android to show its progress percentage and estimated
 remaining time when the server provides a length and Android has a speed estimate.
@@ -250,6 +256,17 @@ Unknown-length transfers use Android's indeterminate progress indicator. The
 system download notification channel must be enabled; its exact presentation
 depends on the Android version and device. Android may initially minimize this
 system notification; expand it to see its details.
+
+For HTTP(S) documents named `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`
+or `.pdf`, Nagi checks for an unexpected web page even for the default
+destination. A second GET after WebView receives attachment headers can
+return a login page with status 200. Before copying to either destination,
+Nagi checks the first 1 KiB for an HTML doctype or opening html, head or body
+tag. It discards a matching response. Nagi asks the user to check their
+sign-in via a message for the authenticated path or a failure notification
+for DownloadManager when notifications are enabled. This does not validate the document
+format, renew sessions or add another request. The prefix check does not apply
+to other extensions or page-generated downloads.
 
 ### Opening completed downloads
 
@@ -299,22 +316,37 @@ The document-start script forwards trusted, unmodified, same-origin
 `a[download]` clicks, including opaque URLs whose intent is only in the link.
 Cross-origin attributes and modified clicks retain browser handling. The native
 channel independently validates the main-frame source origin, HTTP(S) target,
-absence of URL credentials and payload bounds. Early handoffs carry no Cookie
+absence of URL credentials and payload bounds. Early DownloadManager handoffs carry no Cookie
 header, including when profile cookies change after classification. At most two native HTTP decisions
 are pending per engine, and duplicate URLs (ignoring fragments) share no extra
 prompt or transfer. These are pending-decision limits, not a limit on ongoing
 DownloadManager jobs. Source documents/drafts and the existing empty-child-tab
 close policy are retained; stale callbacks cannot release a newer request.
 
-Cookie-bearing first hops deliberately stay in WebView. When native early
-handoff is declined, the script resumes the link's browser default with its
-download attribute, target and referrer policy, without invoking site click
-handlers twice; response header filenames still take
-precedence there. This preserves authentication/redirect behavior rather than
-forwarding a first-hop Cookie header to a potentially different native redirect
-destination. Cookie values are not used as URL metadata or logged. Existing
-response-fallback authentication remains; this change does not implement a
-new origin-aware native redirect/cookie engine.
+### Authenticated attachments
+
+For a recognized same-origin GET with cookies, Nagi takes ownership of the
+request before WebView sends it. This covers download attributes, recognized
+download routes, forced file links (`forcedownload=1`) and binary attachments
+under versioned `/content/<revision>/` paths. A redirect from a course page
+can therefore stay in WebView up to the attachment URL. Frame requests need
+a same-origin referrer and pass the existing blocking and navigation checks.
+A normal viewer URL or office document suffix alone is insufficient.
+
+OkHttp obtains the response headers and holds the same body for the user's
+decision. Cancelling closes the response. Acceptance streams it to an app
+cache file in 64 KiB chunks, verifies the declared length when known and
+copies to the chosen folder or Downloads. The transfer uses Nagi's progress
+and completion notifications. It can outlive the popup but cannot resume
+after process death. No second GET is issued on acceptance or on failure.
+
+Each same-origin hop consults the source WebView profile's cookie manager
+and applies Set-Cookie to that profile. Only an available same-origin
+referrer from WebView can be forwarded. A cross-origin hop drops cookies
+and referrer for the rest of the chain, including a return to the original
+origin. HTTPS downgrades, redirect loops and unexpected login HTML fail
+without automatically retrying. This flow requires an active session and
+does not perform interactive sign-in.
 
 Valid Content-Disposition names take precedence in the response fallback.
 RFC 5987 UTF-8 language tags and ISO-8859-1 names are decoded, with a basic-name
@@ -328,11 +360,11 @@ Android's byte-based file-name validation is described in
 [FileUtils](https://android.googlesource.com/platform/frameworks/base/+/android13-release/core/java/android/os/FileUtils.java).
 
 This is not a universal response-stream API: an opaque attachment with no
-prior URL/link indication, or a cookie-bearing first hop, still reaches
+prior URL/link indication or an unrecognized cross-origin link can still reach
 DownloadListener only after WebView has received its headers. Such a one-use endpoint can still require engine-level
 response ownership. POST bodies and authentication documents are not probed or
-replayed. `HttpDownloadUiTest` uses one-use local attachments to check no GET
-before acceptance, one GET after acceptance, cancellation, repeated frames,
+replayed. `HttpDownloadUiTest` checks cookie-free GETs only after acceptance,
+authenticated one-use GETs with no replay, cancellation, repeated frames,
 source drafts, ordinary viewer/iframe and fetch behavior, and rejected forged
 messages. Live-provider verification is recorded separately in `VALIDATION.md`.
 

@@ -66,7 +66,7 @@
       if (busy || pending || pendingHttp) return;
       const id = String(Date.now()) + '-' + Math.random().toString(36).slice(2);
       pendingHttp = {id, anchor};
-      // No fetch or HEAD probe: only native acceptance starts the first GET.
+      // Native code owns the request, including any authenticated attachment response.
       window.nagiDownload.postMessage(JSON.stringify({kind: 'http', id, url: anchor.href,
         name: anchor.download.slice(0, 160)}));
       return;

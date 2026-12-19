@@ -216,6 +216,7 @@
     <string name="ui_search_1_s">"用 %1$s 搜索"</string>
     <string name="ui_1_s_wants_to_use_your_2_s_access_lasts_for_this_request">"%1$s 请求使用%2$s。许可仅对此次请求有效。"</string>
     <string name="ui_download_failed_1_s">"下载失败：%1$s"</string>
+    <string name="ui_download_unexpected_web_page">网站返回了网页而非文件。请检查登录状态后重试。</string>
     <string name="ui_emoji">表情符号</string>
     <string name="ui_custom_emoji">自定义表情符号</string>
     <string name="ui_customize_search_engines">"自定义搜索引擎"</string>

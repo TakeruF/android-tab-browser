@@ -26,6 +26,7 @@ import com.takeruf.nagi.browser.favicon.faviconOrigin
 import org.json.JSONArray
 import org.json.JSONObject
 import com.takeruf.nagi.browser.downloads.DownloadFilename
+import com.takeruf.nagi.browser.downloads.AuthenticatedDownload
 import com.takeruf.nagi.browser.downloads.HttpDownloadIntent
 import com.takeruf.nagi.browser.downloads.safeDownloadName
 
@@ -56,7 +57,17 @@ class WebViewBrowserEngine(
     private var nativeDragPending = false
     private val secondaryClick = NativeSecondaryClick(context)
     private val externalAppNavigation = ExternalAppNavigation(SystemClock::elapsedRealtime)
+    private var iconResizeUntil = 0L
     private val webView: WebView = object : WebView(webTheme) {
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            if (w == oldw && w > 0 && oldh > 0 && h > 0 && h != oldh) {
+                iconResizeUntil = SystemClock.elapsedRealtime() + 750
+            } else if (w != oldw) {
+                iconResizeUntil = 0L
+            }
+            super.onSizeChanged(w, h, oldw, oldh)
+        }
+
         private var floatingSelectionMode: android.view.ActionMode? = null
         // Only a tap can reach SPA click handlers. A scroll/fling release must not pay
         // for a synchronous software draw of the whole viewport on the UI thread.
@@ -195,8 +206,11 @@ class WebViewBrowserEngine(
         else PrivateProfiles.attach(webView, privateProfileName)
     private val pageVideo = PageVideo(webView, fullscreenHost, tabId)
     private val pageDownloads = com.takeruf.nagi.browser.downloads.PageDownloads(webView, host) { url, name, finished ->
-        if (!canHandoffBeforeResponse(url)) false else {
-            offerHttpDownload(url, webView.settings.userAgentString, null, null, name) { finished() }
+        val source = webView.url?.takeIf { sameOrigin(it, url) }
+        val authenticated = hasDownloadCookies(url)
+        if (source == null || authenticated == null) false else {
+            offerHttpDownload(url, webView.settings.userAgentString, null, null, name,
+                authenticatedSource = source.takeIf { authenticated }) { finished() }
             true
         }
     }
@@ -257,6 +271,7 @@ class WebViewBrowserEngine(
     private var faviconDocumentTheme = false
     private var observedIconTheme = false
     private var observedIcon: Bitmap? = null
+    private var observedIconLinks: Int? = null
     private val pendingPermissions = mutableSetOf<PermissionRequest>()
     private val pendingPermissionResults = mutableMapOf<PermissionRequest, (Set<SitePermission>) -> Unit>()
     private var geolocationPermissionResult: ((Set<SitePermission>) -> Unit)? = null
@@ -369,7 +384,7 @@ class WebViewBrowserEngine(
                 if (blocked != null) {
                     val count = source.count.incrementAndGet()
                     // Do not expose cross-origin child resource URLs to the top page.
-                    val referer = request.requestHeaders.entries.firstOrNull { it.key.equals("Referer", true) }?.value
+                    val referer = request.requestHeaders?.entries?.firstOrNull { it.key.equals("Referer", true) }?.value
                     if (referer != null && sameOrigin(referer, source.url)) synchronized(source.blockedUrls) {
                         if (source.blockedUrls.size < 256) source.blockedUrls.add(request.url.toString())
                     }
@@ -383,18 +398,20 @@ class WebViewBrowserEngine(
                     return blocked
                 }
                 if (!request.isForMainFrame && request.method.equals("GET", true) &&
-                    HttpDownloadIntent.isFrameNavigation(request.requestHeaders) &&
+                    HttpDownloadIntent.isFrameNavigation(request.requestHeaders.orEmpty()) &&
                     !(request.url.scheme == "http" && source.url.toUri().scheme != "http")) {
-                    HttpDownloadIntent.navigationName(request.url.toString())?.let { name ->
-                        if (!canHandoffBeforeResponse(request.url.toString())) return null
+                    val url = request.url.toString()
+                    earlyDownload(url, source.url)?.let { download ->
+                        val referer = request.requestHeaders?.entries?.firstOrNull { it.key.equals("Referer", true) }?.value
+                        if (download.authenticatedSource != null && (referer == null || !sameOrigin(referer, url))) return null
                         val generation = navigationGeneration
-                        val url = request.url.toString()
                         // This callback runs on WebView's IO thread. The empty,
                         // uncached response prevents the first network GET; all
                         // WebView/host access and stale-document checks stay on Main.
                         scope.launch {
                             if (!destroyed && blockingDocument === source && navigationGeneration == generation)
-                                offerHttpDownload(url, view.settings.userAgentString, null, null, name)
+                                offerHttpDownload(url, view.settings.userAgentString, null, null, download.name,
+                                    authenticatedSource = download.authenticatedSource, referer = referer)
                         }
                         return WebResourceResponse("text/html", "UTF-8", 204, "No Content",
                             mapOf("Cache-Control" to "no-store"), java.io.ByteArrayInputStream(byteArrayOf()))
@@ -408,11 +425,13 @@ class WebViewBrowserEngine(
                 if (!request.isForMainFrame) return false
                 val url = request.url.toString()
                 val get = request.method.equals("GET", true)
-                if (get) HttpDownloadIntent.navigationName(url)?.let { name ->
-                    if (canHandoffBeforeResponse(url)) {
+                if (get) {
+                    val source = if (!hasCommittedDocument) popupOpener?.documentPage?.url ?: documentPage.url else documentPage.url
+                    earlyDownload(url, source)?.let { download ->
                         externalAppNavigation.clear()
-                        offerHttpDownload(url, view.settings.userAgentString, null, null, name,
-                            restoreDocument = request.isRedirect)
+                        offerHttpDownload(url, view.settings.userAgentString, null, null, download.name,
+                            restoreDocument = request.isRedirect, authenticatedSource = download.authenticatedSource,
+                            referer = request.requestHeaders?.entries?.firstOrNull { it.key.equals("Referer", true) }?.value)
                         return true
                     }
                 }
@@ -427,7 +446,9 @@ class WebViewBrowserEngine(
                     popupOpener?.webView?.isVisibleForExternalAppNavigation() == true
                 val canOpenApp = if (hasGesture) visible || initialPopup
                 else !web && visible && externalAppNavigation.consume(view.url, request.isRedirect)
-                if (get && canOpenApp && host.openExternalLink(url) { fallback ->
+                // A page can try its own app during a successful web navigation. Only a
+                // direct tap should report a missing handler when there is no web fallback.
+                if (get && canOpenApp && host.openExternalLink(url, reportUnavailable = hasGesture && !request.isRedirect) { fallback ->
                         // A popup's initial navigation can call us while Chromium is
                         // still attaching its native contents. Re-entering loadUrl
                         // here can terminate the process; finish this callback first.
@@ -507,6 +528,8 @@ class WebViewBrowserEngine(
                 receivedDocumentIcon = false
                 faviconDocumentTheme = darkTheme
                 observedIconTheme = darkTheme
+                observedIconLinks = null
+                iconResizeUntil = 0L
                 observedIcon?.recycle()
                 observedIcon = null
                 failedNavigation = false
@@ -634,19 +657,6 @@ class WebViewBrowserEngine(
                 if (icon == null || url != state.value.url || destroyed || favicons == null) return
                 receivedDocumentIcon = true
                 faviconJob?.cancel()
-                // Providers can replay the unchanged bitmap during a configuration change.
-                // It is still the previous observation, not a newly learned opposite variant.
-                val scaled = Bitmap.createScaledBitmap(icon, 64, 64, true)
-                val sample = scaled.copy(Bitmap.Config.ARGB_8888, false)
-                if (scaled !== icon) scaled.recycle()
-                val replay = observedIconTheme != darkTheme &&
-                    (observedIcon == null || observedIcon?.sameAs(sample) == true)
-                if (!replay) {
-                    observedIcon?.recycle()
-                    observedIcon = sample
-                    observedIconTheme = darkTheme
-                }
-                if (replay) { sample.recycle(); return }
                 saveFavicon(url, icon)
             }
             override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean =
@@ -828,15 +838,25 @@ class WebViewBrowserEngine(
         } }
     }
 
-    // Keep cookie-bearing first-hop navigations in WebView, including their
-    // authentication/redirect policy. DownloadManager custom Cookie headers
-    // cannot be scoped separately for each redirect destination.
-    private fun canHandoffBeforeResponse(url: String): Boolean = try {
-        cookies.getCookie(url).isNullOrEmpty()
-    } catch (_: RuntimeException) { false }
+    private data class EarlyDownload(val name: String, val authenticatedSource: String?)
+
+    // A failed cookie lookup must leave the request with WebView.
+    private fun hasDownloadCookies(url: String): Boolean? = try {
+        !cookies.getCookie(url).isNullOrEmpty()
+    } catch (_: RuntimeException) { null }
+
+    private fun earlyDownload(url: String, source: String): EarlyDownload? {
+        val candidate = HttpDownloadIntent.candidate(url) ?: return null
+        return when (hasDownloadCookies(url)) {
+            true -> if (sameOrigin(source, url)) EarlyDownload(candidate.name, source) else null
+            false -> if (candidate.needsCookies) null else EarlyDownload(candidate.name, null)
+            null -> null
+        }
+    }
 
     private fun offerHttpDownload(url: String, userAgent: String, disposition: String?, mimeType: String?,
         suggestedName: String? = null, restoreDocument: Boolean = false, includeCookies: Boolean = false,
+        authenticatedSource: String? = null, referer: String? = null,
         finished: (DownloadResult) -> Unit = {}) {
         val key = url.substringBefore('#') // Fragments never distinguish HTTP requests.
         if (destroyed || pendingHttpDownloads.containsKey(key) || pendingHttpDownloads.size >= 2) { finished(DownloadResult.FAILED); return }
@@ -852,18 +872,46 @@ class WebViewBrowserEngine(
             metadata()
         }
         val offeredGeneration = navigationGeneration
-        val name = safeDownloadName(DownloadFilename.preferred(url, disposition, suggestedName)
-            ?: URLUtil.guessFileName(url, disposition, mimeType))
-        // Early handoffs never attach cookies, even if another page updates the
-        // profile between classification and native confirmation.
-        host.download(DownloadRequest(url, userAgent, disposition, mimeType,
-            if (includeCookies) cookies.getCookie(url) else null, name)) { result ->
+        fun complete(result: DownloadResult) {
             // Native completion may race disposal or a duplicate callback.
-            if (pendingHttpDownloads[key] !== ticket) return@download
+            if (pendingHttpDownloads[key] !== ticket) return
             pendingHttpDownloads.remove(key)
             if (result != DownloadResult.FAILED && !destroyed && !hasCommittedDocument && navigationGeneration == offeredGeneration)
                 eventChannel.trySend(EngineEvent.DownloadHandledWithoutDocument)
             finished(result)
+        }
+        if (authenticatedSource == null) {
+            val name = safeDownloadName(DownloadFilename.preferred(url, disposition, suggestedName)
+                ?: URLUtil.guessFileName(url, disposition, mimeType))
+            host.download(DownloadRequest(url, userAgent, disposition, mimeType,
+                if (includeCookies) cookies.getCookie(url) else null, name), ::complete)
+            return
+        }
+        scope.launch {
+            var opened: DownloadResponse? = null
+            try {
+                withContext(Dispatchers.IO) {
+                    opened = AuthenticatedDownload.open(url, authenticatedSource, userAgent, suggestedName, referer,
+                        { target -> ensureActive(); cookies.getCookie(target) },
+                        { target, value -> ensureActive(); cookies.setCookie(target, value) })
+                }
+                if (destroyed || navigationGeneration != offeredGeneration) {
+                    complete(DownloadResult.FAILED)
+                    return@launch
+                }
+                host.downloadResponse(requireNotNull(opened), ::complete)
+                opened = null
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (!destroyed && navigationGeneration == offeredGeneration) {
+                    host.showMessage(if (error is AuthenticatedDownload.UnexpectedPage)
+                        strings(R.string.ui_download_unexpected_web_page)
+                    else strings(R.string.ui_download_failed_1_s, safeDownloadName(suggestedName.orEmpty())))
+                }
+                complete(DownloadResult.FAILED)
+            } finally {
+                opened?.let { response -> withContext(NonCancellable + Dispatchers.IO) { response.close() } }
+            }
         }
     }
     private fun update(change: (PageState) -> PageState) { if (!destroyed) mutableState.update(change) }
@@ -1101,24 +1149,7 @@ class WebViewBrowserEngine(
     private fun recordVisit() {
         if (!failedNavigation) eventChannel.trySend(EngineEvent.Visited(state.value))
     }
-    private fun saveFavicon(pageUrl: String, icon: Bitmap) {
-        val favicons = favicons ?: return
-        val navigation = navigationGeneration
-        val revision = ++iconGeneration
-        val dark = darkTheme
-        scope.launch {
-            val path = favicons.save(pageUrl, icon, dark)
-            if (navigation == navigationGeneration && revision == iconGeneration && dark == darkTheme && state.value.url == pageUrl && path != null) {
-                update { it.copy(faviconUrl = path) }; metadata()
-            }
-        }
-    }
-    private fun discoverFavicon(view: WebView, pageUrl: String) {
-        val favicons = favicons ?: return
-        if (faviconOrigin(pageUrl) == null || receivedDocumentIcon || faviconDocumentTheme != darkTheme) return
-        val navigation = navigationGeneration
-        val revision = iconGeneration
-        val dark = darkTheme
+    private fun readIconLinks(view: WebView, callback: (String?) -> Unit) {
         view.evaluateJavascript("""
             JSON.stringify(Array.from(document.querySelectorAll('link[rel][href]'))
               .filter(l => l.rel.toLowerCase().split(/\s+/).some(r =>
@@ -1127,9 +1158,63 @@ class WebViewBrowserEngine(
               .sort((a,b) => Number(!a.rel.toLowerCase().split(/\s+/).includes('icon')) -
                              Number(!b.rel.toLowerCase().split(/\s+/).includes('icon')))
               .map(l => l.href).slice(0, 8))
-        """.trimIndent()) { result ->
+        """.trimIndent(), callback)
+    }
+
+    private fun saveFavicon(pageUrl: String, icon: Bitmap) {
+        val favicons = favicons ?: return
+        val navigation = navigationGeneration
+        val revision = ++iconGeneration
+        val dark = darkTheme
+        val clearRevision = favicons.clears.value
+        val resizing = SystemClock.elapsedRealtime() < iconResizeUntil
+        fun current() = !destroyed && navigation == navigationGeneration && revision == iconGeneration &&
+            dark == darkTheme && state.value.url == pageUrl && favicons.clears.value == clearRevision
+        faviconJob = scope.launch {
+            // Chromium can send several candidates in one burst. Publish only the settled one.
+            delay(200)
+            if (!current()) return@launch
+            val links = suspendCancellableCoroutine<Int?> { continuation ->
+                readIconLinks(webView) { result ->
+                    continuation.resumeWith(Result.success(result?.takeUnless { it == "null" }?.hashCode()))
+                }
+            }
+            if (!current()) return@launch
+            // IME insets can cause another size of the same site's icon to win each time.
+            // Respect genuine link/media changes even during the resize.
+            if (resizing && observedIcon != null && observedIconTheme == dark &&
+                links != null && links == observedIconLinks) return@launch
+
+            val scaled = Bitmap.createScaledBitmap(icon, 64, 64, true)
+            val sample = scaled.copy(Bitmap.Config.ARGB_8888, false)
+            if (scaled !== icon) scaled.recycle()
+            // A configuration replay must never seed the opposite theme.
+            if (observedIconTheme != dark && (observedIcon == null || observedIcon?.sameAs(sample) == true)) {
+                sample.recycle()
+                return@launch
+            }
+            val path = favicons.save(pageUrl, icon, dark)
+            if (!current() || path == null) {
+                sample.recycle()
+                return@launch
+            }
+            observedIcon?.recycle()
+            observedIcon = sample
+            observedIconTheme = dark
+            observedIconLinks = links
+            update { it.copy(faviconUrl = path) }
+            metadata()
+        }
+    }
+    private fun discoverFavicon(view: WebView, pageUrl: String) {
+        val favicons = favicons ?: return
+        if (faviconOrigin(pageUrl) == null || receivedDocumentIcon || faviconDocumentTheme != darkTheme) return
+        val navigation = navigationGeneration
+        val revision = iconGeneration
+        val dark = darkTheme
+        readIconLinks(view) { result ->
             if (navigation != navigationGeneration || revision != iconGeneration || dark != darkTheme ||
-                receivedDocumentIcon || state.value.url != pageUrl || destroyed) return@evaluateJavascript
+                receivedDocumentIcon || state.value.url != pageUrl || destroyed) return@readIconLinks
             val links = runCatching {
                 val decoded = JSONArray("[$result]").getString(0)
                 val array = JSONArray(decoded)
@@ -1154,8 +1239,9 @@ class WebViewBrowserEngine(
         if (destroyed) return
         if (url != "about:blank" && !url.startsWith("http://", true) && !url.startsWith("https://", true)) return
         if (!preserveExternalAppNavigation) externalAppNavigation.clear()
-        HttpDownloadIntent.navigationName(url)?.takeIf { canHandoffBeforeResponse(url) }?.let { name ->
-            offerHttpDownload(url, webView.settings.userAgentString, null, null, name)
+        earlyDownload(url, if (hasCommittedDocument) documentPage.url else url)?.let { download ->
+            offerHttpDownload(url, webView.settings.userAgentString, null, null, download.name,
+                authenticatedSource = download.authenticatedSource)
             return
         }
         cancelPointerSelectionMenu()

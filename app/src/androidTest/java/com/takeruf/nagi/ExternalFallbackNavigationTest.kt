@@ -25,14 +25,16 @@ class ExternalFallbackNavigationTest {
     private lateinit var view: WebView
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
+    private val reports = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     private val externalRequests = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val host = object : BrowserHost, FullscreenHost {
         override fun chooseFiles(request: FileSelectionRequest, result: (List<String>?) -> Unit) = result(null)
         override fun requestPermission(origin: String, permissions: Set<SitePermission>, result: (Set<SitePermission>) -> Unit) = result(emptySet())
         override fun download(request: DownloadRequest) {}
         override fun openExternal(url: String) {}
-        override fun openExternalLink(url: String, fallback: (String) -> Unit): Boolean {
+        override fun openExternalLink(url: String, reportUnavailable: Boolean, fallback: (String) -> Unit): Boolean {
             if (url != "nagiqa://deferred") return false
+            reports.add(reportUnavailable)
             externalRequests.add(url)
             fallback(server.origin + "/stale-fallback")
             return true
@@ -84,6 +86,7 @@ class ExternalFallbackNavigationTest {
     @Test fun newerNavigationSupersedesQueuedExternalFallback() {
         main { requestFallback(); engine.loadUrl(server.origin + "/two") }
         awaitPage("/two")
+        assertEquals(listOf(true), reports.toList())
         instrumentation.waitForIdleSync()
         assertEquals("Fixture Two", engine.state.value.title)
         assertEquals(0, server.requests.count { it.path == "/stale-fallback" })
@@ -112,6 +115,7 @@ class ExternalFallbackNavigationTest {
 
         awaitPage("/stale-fallback")
         assertEquals(listOf("nagiqa://deferred"), externalRequests.toList())
+        assertEquals(listOf(false), reports.toList())
     }
 
     @Test fun explicitlyLoadingTheAppBridgeDoesNotHandOff() {

@@ -93,9 +93,34 @@ class BrowserActionsShortcutsUiTest {
         if (::server.isInitialized) server.close()
     }
 
+    @Test fun controlYReachesThePageEditorThenOpensHistoryOutsideIt() {
+        main { web.requestFocus() }
+        js("""
+            const draft = document.getElementById('draft');
+            draft.addEventListener('keydown', e => {
+                if (e.ctrlKey && e.key.toLowerCase() === 'y') window.receivedRedo = true;
+            });
+            draft.focus();
+        """.trimIndent())
+        fun editing(): Boolean {
+            var result = false
+            main { result = web.hasFocus() && web.onCheckIsTextEditor() }
+            return result
+        }
+        waitFor { editing() }
+        shortcut(KeyEvent.KEYCODE_Y)
+        waitFor { js("window.receivedRedo") == "true" }
+        js("document.activeElement.blur()")
+        waitFor { !editing() }
+        shortcut(KeyEvent.KEYCODE_Y)
+        waitFor { compose.onAllNodesWithText(compose.activity.getString(R.string.ui_search_history)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun historyAndSettingsShortcutsWorkThroughTheFrontOmniboxWindow() {
         shortcut(KeyEvent.KEYCODE_L)
         compose.onNodeWithTag("command-input").performTextReplacement("unfinished 日本語")
+        shortcut(KeyEvent.KEYCODE_Y)
+        compose.onNodeWithTag("command-input").assertIsFocused()
         shortcut(KeyEvent.KEYCODE_H)
         waitFor { compose.onAllNodesWithText(compose.activity.getString(R.string.ui_search_history)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("command-input").assertDoesNotExist()

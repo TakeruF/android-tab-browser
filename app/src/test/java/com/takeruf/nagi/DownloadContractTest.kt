@@ -6,6 +6,7 @@ import android.app.DownloadManager
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import com.takeruf.nagi.browser.downloads.DownloadService
+import com.takeruf.nagi.browser.downloads.DocumentDownload
 import com.takeruf.nagi.browser.downloads.PendingFolderDownloads
 import com.takeruf.nagi.browser.engine.DownloadResult
 import com.takeruf.nagi.browser.engine.DownloadRequest
@@ -27,6 +28,18 @@ class DownloadContractTest {
 
     @Before fun allowCompletionNotifications() {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @Test fun documentStagingIsRememberedAndOrdinaryHtmlIsNotStaged() {
+        val context = RuntimeEnvironment.getApplication()
+        val service = DownloadService(context)
+        val id = service.enqueue(request.copy(suggestedName = "Lesson  9, 2026.DOCX", mimeType = null))
+        assertTrue(PendingFolderDownloads.take(context, id)!!.checkDocument)
+        val html = service.enqueue(request.copy(suggestedName = "notes.html", mimeType = "text/html"))
+        assertFalse(PendingFolderDownloads.take(context, html)!!.checkDocument)
+        context.getSharedPreferences("pending-folder-downloads", 0).edit()
+            .putString("999", "\nold.docx\n").commit()
+        assertFalse(PendingFolderDownloads.take(context, 999)!!.checkDocument)
     }
 
     @Test fun httpDownloadKeepsSystemProgressAndAuthentication() {

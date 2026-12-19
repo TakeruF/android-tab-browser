@@ -326,7 +326,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                         // This editor owns a Dialog window, so Activity's Window.Callback
                         // does not receive its keys. Forward only browser navigation
                         // chords; leave text-editing combinations with the IME/field.
-                        val shortcut = KeyboardShortcuts.map(event.nativeKeyEvent)
+                        val shortcut = KeyboardShortcuts.map(event.nativeKeyEvent, editingText = inputFocused)
                         val globalShortcut = shortcut?.tabNumber != null || when (shortcut) {
                             Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.PRIVATE_BROWSING -> true
                             else -> false

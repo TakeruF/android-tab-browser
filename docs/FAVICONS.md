@@ -24,6 +24,13 @@ an unchanged observation from the previous theme is not learned as a new variant
 Navigation starts a new observation, so fixed icons can be learned in both themes.
 The cached bitmap supplied to `onPageStarted` is not treated as a new observation.
 
+On the development branch, the engine waits 200 ms after the last native icon
+callback in a burst. Opening or closing the keyboard can prompt Chromium to
+reselect a different bitmap from the same list. For 750 ms after a height-only
+resize, the engine keeps the settled icon when the document, theme and matching
+icon URLs are unchanged. A change to those URLs can still update the icon.
+Navigation, a theme change or clearing site data invalidates pending observations.
+
 If the provider supplies no icon, page-finished discovery uses the document's own
 `matchMedia` results to choose matching `link` elements, prioritizing `rel=icon`
 over touch icons. Native callbacks cancel this supplementary work. Navigation,
@@ -97,7 +104,9 @@ an origin change, an unavailable theme variant or a removed source.
 `FaviconThemeUiTest` uses local `FixtureServer` pages for actual WebView callbacks,
 matching media, dynamic JavaScript updates, both cached variants, fixed icons,
 redirects, System mode, live Split/drafts, Activity recreation and narrow/wide
-screens. `FaviconRecoveryTest` and `FaviconUiTest` retain the previous recovery,
+screens. Its height-change case injects a competing native bitmap during a
+resize, then changes the icon URL in the page and checks the rendered Favorite.
+`FaviconRecoveryTest` and `FaviconUiTest` retain the previous recovery,
 SVG/ICO, missing-file and shared-Favorite coverage.
 
 `FaviconLiveSiteTest` is an opt-in, time-sensitive check for github.com and

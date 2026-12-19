@@ -7,11 +7,12 @@ import java.net.URLDecoder
 object HttpDownloadIntent {
     private val filenameKeys = setOf("filename", "downloadfilename", "zipfilename")
     private val attachmentKeys = setOf("response-content-disposition", "rscd")
-    private val flagKeys = setOf("download", "attachment", "export")
+    private val flagKeys = setOf("download", "forcedownload", "attachment", "export")
     private val trueValues = setOf("", "1", "true", "yes")
     private val binaryExtensions = setOf("zip", "7z", "rar", "tar", "gz", "bz2", "xz", "zst",
         "apk", "aab", "dmg", "exe", "msi", "deb", "rpm", "doc", "docx", "xls", "xlsx",
         "ppt", "pptx", "odt", "ods", "odp", "epub")
+    private val versionedContent = Regex("/content/[0-9]+/")
     private val downloadSegment = Regex("(?:^|[_-])(?:download|export)(?:$|[_-])", RegexOption.IGNORE_CASE)
     private data class Target(val uri: URI, val query: List<Pair<String, String>>)
 
@@ -42,6 +43,24 @@ object HttpDownloadIntent {
     fun filenameHint(url: String): String? = target(url)?.let { attachmentName(it) ?: queryName(it) }
     fun isHttpTarget(url: String): Boolean = target(url) != null
 
+    internal data class Candidate(val name: String, val needsCookies: Boolean)
+
+    /** A versioned file or forced attachment can be identified after a resource redirect.
+     * Do not replace ordinary viewers, unforced inline PDFs, or cookie-free browser navigation. */
+    internal fun candidate(url: String): Candidate? {
+        val target = target(url) ?: return null
+        navigationName(target)?.let { return Candidate(it, false) }
+        val path = target.uri.path.orEmpty()
+        val name = path.substringAfterLast('/')
+        val forced = target.query.filter { it.first == "forcedownload" }
+        if (forced.isNotEmpty()) {
+            if (forced.any { it.second.lowercase() !in trueValues } || !name.contains('.')) return null
+        } else if (!versionedContent.containsMatchIn(path) || name.substringAfterLast('.', "").lowercase() !in binaryExtensions) {
+            return null
+        }
+        return Candidate(name, true)
+    }
+
     /** WebView can omit shouldOverrideUrlLoading for an HTTP subframe navigation. */
     fun isFrameNavigation(headers: Map<String, String>): Boolean {
         fun header(name: String) = headers.entries.firstOrNull { it.key.equals(name, true) }?.value.orEmpty()
@@ -51,8 +70,9 @@ object HttpDownloadIntent {
         }
     }
 
-    fun navigationName(url: String): String? {
-        val target = target(url) ?: return null
+    fun navigationName(url: String): String? = target(url)?.let(::navigationName)
+
+    private fun navigationName(target: Target): String? {
         attachmentName(target)?.let { return it }
         val basename = target.uri.path.orEmpty().substringAfterLast('/')
         if (target.query.any { it.first in attachmentKeys && it.second.substringBefore(';').trim().equals("attachment", true) })

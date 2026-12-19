@@ -1,6 +1,21 @@
 # Google Play release preparation
 
-## Current production release — 2026-12-15
+## Production review submission — 2026-12-19
+
+At 09:11:27 JST, Google Play reported **1.7.6 / code 35 as IN_REVIEW**
+and **1.7.5 / code 34 as PUBLISHED**. Play accepted the signed bundle and
+six languages of release notes for a 100% rollout across the existing 177
+countries and regions. The managed publishing setting was not verified.
+See [1.7.6 verification](RELEASE_1.7.6_VERIFICATION.md).
+
+## Production publication confirmed — 2026-12-19
+
+Google Play's production lifecycle showed 1.7.5 / code 34 as PUBLISHED.
+The public Japanese listing also showed the 1.7.5 release notes. This is
+the observation date. The highest code across bundles, APKs and all tracks
+was 34 before preparing 1.7.6.
+
+## Historical production submission — 2026-12-15
 
 **1.7.5 / code 34 is IN_REVIEW and 1.7.4 / code 33 is PUBLISHED**. The official production lifecycle was read at 20:56:45 JST on 2026-12-15.
 Play accepted the signed bundle and six languages of release notes for the

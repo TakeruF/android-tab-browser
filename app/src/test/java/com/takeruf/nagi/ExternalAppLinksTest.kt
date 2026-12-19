@@ -22,10 +22,32 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class ExternalAppLinksTest {
+    class NoHandlerActivity : ComponentActivity() {
+        override fun startActivity(intent: Intent) = throw android.content.ActivityNotFoundException()
+    }
+
+    @Test fun missingHandlerOnlyReportsDirectRequestsAndStillUsesWebFallbacks() {
+        val controller = Robolectric.buildActivity(NoHandlerActivity::class.java).create()
+        val activity = controller.get()
+        val host = NativeBrowserHost(activity)
+        controller.start().resume()
+        try {
+            assertTrue(host.openExternalLink("store://open", reportUnavailable = false) { fail() })
+            var fallback: String? = null
+            val link = "intent://open#Intent;scheme=store;S.browser_fallback_url=https%3A%2F%2Fexample.com%2F;end"
+            assertTrue(host.openExternalLink(link, reportUnavailable = false) { fallback = it })
+            assertEquals("https://example.com/", fallback)
+            assertNull(ShadowToast.getTextOfLatestToast())
+            assertTrue(host.openExternalLink("store://open") { fail() })
+            assertEquals(activity.getString(R.string.ui_no_app_can_open_this_link), ShadowToast.getTextOfLatestToast())
+        } finally { host.dispose(); controller.pause().stop().destroy() }
+    }
+
     @Test fun playLinksTargetPlayStoreAndMarketHasWebFallback() {
         val play = requireNotNull(ExternalAppLinks.parse("https://play.google.com/store/apps/details?id=com.example"))
         assertEquals("com.android.vending", play.intent.`package`)

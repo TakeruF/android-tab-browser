@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import com.takeruf.nagi.browser.engine.DownloadRequest
+import com.takeruf.nagi.browser.engine.DownloadResponse
 import com.takeruf.nagi.browser.engine.GeneratedDownload
 import java.io.File
 
@@ -24,24 +25,41 @@ class DownloadService(private val context: Context, private val folder: () -> Ur
         download.mimeType?.let(request::setMimeType)
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val chosen = usableFolder()
-        if (chosen != null) {
-            // DownloadManager cannot write into a SAF tree: stage the file in app storage and
-            // let FolderDownloadReceiver move it, which also posts the completion notice.
-            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+        val checkDocument = DocumentDownload.requiresCheck(filename)
+        if (chosen != null || checkDocument) {
+            // Keep a possible login page out of public Downloads until the response has
+            // been checked. SAF trees also require staging before the final copy.
             request.setDestinationInExternalFilesDir(context, PENDING_DIRECTORY, "${System.nanoTime()}-$filename")
-            return manager.enqueue(request).also { id ->
-                PendingFolderDownloads.put(context, id, PendingFolderDownloads.Job(chosen, filename, download.mimeType))
-            }
-        }
-        if (Build.VERSION.SDK_INT >= 29) request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+        } else if (Build.VERSION.SDK_INT >= 29) request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
         else request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, filename)
         return manager.enqueue(request).also { id ->
-            PendingFolderDownloads.put(context, id, PendingFolderDownloads.Job(null, filename, download.mimeType))
+            PendingFolderDownloads.put(context, id, PendingFolderDownloads.Job(chosen, filename, download.mimeType, checkDocument))
         }
     }
 
     /** Name of the folder that receives downloads, or null for the system Downloads folder. */
     fun destinationName(): String? = usableFolder()?.let { DownloadFolder.displayName(context, it) }
+
+    /** Copy exactly one accepted response on IO. Stage privately so an interrupted body never
+     * gets published, and a revoked SAF grant can fall back without replaying a one-use URL. */
+    fun saveResponse(response: DownloadResponse, progress: (Long) -> Unit): Uri {
+        val temp = File.createTempFile("http-download-", ".tmp", context.cacheDir)
+        try {
+            var total = 0L
+            temp.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = response.input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    total += count
+                    progress(total)
+                }
+            }
+            check(response.size < 0 || response.size == total)
+            return saveGenerated(GeneratedDownload(response.name, response.mimeType, total, response.host), temp)
+        } finally { temp.delete() }
+    }
 
     /** Called on an IO dispatcher after the user accepts a page-generated download. */
     fun saveGenerated(download: GeneratedDownload, source: File): Uri {
