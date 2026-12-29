@@ -1,6 +1,6 @@
 package com.takeruf.nagi.browser.privacy
 
-import android.app.ActivityManager
+import com.takeruf.nagi.liveTaskIds
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
@@ -9,13 +9,12 @@ import com.takeruf.nagi.NagiApplication
 
 /** Task-owned memory, independent of PrivateActivity's ViewModel/Back lifetime. Main thread only. */
 class PrivateWorkspaces(private val application: NagiApplication) {
-    private var workspace: AppContainer? = null
-    private var ownerTaskId: Int? = null
-    private val activities = java.util.WeakHashMap<com.takeruf.nagi.PrivateActivity, Unit>()
+    private val workspaces = mutableMapOf<Int, AppContainer>()
+    private val activities = java.util.WeakHashMap<com.takeruf.nagi.PrivateActivity, Int>()
 
     private val retiring = mutableMapOf<AppContainer, MutableSet<com.takeruf.nagi.PrivateActivity>>()
 
-    fun attach(activity: com.takeruf.nagi.PrivateActivity) { activities[activity] = Unit }
+    fun attach(activity: com.takeruf.nagi.PrivateActivity) { activities[activity] = activity.taskId }
     fun detach(activity: com.takeruf.nagi.PrivateActivity) {
         activities.remove(activity)
         retiring.toMap().forEach { (container, owners) ->
@@ -33,34 +32,29 @@ class PrivateWorkspaces(private val application: NagiApplication) {
     }
 
     fun acquire(taskId: Int): AppContainer {
-        // Also handle a missed service callback (for example background-service restrictions).
-        if (ownerTaskId != null && (ownerTaskId != taskId || application
-                .getSystemService(ActivityManager::class.java).appTasks.none { it.taskInfo.id == ownerTaskId })) close()
-        workspace?.let {
-            application.startService(Intent(application, PrivateTaskService::class.java))
-            return it
-        }
+        prune(application.liveTaskIds() + taskId)
         val normal = application.container
-        return AppContainer(application, PrivateProfiles.create(), normal.settings, normal.adBlocker, normal.workspace).also {
-            workspace = it
-            ownerTaskId = taskId
-            application.startService(Intent(application, PrivateTaskService::class.java))
+        val workspace = workspaces.getOrPut(taskId) {
+            AppContainer(application, PrivateProfiles.create(), normal.settings, normal.adBlocker, normal.workspace)
         }
+        application.startService(Intent(application, PrivateTaskService::class.java))
+        return workspace
     }
 
-    fun close() {
-        val old = workspace ?: return
-        workspace = null
-        ownerTaskId = null
-        val owners = activities.keys.toMutableSet()
+    fun prune(live: Set<Int>) = (workspaces.keys - live).forEach { close(it) }
+    fun close() = prune(emptySet())
+
+    fun close(taskId: Int) {
+        val old = workspaces.remove(taskId) ?: return
+        val owners = activities.filterValues { it == taskId }.keys.toMutableSet()
         if (owners.isNotEmpty()) retiring[old] = owners
         owners.toList().forEach {
             it.disposeSessions?.invoke()
             it.disposeSessions = null
             it.finish()
         }
-        activities.clear()
-        application.stopService(Intent(application, PrivateTaskService::class.java))
+        owners.forEach { activities.remove(it) }
+        if (workspaces.isEmpty()) application.stopService(Intent(application, PrivateTaskService::class.java))
         // Active observers must be gone before Room closes; WebViews are disposed above.
         if (owners.isEmpty()) dispose(old)
     }
@@ -71,7 +65,6 @@ class PrivateTaskService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_NOT_STICKY
     override fun onTaskRemoved(rootIntent: Intent?) {
-        (application as NagiApplication).privateWorkspaces.close()
-        stopSelf()
+        (application as NagiApplication).windows.prune()
     }
 }

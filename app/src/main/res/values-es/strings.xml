@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_new_tab">"Nueva pestaña"</string>
+    <string name="ui_new_window">"Nueva ventana"</string>
     <string name="ui_search">"Buscar"</string>
     <string name="ui_history">"Historial"</string>
     <string name="ui_settings">"Ajustes"</string>

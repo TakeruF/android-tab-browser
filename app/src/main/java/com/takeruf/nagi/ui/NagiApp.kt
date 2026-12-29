@@ -306,7 +306,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             else -> false
         }
         val navigationShortcut = when (shortcut) {
-            Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.PRIVATE_BROWSING -> true
+            Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.NEW_WINDOW, Shortcut.PRIVATE_BROWSING -> true
             else -> false
         }
         val pageHistoryShortcut = shortcut == Shortcut.HISTORY_BACK || shortcut == Shortcut.HISTORY_FORWARD
@@ -314,6 +314,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             (pageHistoryShortcut && !pageShortcutAllowed) || (navigationShortcut && !state.ready)) false else {
             when (shortcut) {
                 Shortcut.OMNIBOX -> openOmnibox(animate = false)
+                Shortcut.NEW_WINDOW -> activity.openNewWindow()
                 Shortcut.NEW_TAB -> command(BrowserCommand.NEW_TAB)
                 Shortcut.CLOSE_TAB -> focusedTab?.let { if (right != null && rightFocused) rightFocused = false; vm.closeTab(it.id) }
                 Shortcut.RESTORE_TAB -> command(BrowserCommand.RESTORE_TAB)
@@ -447,7 +448,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val displayRotation = rememberDisplayRotation()
         // The browser shell stays behind the keyboard. A page editor resizes only
-        // BrowserScreen; the Command Bar handles IME insets in its own Dialog window.
+        // the page area. The Command Bar handles IME insets in its own Dialog window.
         val safeInsets = if (route == "browser" || omniboxOpen)
             WindowInsets.systemBars.union(WindowInsets.displayCutout)
                 .union(WindowInsets.navigationBarsIgnoringVisibility)
@@ -631,14 +632,14 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                             }
                         }
                     }
-                    if (sidebarAdaptation.compact && route == "browser" && !state.settings.bottomSearchBar && !WindowInsets.isImeVisible) {
+                    if (compactNavigation && !state.settings.bottomSearchBar) CompactToolbarSlot {
                         val focusedPage = pages[focusedTab?.id]
                         CompactBrowserBar(state.visibleTabs.size,
                             canGoBack = focusedPage?.readerArticle != null || focusedPage?.canGoBack == true || canCloseTabOnBack,
                             onBack = ::back, onNewTab = ::newTab,
                             onNewTabUrl = ::openLinkInNewTab,
                             onHome = { goHome(focusedEngine) },
-                            onSearch = if (state.settings.bottomSearchBar) null else { { openOmnibox() } },
+                            onSearch = { openOmnibox() },
                             onTabs = { setSidebarCollapsed(false) },
                             onPageMenu = { pageMenuState.toggle(focusedTab?.id) }, pageMenuTag = "page-menu-${focusedTab?.id}",
                             onBarBounds = { pageMenuState.bottomBarBounds = it })

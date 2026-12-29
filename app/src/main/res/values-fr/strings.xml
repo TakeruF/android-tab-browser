@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_new_tab">"Nouvel onglet"</string>
+    <string name="ui_new_window">"Nouvelle fenêtre"</string>
     <string name="ui_search">"Rechercher"</string>
     <string name="ui_history">"Historique"</string>
     <string name="ui_settings">"Paramètres"</string>

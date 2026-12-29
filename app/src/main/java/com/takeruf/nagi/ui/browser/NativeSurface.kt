@@ -1,10 +1,13 @@
 package com.takeruf.nagi.ui.browser
 
 import android.content.Context
+import android.graphics.Insets
+import android.os.Build
 import android.view.MotionEvent
 import android.view.InputDevice
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -106,6 +109,14 @@ private class SurfaceContainer(context: Context, private val onFocus: () -> Unit
     init {
         // Exclude the host itself while preserving the native surface's virtual fields.
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        val applied = super.onApplyWindowInsets(insets)
+        // Compose already resizes page surfaces for the IME. Forward the remaining
+        // insets without a second visual viewport resize. Video overlays own theirs.
+        if (historyEngine == null || Build.VERSION.SDK_INT < 30) return applied
+        return WindowInsets.Builder(applied).setInsets(WindowInsets.Type.ime(), Insets.NONE).build()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {

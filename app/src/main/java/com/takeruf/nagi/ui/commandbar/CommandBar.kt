@@ -328,7 +328,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                         // chords; leave text-editing combinations with the IME/field.
                         val shortcut = KeyboardShortcuts.map(event.nativeKeyEvent, editingText = inputFocused)
                         val globalShortcut = shortcut?.tabNumber != null || when (shortcut) {
-                            Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.PRIVATE_BROWSING -> true
+                            Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.NEW_WINDOW, Shortcut.PRIVATE_BROWSING -> true
                             else -> false
                         }
                         if (globalShortcut && shortcut != null && onShortcut(shortcut)) true else when (event.key) {

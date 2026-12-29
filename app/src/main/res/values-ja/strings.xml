@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_new_tab">"新しいタブ"</string>
+    <string name="ui_new_window">"新しいウィンドウ"</string>
     <string name="ui_search">"検索"</string>
     <string name="ui_history">"履歴"</string>
     <string name="ui_settings">"設定"</string>

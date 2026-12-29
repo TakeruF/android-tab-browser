@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_new_tab">"새 탭"</string>
+    <string name="ui_new_window">"새 창"</string>
     <string name="ui_search">"검색"</string>
     <string name="ui_history">"방문 기록"</string>
     <string name="ui_settings">"설정"</string>

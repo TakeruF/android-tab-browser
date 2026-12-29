@@ -3,7 +3,7 @@ package com.takeruf.nagi.ui.browser
 import android.view.KeyEvent
 
 enum class Shortcut(val tabNumber: Int? = null) {
-    OMNIBOX, NEW_TAB, CLOSE_TAB, RESTORE_TAB, NEXT_TAB, PREVIOUS_TAB,
+    OMNIBOX, NEW_TAB, NEW_WINDOW, CLOSE_TAB, RESTORE_TAB, NEXT_TAB, PREVIOUS_TAB,
     RELOAD, HOME, BACK, FORWARD, HISTORY_BACK, HISTORY_FORWARD, FIND, ESCAPE,
     ZOOM_IN, ZOOM_OUT, RESET_ZOOM, HISTORY, SETTINGS, PRIVATE_BROWSING,
     TAB_1(1), TAB_2(2), TAB_3(3), TAB_4(4), TAB_5(5),
@@ -31,6 +31,7 @@ object KeyboardShortcuts {
             return when (event.keyCode) {
                 KeyEvent.KEYCODE_L -> Shortcut.OMNIBOX
                 KeyEvent.KEYCODE_T -> Shortcut.NEW_TAB
+                KeyEvent.KEYCODE_N -> Shortcut.NEW_WINDOW
                 KeyEvent.KEYCODE_W -> Shortcut.CLOSE_TAB
                 KeyEvent.KEYCODE_TAB -> Shortcut.NEXT_TAB
                 KeyEvent.KEYCODE_R -> Shortcut.RELOAD

@@ -1,0 +1,4 @@
+<resources>
+    <!-- singleTask keeps external intents in the browser task on Android 8–11. -->
+    <integer name="browser_launch_mode">2</integer>
+</resources>

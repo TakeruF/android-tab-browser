@@ -49,7 +49,6 @@ import com.takeruf.nagi.ui.components.NagiOverflowMenuItem
 import com.takeruf.nagi.ui.components.LocalNagiMenuDimensions
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, focused: Boolean,
     split: Boolean, showFind: Boolean, onCloseFind: () -> Unit, onFind: () -> Unit, onFocus: () -> Unit,
@@ -296,10 +295,16 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                                 text = { Text(strings(if (page.readerArticle != null) R.string.ui_exit_reader else R.string.ui_reader_mode)) },
                                 modifier = Modifier.testTag("reader-mode"), enabled = canShareLink && !page.isLoading && !page.readerLoading,
                                 onClick = { engine.toggleReader(); pageMenuState.tabId = null })
-                            if ((context as? com.takeruf.nagi.MainActivity)?.isPrivateBrowsing != true)
+                            val activity = context as? com.takeruf.nagi.MainActivity
+                            if (activity != null && !activity.isPrivateBrowsing) {
+                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.PanelsTopLeft, null) },
+                                    text = { Text(strings(R.string.ui_new_window)) },
+                                    modifier = Modifier.testTag("new-window"),
+                                    onClick = { pageMenuState.tabId = null; activity.openNewWindow() })
                                 NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Incognito, null) }, text = { Text(strings(R.string.ui_private_mode)) },
                                     modifier = Modifier.testTag("open-private-mode"),
-                                    onClick = { (context as? com.takeruf.nagi.MainActivity)?.openPrivateBrowsing(); pageMenuState.tabId = null })
+                                    onClick = { pageMenuState.tabId = null; activity.openPrivateBrowsing() })
+                            }
                             onClosePrivateBrowsing?.let { close ->
                                 NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.X, null) },
                                     text = { Text(strings(R.string.ui_close_private_mode)) },
@@ -354,8 +359,13 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                 HumanVerificationRecoveryBar(page,
                     onRetry = { onFocus(); engine.setDesktopMode(false) })
             }
+            // The compact toolbar already occupies the bottom of the window. Only the
+            // part of the IME above it should shrink the page, even during animation.
+            val pageInsets = if (compactWindow) Modifier
+                .consumeWindowInsets(PaddingValues(bottom = uiDimensions.toolbarHeight))
+                .imePadding() else Modifier
             HistoryBackPreview(if (historyBackPreview?.engine === engine) historyBackPreview else trackpadPreview.state, engine,
-                Modifier.fillMaxWidth().weight(1f).testTag("browser-content-${tab.id}"),
+                Modifier.fillMaxWidth().weight(1f).then(pageInsets).testTag("browser-content-${tab.id}"),
                 newTab = { NewTabPage({}, compactWindow, state.settings, {}, requestInitialFocus = false,
                     favorites = state.favorites, pinnedTabs = state.visibleTabs.filter { it.isPinned }) }) {
               Box(Modifier.fillMaxSize()) {
@@ -384,7 +394,7 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                     modifier = Modifier.align(Alignment.TopEnd))
               }
             }
-            if (bottomSearchBar && !WindowInsets.isImeVisible) AddressBar()
+            if (bottomSearchBar) CompactToolbarSlot { AddressBar() }
         }
     }
 }
