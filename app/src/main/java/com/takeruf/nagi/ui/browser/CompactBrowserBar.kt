@@ -22,6 +22,15 @@ import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 import com.takeruf.nagi.ui.localization.rememberNagiStrings
 import com.takeruf.nagi.ui.theme.NagiShapes
 
+/** Both compact layouts keep the same space behind the IME, even while its visibility changes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CompactToolbarSlot(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(LocalNagiUiDimensions.current.toolbarHeight)) {
+        if (!WindowInsets.isImeVisible) content()
+    }
+}
+
 /** Cover-screen controls stay within thumb reach without reserving a sidebar column. */
 @Composable
 fun CompactBrowserBar(tabCount: Int, canGoBack: Boolean,

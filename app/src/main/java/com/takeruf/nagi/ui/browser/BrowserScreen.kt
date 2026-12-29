@@ -72,7 +72,12 @@ fun BrowserScreen(state: BrowserUiState, vm: BrowserViewModel, sessions: Browser
                 })
         }
     }
-    Box(Modifier.fillMaxSize().then(if (resizeForIme) Modifier.imePadding() else Modifier)) {
+    val keyboardInsets = when {
+        !resizeForIme -> Modifier.consumeWindowInsets(WindowInsets.ime)
+        compactWindow -> Modifier // BrowserPane applies the inset above the fixed bottom toolbar.
+        else -> Modifier.imePadding()
+    }
+    Box(Modifier.fillMaxSize().then(keyboardInsets)) {
         if (right == null) Pane(false)
         else SplitLayout(splitRatio, onSplitRatio, left = { Pane(false) }, right = { Pane(true) })
     }

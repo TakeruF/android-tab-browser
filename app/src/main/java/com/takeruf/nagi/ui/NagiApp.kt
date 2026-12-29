@@ -447,7 +447,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val displayRotation = rememberDisplayRotation()
         // The browser shell stays behind the keyboard. A page editor resizes only
-        // BrowserScreen; the Command Bar handles IME insets in its own Dialog window.
+        // the page area. The Command Bar handles IME insets in its own Dialog window.
         val safeInsets = if (route == "browser" || omniboxOpen)
             WindowInsets.systemBars.union(WindowInsets.displayCutout)
                 .union(WindowInsets.navigationBarsIgnoringVisibility)
@@ -631,14 +631,14 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
                             }
                         }
                     }
-                    if (sidebarAdaptation.compact && route == "browser" && !state.settings.bottomSearchBar && !WindowInsets.isImeVisible) {
+                    if (compactNavigation && !state.settings.bottomSearchBar) CompactToolbarSlot {
                         val focusedPage = pages[focusedTab?.id]
                         CompactBrowserBar(state.visibleTabs.size,
                             canGoBack = focusedPage?.readerArticle != null || focusedPage?.canGoBack == true || canCloseTabOnBack,
                             onBack = ::back, onNewTab = ::newTab,
                             onNewTabUrl = ::openLinkInNewTab,
                             onHome = { goHome(focusedEngine) },
-                            onSearch = if (state.settings.bottomSearchBar) null else { { openOmnibox() } },
+                            onSearch = { openOmnibox() },
                             onTabs = { setSidebarCollapsed(false) },
                             onPageMenu = { pageMenuState.toggle(focusedTab?.id) }, pageMenuTag = "page-menu-${focusedTab?.id}",
                             onBarBounds = { pageMenuState.bottomBarBounds = it })

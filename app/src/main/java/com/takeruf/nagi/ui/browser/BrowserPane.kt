@@ -49,7 +49,6 @@ import com.takeruf.nagi.ui.components.NagiOverflowMenuItem
 import com.takeruf.nagi.ui.components.LocalNagiMenuDimensions
 import com.takeruf.nagi.ui.components.LocalNagiUiDimensions
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, focused: Boolean,
     split: Boolean, showFind: Boolean, onCloseFind: () -> Unit, onFind: () -> Unit, onFocus: () -> Unit,
@@ -354,8 +353,13 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                 HumanVerificationRecoveryBar(page,
                     onRetry = { onFocus(); engine.setDesktopMode(false) })
             }
+            // The compact toolbar already occupies the bottom of the window. Only the
+            // part of the IME above it should shrink the page, even during animation.
+            val pageInsets = if (compactWindow) Modifier
+                .consumeWindowInsets(PaddingValues(bottom = uiDimensions.toolbarHeight))
+                .imePadding() else Modifier
             HistoryBackPreview(if (historyBackPreview?.engine === engine) historyBackPreview else trackpadPreview.state, engine,
-                Modifier.fillMaxWidth().weight(1f).testTag("browser-content-${tab.id}"),
+                Modifier.fillMaxWidth().weight(1f).then(pageInsets).testTag("browser-content-${tab.id}"),
                 newTab = { NewTabPage({}, compactWindow, state.settings, {}, requestInitialFocus = false,
                     favorites = state.favorites, pinnedTabs = state.visibleTabs.filter { it.isPinned }) }) {
               Box(Modifier.fillMaxSize()) {
@@ -384,7 +388,7 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                     modifier = Modifier.align(Alignment.TopEnd))
               }
             }
-            if (bottomSearchBar && !WindowInsets.isImeVisible) AddressBar()
+            if (bottomSearchBar) CompactToolbarSlot { AddressBar() }
         }
     }
 }

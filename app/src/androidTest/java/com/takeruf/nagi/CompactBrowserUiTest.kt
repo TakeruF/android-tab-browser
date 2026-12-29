@@ -94,6 +94,7 @@ class CompactBrowserUiTest {
                 mobile:navigator.userAgentData?.mobile,ua:navigator.userAgent,
                 viewport:document.querySelector('meta[name=viewport]').content,
                 token:window.__resizeToken,draft:document.getElementById('draft').value,
+                focused:document.activeElement.id,extraInset:window.__extraInset,
                 notes:document.getElementById('notes').value,editable:document.getElementById('editable').textContent})""") {
                 result.complete(it)
             }
@@ -250,6 +251,86 @@ class CompactBrowserUiTest {
             shell("input keyevent 4")
             compose.waitUntil(10_000) { !keyboardVisible() && views.all { it.height == heights.getValue(it) } }
             views.forEach(::assertDraft)
+        }
+    }
+
+    @Test fun pageKeyboardKeepsBottomEditorStable() {
+        open("${server.origin}/ua-keyboard-bottom")
+        awaitDisplayMode(false)
+        val view = webViews().single()
+        val density = compose.activity.resources.displayMetrics.density
+        val decor = compose.activity.window.decorView
+        fun imeHeight() = androidx.core.view.ViewCompat.getRootWindowInsets(decor)
+            ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom
+        fun toolbarVisible() = compose.onAllNodesWithTag("compact-browser-bar").fetchSemanticsNodes().isNotEmpty()
+        compose.runOnIdle {
+            view.evaluateJavascript("""
+                document.getElementById('notes').style.cssText =
+                    'position:fixed;bottom:10px;left:5%;width:90%;height:60px;font-size:18px';
+                window.__extraInset = 0;
+                visualViewport.addEventListener('resize', () => {
+                    window.__extraInset = Math.max(window.__extraInset, innerHeight - visualViewport.height);
+                });
+            """, null)
+        }
+        enterDraft(view)
+        for (bottom in listOf(true, false)) {
+            runBlocking { container.settings.update { it.copy(bottomSearchBar = bottom) } }
+            compose.waitUntil(10_000) {
+                imeHeight() == 0 && toolbarVisible() &&
+                    compose.onAllNodesWithTag("compact-search-button").fetchSemanticsNodes().isEmpty() == bottom
+            }
+            compose.waitForIdle()
+            val drawn = kotlinx.coroutines.CompletableDeferred<Unit>()
+            compose.runOnIdle {
+                view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) { drawn.complete(Unit) }
+                })
+                view.invalidate()
+            }
+            compose.waitUntil(5_000) { drawn.isCompleted }
+            val point = IntArray(2)
+            val heights = mutableListOf<Int>()
+            val listener = View.OnLayoutChangeListener { _, _, top, _, end, _, _, _, _ -> heights.add(end - top) }
+            compose.runOnIdle {
+                view.getLocationOnScreen(point)
+                // Back can leave the cursor handle over the previous tap location.
+                point[0] += if (bottom) view.width / 2 else view.width * 3 / 4
+                point[1] += view.height - (40 * density).toInt()
+                heights.add(view.height)
+                view.addOnLayoutChangeListener(listener)
+            }
+            try {
+                // A real tap must keep the editor focused without manually requesting the IME.
+                shell("input tap ${point[0]} ${point[1]}")
+                compose.waitUntil(10_000) {
+                    val inset = imeHeight() ?: return@waitUntil false
+                    inset > 100 * density && !toolbarVisible() && compose.runOnIdle {
+                        val origin = IntArray(2)
+                        view.getLocationInWindow(origin)
+                        origin[1] + view.height == decor.height - inset
+                    }
+                }
+                val page = pageData(view)
+                assertEquals("notes", page.getString("focused"))
+                // At initial scale 1, the resized page and visual viewport should agree
+                // to within CSS rounding. WebView 139+ can apply the IME a second time.
+                assertEquals("Extra IME inset during page resize", 0.0, page.getDouble("extraInset"), 1.0)
+                assertDraft(view)
+                val resting = heights.first()
+                val editing = view.height
+                assertTrue("The page must stay between the resting and editing heights on open: $heights",
+                    heights.all { it in editing..resting })
+                shell("input keyevent 4")
+                compose.waitUntil(10_000) { imeHeight() == 0 && toolbarVisible() && view.height == resting }
+                assertTrue("The page must not grow behind the returning toolbar: $heights",
+                    heights.all { it in editing..resting })
+                assertSame(view, webViews().single())
+                assertEquals("Extra IME inset during dismissal", 0.0, pageData(view).getDouble("extraInset"), 1.0)
+                assertDraft(view)
+            } finally {
+                compose.runOnIdle { view.removeOnLayoutChangeListener(listener) }
+            }
         }
     }
 

@@ -1804,7 +1804,8 @@ The 2026-10-11 cleanup removed older local runs and chronological development re
 - `PageDarkeningEngineTest` uses local HTTP fixtures and native screenshot pixels:
   default off, dark-theme opt-in, light-theme inactivity, live site/global
   switches, drafts and scroll without reload, destination-host policy through
-  redirects/history, authored dark colors and author opt-out.
+  redirects/history, authored dark colors, author opt-out, and the Google
+  editors title input (hidden unfocused, visible while editing).
 - `SettingsNavigationUiTest#adaptiveDarkModeSettingAndSiteMenuUpdateLiveSplitAndSurviveRecreation`
   exercises the actual Appearance toggle and page-menu actions at 1000dp and
   411dp, both themes, two live Split WebViews, site-specific exclusions,

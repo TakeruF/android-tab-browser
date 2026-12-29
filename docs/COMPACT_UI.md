@@ -44,6 +44,14 @@ page area (both panes in Split), while Command Bar input leaves the background
 page at full height and applies keyboard spacing in its own dialog. Settings
 keeps keyboard-safe content spacing.
 
+The compact toolbar keeps its layout space behind the keyboard. The page only
+shrinks by the keyboard height above that space. Removing the toolbar and
+applying the full keyboard inset at different times can make a bottom-aligned
+editor jump in the opposite direction. On API 30 and later the page container
+also clears the already handled IME inset before passing window insets to
+WebView. This keeps the [visual viewport](https://developer.android.com/develop/ui/views/layout/webapps/understand-window-insets)
+from shrinking a second time. Video overlays receive their own insets.
+
 Compact mode uses a single boundary: the current Nagi window is compact below 600dp and wide at 600dp or above. This decision is independent of previous widths and saved layout state. It measures the full app window before sidebar or Split-pane allocation, using logical dp (pixels divided by the current display density), rather than identifying a phone model or using orientation, the physical display, or the width of an individual web page. Display scaling can change this logical width; font scaling alone does not change the boundary. A portrait tablet or unfolded foldable with a window at least 600dp wide keeps the wide UI. Any device whose app window is narrowed below 600dp, including tablet multi-window, uses compact UI. A landscape phone at least 600dp wide uses wide UI as well. System video PiP freezes the preceding browser mode until it exits.
 
 The previous 600dp-entry/640dp-exit hysteresis allowed both layouts at 600–639dp depending on resize history; it has been removed. The wide sidebar's width and collapsed preference remain independent of the temporary compact sheet. Resizing to a wide window dismisses the sheet and restores that preference.

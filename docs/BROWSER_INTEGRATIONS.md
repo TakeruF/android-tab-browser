@@ -496,6 +496,11 @@ Nagi uses [AndroidX WebKit's supported darkening API](https://developer.android.
 without injecting a color-inversion script. Authored dark themes and explicit
 website opt-outs remain under the site's control; colors and contrast can vary.
 
+One site correction accompanies darkening. Google editors stack a title label over
+an input hidden only by matching the light header color, which darkening would
+reveal as a doubled title. On `https://docs.google.com` a document-start style makes
+that input's text transparent until it is focused; it changes nothing in light mode.
+
 While this setting and the dark app theme are both active, an HTTP(S) page's
 menu includes “Turn off adaptive dark mode for this site”, or “Turn on…” for an
 excluded site. Exceptions use the canonical hostname (case/IDN normalized,

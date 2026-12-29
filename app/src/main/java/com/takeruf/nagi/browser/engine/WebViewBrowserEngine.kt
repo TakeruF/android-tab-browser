@@ -357,6 +357,7 @@ class WebViewBrowserEngine(
             useWideViewPort = true; loadWithOverviewMode = true
             safeBrowsingEnabled = true
         }
+        PageDarkening.installSiteCorrections(webView)
         // WebView defaults to disabling WebAuthn. Browser mode preserves website origins,
         // RP-ID validation and the system credential UI; never inject a JavaScript credential bridge.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {

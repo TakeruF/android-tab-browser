@@ -154,4 +154,63 @@ class PageDarkeningEngineTest {
         main { engine.configurePageDarkening(true, emptySet()) }
         load("${server.origin}/opt-out"); white()
     }
+
+    /** Brightest channel in the physical-pixel area of a CSS-pixel fixture element. */
+    private fun brightest(id: String): Int {
+        val rect = org.json.JSONArray(js("(()=>{const r=document.getElementById('$id').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,innerWidth]})()"))
+        val origin = IntArray(2)
+        var scale = 0.0
+        main {
+            val view = (engine as AndroidEngineSurface).surface
+            view.getLocationOnScreen(origin); scale = view.width / rect.getDouble(4)
+        }
+        val bitmap = instrumentation.uiAutomation.takeScreenshot().let { hardware ->
+            hardware.copy(android.graphics.Bitmap.Config.ARGB_8888, false).also { hardware.recycle() }
+        }
+        try {
+            var result = 0
+            for (y in (origin[1] + rect.getDouble(1) * scale).toInt() until (origin[1] + rect.getDouble(3) * scale).toInt())
+                for (x in (origin[0] + rect.getDouble(0) * scale).toInt() until (origin[0] + rect.getDouble(2) * scale).toInt()) {
+                    val color = bitmap.getPixel(x, y)
+                    result = maxOf(result, Color.red(color), Color.green(color), Color.blue(color))
+                }
+            return result
+        } finally { bitmap.recycle() }
+    }
+    private fun awaitBrightness(label: String, id: String, matches: (Int) -> Boolean) {
+        var actual = brightest(id)
+        try {
+            runBlocking { withTimeout(7_000) { while (!matches(actual)) { delay(100); actual = brightest(id) } } }
+        } catch (error: TimeoutCancellationException) {
+            throw AssertionError("$label: brightest channel $actual", error)
+        }
+    }
+
+    @Test fun darkeningKeepsGoogleEditorsColorHiddenTitleInputHidden() {
+        Assume.assumeTrue(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT))
+        // Mirrors the editors' light header color. The control has no correction and
+        // proves that darkening really reveals text hidden by a matching color.
+        val html = """
+            <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>html,body{margin:0;background:#f8fafd;color:#1f1f1f}
+            input{position:fixed;left:40px;width:260px;height:40px;padding:0;border:0;outline:none;background:none;
+              caret-color:transparent;font-size:28px;color:#f8fafd}
+            #title{top:160px}#control{top:240px}.docs-title-input:focus{color:#1f1f1f}</style>
+            <input id="title" class="docs-title-input" value="MMMM"><input id="control" value="MMMM">
+        """.trimIndent()
+        val url = "https://docs.google.com/fixture"
+        main {
+            engine.setDarkTheme(true); engine.configurePageDarkening(true, emptySet())
+            ((engine as AndroidEngineSurface).surface as android.webkit.WebView)
+                .loadDataWithBaseURL(url, html, "text/html", "UTF-8", url)
+        }
+        awaitPage("docs fixture") { it.url == url && !it.isLoading }
+        dark()
+        awaitBrightness("Uncorrected control is revealed", "control") { it > 180 }
+        awaitBrightness("Unfocused title input stays hidden", "title") { it < 100 }
+        // CSS :focus applies only while the native view is focused too.
+        main { (engine as AndroidEngineSurface).surface.requestFocus() }
+        js("document.getElementById('title').focus();true")
+        awaitBrightness("Focused title input is editable", "title") { it > 180 }
+    }
 }
