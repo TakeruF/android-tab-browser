@@ -1,5 +1,14 @@
 # Google Play release preparation
 
+## Production review submission — 2026-12-29
+
+At 17:01:57 JST, Google Play reported **1.7.7 / code 36 as IN_REVIEW**
+and **1.7.6 / code 35 as PUBLISHED**. The 100% rollout request covers
+the existing 177 countries and regions. The accepted bundle and all six
+release notes matched the files submitted. Testing tracks and store listings
+were unchanged. Managed publishing was not verified.
+See [1.7.7 verification](RELEASE_1.7.7_VERIFICATION.md).
+
 ## Production review submission — 2026-12-19
 
 At 09:11:27 JST, Google Play reported **1.7.6 / code 35 as IN_REVIEW**

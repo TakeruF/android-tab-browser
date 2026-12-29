@@ -16,14 +16,15 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
-[Version 1.7.7](docs/releases/1.7.7.md) is in development. It adds multiple
+[Version 1.7.7](docs/releases/1.7.7.md) adds multiple
 browser windows, improves keyboard behavior on compact screens and fixes
 overlapping document titles in Google Docs in dark mode.
+The [source release](https://github.com/TakeruF/android-tab-browser/releases/tag/v1.7.7)
+is available. On 2026-12-29 Google Play showed 1.7.7 in review and 1.7.6 published.
 
 Version 1.7.6 improves signed-in document downloads, site icons, external app
 messages and keyboard navigation in Split. It adds shortcuts for History and
-Home. As of 2026-12-19, Google Play showed 1.7.6 in review and 1.7.5
-published. See [1.7.6 notes](docs/releases/1.7.6.md).
+Home. See [1.7.6 notes](docs/releases/1.7.6.md).
 
 Version 1.7.5 improves opening external apps from web pages and adds an
 editable per-app allowlist in **Settings → General**. Google Play publication
