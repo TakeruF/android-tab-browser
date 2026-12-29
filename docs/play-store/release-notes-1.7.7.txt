@@ -1,0 +1,35 @@
+<en-US>
+• Open another Nagi window from the page menu or with Ctrl+N or Command+N. Each window keeps its own tabs and selected Space.
+• Reduced keyboard flicker and page jumps on compact screens.
+• Fixed overlapping document titles in Google Docs in dark mode.
+</en-US>
+
+<es-ES>
+• Abre otra ventana de Nagi desde el menú de la página o con Ctrl+N o Comando+N. Cada ventana conserva sus propias pestañas y el espacio seleccionado.
+• Redujimos el parpadeo del teclado y los saltos de página en pantallas pequeñas.
+• Corregimos la superposición de títulos en Documentos de Google en modo oscuro.
+</es-ES>
+
+<fr-FR>
+• Ouvrez une autre fenêtre Nagi depuis le menu de la page ou avec Ctrl+N ou Commande+N. Chaque fenêtre conserve ses onglets et l’espace sélectionné.
+• Réduction du scintillement du clavier et des déplacements brusques de la page sur les petits écrans.
+• Correction du chevauchement des titres dans Google Docs en mode sombre.
+</fr-FR>
+
+<ja-JP>
+• ページメニューの「新しいウィンドウ」または Ctrl+N／⌘+N で、Nagiを複数のウィンドウで開けるようになりました。タブと選択中のSpaceはウィンドウごとに保持されます。
+• 画面幅が狭いときのキーボードのちらつきと、ページの急な位置ずれを軽減しました。
+• ダークモードでGoogle ドキュメントのタイトルが二重に表示される問題を修正しました。
+</ja-JP>
+
+<zh-CN>
+• 通过页面菜单或按 Ctrl+N 或 Command+N 即可打开新的 Nagi 窗口。每个窗口都保留各自的标签页和当前选中的空间。
+• 减少了小屏幕上的键盘闪烁和页面跳动。
+• 修复了深色模式下 Google 文档标题重叠显示的问题。
+</zh-CN>
+
+<ko-KR>
+• 페이지 메뉴에서 새 창을 열거나 Ctrl+N 또는 Command+N을 누르세요. 창마다 탭과 선택한 스페이스가 따로 유지됩니다.
+• 좁은 화면에서 키보드 깜박임과 페이지가 갑자기 움직이는 현상을 줄였습니다.
+• 다크 모드에서 Google 문서 제목이 겹쳐 보이는 문제를 수정했습니다.
+</ko-KR>

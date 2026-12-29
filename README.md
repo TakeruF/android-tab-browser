@@ -16,6 +16,10 @@ Existing GitHub/website APKs and Google Play use different signing certificates.
 
 ## Features
 
+[Version 1.7.7](docs/releases/1.7.7.md) is in development. It adds multiple
+browser windows, improves keyboard behavior on compact screens and fixes
+overlapping document titles in Google Docs in dark mode.
+
 Version 1.7.6 improves signed-in document downloads, site icons, external app
 messages and keyboard navigation in Split. It adds shortcuts for History and
 Home. As of 2026-12-19, Google Play showed 1.7.6 in review and 1.7.5
@@ -148,6 +152,7 @@ Privacy policy: [takeruf.com/nagi/privacy](https://takeruf.com/nagi/privacy), wi
 - Suggestions and keyword searches use the selected common search engines. Initial choices are Google + ChatGPT, or Baidu + Qwen in mainland China. Your chosen combination persists across region changes. Add, edit, or delete engines in the customization screen.
 - Hold a tab row to drag it; mouse and favicon dragging start directly. Insertion lines and a preview show the destination, with edge auto-scrolling.
 - Drop across the divider to pin/unpin, at the top to create a Favorite, below Favorites to restore a tab, or on a Space icon to move it. Tab menus include save and right-pane actions.
+- Choose **New window** from the page menu or press **Ctrl / Command + N** in a normal window. Android decides where to place the new task. Each window has its own tabs, selected Space, sidebar and Split pairs. Normal windows share Space definitions, browsing data and settings. Removing an additional task returns its saved pages to the primary workspace without changing the active tab.
 - Use the page menu for desktop mode, find, Reader, private browsing, or saving to Bookmarks/Favorites. Split controls appear in windows at least 600dp wide. Open and remove saved pages from the sidebar's Bookmarks button.
 - Use the address-bar shield to inspect blocked requests, pause/resume blocking for the visit, or save a site exception. Settings → Privacy controls blocking globally. On narrow panes, hidden Share, Copy link, and blocking controls move to the top of the page menu.
 - Long-press an image, including a linked image, for actions such as Save image and Open image in new tab. With “Drag links” enabled, long-press ordinary links to drag them. Drop on an address/search field to edit the URL before opening it, on a + control to open a new tab, or on a blank-page background to open it there. Right-click for Nagi link/image actions; turning off the setting also restores the long-press menu for ordinary links.
@@ -170,6 +175,7 @@ Privacy policy: [takeruf.com/nagi/privacy](https://takeruf.com/nagi/privacy), wi
 | Ctrl + Y | Open browsing history, except while editing text |
 | Alt + Home or Ctrl + Shift + H | Open Nagi Home in the focused tab |
 | Ctrl / Command + , | Open Settings |
+| Ctrl / Command + N | Open a new browser window from normal browsing |
 | Ctrl / Command + Shift + N | Open private browsing when supported |
 | Alt + Left / Right | Back / forward |
 | Ctrl + Left / Right | Page history back / forward, except while editing text. History boundaries keep the tab open. |
