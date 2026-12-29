@@ -7,12 +7,18 @@ import com.takeruf.nagi.domain.model.*
 data class SpaceEntity(@PrimaryKey val id: String, val name: String, val icon: String,
     val color: Long, val position: Int, val activeTabId: String?)
 
+@Entity(tableName = "window_spaces", primaryKeys = ["windowId", "spaceId"],
+    foreignKeys = [ForeignKey(entity = SpaceEntity::class, parentColumns = ["id"],
+        childColumns = ["spaceId"], onDelete = ForeignKey.CASCADE)], indices = [Index("spaceId")])
+data class WindowSpaceEntity(val windowId: Int, val spaceId: String, val activeTabId: String?)
+
 @Entity(tableName = "tabs", foreignKeys = [ForeignKey(entity = SpaceEntity::class,
     parentColumns = ["id"], childColumns = ["spaceId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index("spaceId"), Index("closedAt"), Index("lastAccessedAt")])
 data class TabEntity(@PrimaryKey val id: String, val spaceId: String, val url: String,
     val title: String, val faviconUrl: String?, val isPinned: Boolean, val position: Int,
-    val lastAccessedAt: Long, val closedAt: Long?, val archivedAt: Long?, val parentTabId: String? = null, val splitRightTabId: String? = null)
+    val lastAccessedAt: Long, val closedAt: Long?, val archivedAt: Long?, val parentTabId: String? = null, val splitRightTabId: String? = null,
+    @ColumnInfo(defaultValue = "0") val windowId: Int = 0)
 
 @Entity(tableName = "search_engines", indices = [Index(value = ["keyword"], unique = true)])
 data class SearchEngineEntity(@PrimaryKey val id: String, val name: String, val keyword: String,

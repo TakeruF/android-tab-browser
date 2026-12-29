@@ -1,0 +1,4 @@
+<resources>
+    <!-- singleInstancePerTask allows multiple browser roots on Android 12 and later. -->
+    <integer name="browser_launch_mode">4</integer>
+</resources>

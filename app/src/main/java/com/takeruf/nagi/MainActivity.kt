@@ -24,6 +24,9 @@ open class MainActivity : ComponentActivity() {
     open val isPrivateBrowsing: Boolean = false
     var disposeSessions: (() -> Unit)? = null
     var shortcutHandler: ((Shortcut) -> Boolean)? = null
+    lateinit var browserContainer: AppContainer
+        private set
+    private var ownerTaskId = -1
     private var ownsTaskRoot = false
     private lateinit var host: NativeBrowserHost
     lateinit var updateInstaller: com.takeruf.nagi.updates.UpdateInstaller
@@ -31,6 +34,7 @@ open class MainActivity : ComponentActivity() {
     private val incomingRequests = MutableSharedFlow<BrowserLaunchRequest>(replay = 1, extraBufferCapacity = 4)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ownerTaskId = taskId
         ownsTaskRoot = isTaskRoot
         enableEdgeToEdge()
         host = NativeBrowserHost(this)
@@ -60,7 +64,8 @@ open class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         val container = if (isPrivateBrowsing)
             (application as NagiApplication).privateWorkspaces.acquire(taskId)
-        else (application as NagiApplication).container
+        else (application as NagiApplication).windows.acquire(ownerTaskId)
+        browserContainer = container
         if (isPrivateBrowsing) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         updateInstaller = com.takeruf.nagi.updates.UpdateInstaller(this, container.updates)
         // Downloads follow the folder chosen in Settings › General.
@@ -73,6 +78,18 @@ open class MainActivity : ComponentActivity() {
             }
         }
     }
+    fun openNewWindow() {
+        if (isPrivateBrowsing) return
+        val intent = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        } else {
+            // Without NEW_DOCUMENT Android 11 can evict the first task from Recents.
+            Intent(this, LegacyWindowActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+        }
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+            Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
+    }
+
     fun openPrivateBrowsing() {
         if (isPrivateBrowsing) return
         if (!com.takeruf.nagi.browser.privacy.PrivateProfiles.supported()) {
@@ -99,7 +116,11 @@ open class MainActivity : ComponentActivity() {
         return false
     }
     override fun onUserLeaveHint() { super.onUserLeaveHint(); host.video.onUserLeave() }
-    override fun onResume() { super.onResume(); host.video.onResumed() }
+    override fun onResume() {
+        super.onResume()
+        (application as NagiApplication).windows.prune(ownerTaskId)
+        host.video.onResumed()
+    }
     override fun onPause() { host.video.onPaused(); super.onPause() }
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
@@ -117,10 +138,13 @@ open class MainActivity : ComponentActivity() {
         super.onDestroy()
         // A task's root can also report removal if Android has already stopped the observer service.
         if (!isPrivateBrowsing && isFinishing && ownsTaskRoot) {
-            (application as NagiApplication).privateWorkspaces.close()
+            (application as NagiApplication).windows.close(ownerTaskId)
         }
     }
 }
+
+/** Android 8–11 need a separate document root to keep the launcher entry singleTask. */
+class LegacyWindowActivity : MainActivity()
 
 class PrivateActivity : MainActivity() {
     override val isPrivateBrowsing = true
@@ -134,6 +158,6 @@ class PrivateActivity : MainActivity() {
     }
 
     fun closePrivateBrowsing() {
-        (application as NagiApplication).privateWorkspaces.close()
+        (application as NagiApplication).privateWorkspaces.close(taskId)
     }
 }

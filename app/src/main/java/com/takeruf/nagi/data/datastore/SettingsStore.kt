@@ -12,7 +12,32 @@ import java.io.IOException
 
 private val Context.browserDataStore by preferencesDataStore("browser_settings")
 
-class SettingsStore(context: Context, private val store: androidx.datastore.core.DataStore<Preferences> = context.applicationContext.browserDataStore) {
+class SettingsStore(context: Context, private val store: androidx.datastore.core.DataStore<Preferences> = context.applicationContext.browserDataStore,
+    private val windowId: Int = 0) {
+    private val spaceKey = if (windowId == 0) Keys.space else stringPreferencesKey("selected_space_$windowId")
+    private val widthKey = if (windowId == 0) Keys.width else floatPreferencesKey("sidebar_width_$windowId")
+    private val collapsedKey = if (windowId == 0) Keys.collapsed else booleanPreferencesKey("sidebar_collapsed_$windowId")
+
+    suspend fun initializeWindow() {
+        check(windowId > 0)
+        store.edit { p ->
+            if (p[spaceKey] == null) {
+                p[spaceKey] = p[Keys.space] ?: "personal"
+                p[widthKey] = p[Keys.width] ?: 264f
+                p[collapsedKey] = p[Keys.collapsed] ?: false
+            }
+        }
+    }
+
+    suspend fun clearWindow() {
+        check(windowId > 0)
+        store.edit { p ->
+            p.remove(spaceKey)
+            p.remove(widthKey)
+            p.remove(collapsedKey)
+        }
+    }
+
     private object Keys {
         val spacesEnabled = booleanPreferencesKey("spaces_enabled")
         val commandBarSearch = booleanPreferencesKey("command_bar_search")
@@ -91,10 +116,10 @@ class SettingsStore(context: Context, private val store: androidx.datastore.core
         darkModeExcludedHosts = p[Keys.darkModeExcludedHosts] ?: emptySet(),
         theme = enumOrDefault(p[Keys.theme], ThemeMode.SYSTEM),
         compactUiMode = enumOrDefault(p[Keys.compactUiMode], CompactUiMode.AUTO),
-        sidebarWidth = (p[Keys.width] ?: 264f).coerceIn(220f, 380f),
-        sidebarCollapsed = p[Keys.collapsed] ?: false,
+        sidebarWidth = (p[widthKey] ?: 264f).coerceIn(220f, 380f),
+        sidebarCollapsed = p[collapsedKey] ?: false,
         defaultSearchEngineId = p[Keys.engine]?.takeUnless { it in AiSearchEngines.ids } ?: "google",
-        selectedSpaceId = p[Keys.space] ?: "personal",
+        selectedSpaceId = p[spaceKey] ?: "personal",
         restoreTabs = p[Keys.restore] ?: true, desktopDefault = p[Keys.desktop] ?: true,
         openLinksInNewTab = p[Keys.newLinks] ?: false,
         nativePageDrag = p[Keys.pageDrag] ?: true,
@@ -161,9 +186,9 @@ class SettingsStore(context: Context, private val store: androidx.datastore.core
             next.commonSearchEngineIds?.let { p[Keys.commonEngines] = it } ?: p.remove(Keys.commonEngines)
             p[Keys.themeColor] = next.themeColor
             p[Keys.compactUiMode] = next.compactUiMode.name
-            p[Keys.theme] = next.theme.name; p[Keys.width] = next.sidebarWidth.coerceIn(220f, 380f)
-            p[Keys.collapsed] = next.sidebarCollapsed; p[Keys.engine] = next.defaultSearchEngineId
-            p[Keys.space] = next.selectedSpaceId; p[Keys.restore] = next.restoreTabs
+            p[Keys.theme] = next.theme.name; p[widthKey] = next.sidebarWidth.coerceIn(220f, 380f)
+            p[collapsedKey] = next.sidebarCollapsed; p[Keys.engine] = next.defaultSearchEngineId
+            p[spaceKey] = next.selectedSpaceId; p[Keys.restore] = next.restoreTabs
             p[Keys.desktop] = next.desktopDefault; p[Keys.newLinks] = next.openLinksInNewTab
             p[Keys.archive] = next.archivePeriod.name
             p[Keys.automaticRegion] = next.automaticSearchRegion

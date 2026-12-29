@@ -48,7 +48,10 @@ saved icon references. An empty normal list stays empty. Private editing,
 removal, reordering and additions affect only that session; normal edits are
 picked up when a new private session starts, not merged into an ongoing one.
 Ordinary Bookmarks, browsing/search history, tabs and login data are not copied.
-The private workspace is owned by the app task, not the private Activity:
+Each browser task owns a separate private workspace and WebView profile.
+Ending one task's private session leaves the others intact. Private tabs
+never merge into the normal workspace. New window is available only from
+normal browsing. Within one task, the following lifetime rules apply.
 Home, switching apps, Activity recreation, and leaving/reopening the private
 screen retain its tabs and isolated profile. Explicitly ending private mode or
 removing the app task from Recents destroys the workspace and clears site data.

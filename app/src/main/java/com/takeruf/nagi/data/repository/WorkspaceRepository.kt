@@ -10,8 +10,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.*
 import java.util.UUID
 
-class WorkspaceRepository(val database: NagiDatabase, private val settings: SettingsStore) {
-    val dao = database.browserDao()
+class WorkspaceRepository(val database: NagiDatabase, private val settings: SettingsStore,
+    val windowId: Int = 0) {
+    val dao = WindowDao(database.browserDao(), windowId)
     val ready = CompletableDeferred<Unit>()
     private val historySpace = combine(dao.observeSpaces(), settings.settings) { spaces, prefs ->
         spaces.firstOrNull { it.id == prefs.selectedSpaceId }?.id ?: spaces.firstOrNull()?.id
@@ -75,21 +76,7 @@ class WorkspaceRepository(val database: NagiDatabase, private val settings: Sett
                 // whose migration could not yet select an owner, without copying them across Spaces.
                 val legacyOwner = dao.spaces().firstOrNull { it.id == "personal" } ?: dao.spaces().first()
                 dao.assignUnownedHistory(legacyOwner.id)
-                dao.spaces().forEach { space ->
-                    val tabs = dao.tabs(space.id)
-                    if (!prefs.restoreTabs) {
-                        tabs.filter { it.closedAt == null && !it.isPinned }.forEach {
-                            dao.putTab(it.copy(closedAt = System.currentTimeMillis()))
-                        }
-                    }
-                    val live = dao.tabs(space.id).filter { it.closedAt == null && it.archivedAt == null }
-                    val active = live.firstOrNull { it.id == space.activeTabId } ?: live.firstOrNull()
-                    if (active == null) {
-                        val tab = BrowserTab(UUID.randomUUID().toString(), space.id)
-                        dao.putTab(tab.entity()); dao.putSpace(space.copy(activeTabId = tab.id))
-                    } else dao.putSpace(space.copy(activeTabId = active.id))
-                }
-                dao.trimClosedTabs()
+                restoreWindow(prefs.restoreTabs)
                 if (initialEngines != null) {
                     dao.engines().forEach { dao.deleteEngine(it.id) }
                     initialEngines.forEach { dao.putEngine(it.entity()) }
@@ -109,5 +96,62 @@ class WorkspaceRepository(val database: NagiDatabase, private val settings: Sett
                 it.copy(selectedSpaceId = spaces.first().id) else it }
             ready.complete(Unit)
         } catch (error: Throwable) { ready.completeExceptionally(error); throw error }
+    }
+
+    suspend fun initializeWindow(primary: WorkspaceRepository) {
+        try {
+            primary.ready.await()
+            database.withTransaction { restoreWindow(settings.settings.first().restoreTabs) }
+            ready.complete(Unit)
+        } catch (error: Throwable) { ready.completeExceptionally(error); throw error }
+    }
+
+    // Spaces are shared. A Space created elsewhere needs a first tab here too.
+    suspend fun observeSpaceChanges() {
+        dao.observeSpaces().map { spaces -> spaces.map { it.id } }.distinctUntilChanged().collect {
+            database.withTransaction { restoreWindow(true) }
+            val spaces = dao.spaces()
+            val selected = settings.settings.first().selectedSpaceId
+            if (spaces.isNotEmpty() && spaces.none { it.id == selected }) {
+                settings.update { prefs -> if (spaces.any { it.id == prefs.selectedSpaceId }) prefs
+                    else prefs.copy(selectedSpaceId = spaces.first().id) }
+            }
+        }
+    }
+
+    private suspend fun restoreWindow(restoreTabs: Boolean) {
+        dao.spaces().forEach { space ->
+            if (!restoreTabs) {
+                dao.tabs(space.id).filter { it.closedAt == null && !it.isPinned }.forEach {
+                    dao.putTab(it.copy(closedAt = System.currentTimeMillis()))
+                }
+            }
+            val live = dao.tabs(space.id).filter { it.closedAt == null && it.archivedAt == null }
+            val active = live.firstOrNull { it.id == space.activeTabId } ?: live.firstOrNull()
+            if (active == null) {
+                val tab = BrowserTab(UUID.randomUUID().toString(), space.id)
+                dao.putTab(tab.entity()); dao.putSpace(space.copy(activeTabId = tab.id))
+            } else if (space.activeTabId != active.id) dao.putSpace(space.copy(activeTabId = active.id))
+        }
+        dao.trimClosedTabs()
+    }
+
+    /** Keep useful tabs when a secondary task disappears, without stealing focus. */
+    suspend fun mergeWindow(id: Int) {
+        require(windowId == 0 && id > 0)
+        ready.await()
+        val raw = database.browserDao()
+        database.withTransaction {
+            dao.spaces().forEach { space ->
+                val tabs = raw.tabs(space.id, id)
+                val referenced = tabs.flatMap { listOfNotNull(it.splitRightTabId, it.parentTabId) }.toSet()
+                var position = (dao.tabs(space.id).maxOfOrNull { it.position } ?: -1) + 1
+                tabs.filter { it.url != "about:blank" || it.isPinned || it.splitRightTabId != null ||
+                    it.id in referenced }.forEach { dao.putTab(it.copy(position = position++)) }
+            }
+            raw.deleteWindowTabs(id)
+            raw.deleteWindowSpaces(id)
+            dao.trimClosedTabs()
+        }
     }
 }

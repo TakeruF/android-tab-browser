@@ -21,7 +21,7 @@ class TabRepository(private val workspace: WorkspaceRepository, private val sett
         workspace.ready.await()
         return db.withTransaction {
             val space = dao.spaces().firstOrNull { it.id == spaceId } ?: error("Space no longer exists")
-            require(dao.tab(id) == null) { "Tab already exists" }
+            require(!dao.hasTab(id)) { "Tab already exists" }
             val position = (dao.tabs(spaceId).maxOfOrNull { it.position } ?: -1) + 1
             dao.putTab(BrowserTab(id, spaceId, url, if (url == "about:blank") "New tab" else url,
                 position = position, parentTabId = (parentTabId ?: space.activeTabId.takeIf { select })

@@ -295,10 +295,16 @@ fun BrowserPane(tab: BrowserTab, engine: BrowserEngine, state: BrowserUiState, f
                                 text = { Text(strings(if (page.readerArticle != null) R.string.ui_exit_reader else R.string.ui_reader_mode)) },
                                 modifier = Modifier.testTag("reader-mode"), enabled = canShareLink && !page.isLoading && !page.readerLoading,
                                 onClick = { engine.toggleReader(); pageMenuState.tabId = null })
-                            if ((context as? com.takeruf.nagi.MainActivity)?.isPrivateBrowsing != true)
+                            val activity = context as? com.takeruf.nagi.MainActivity
+                            if (activity != null && !activity.isPrivateBrowsing) {
+                                NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.PanelsTopLeft, null) },
+                                    text = { Text(strings(R.string.ui_new_window)) },
+                                    modifier = Modifier.testTag("new-window"),
+                                    onClick = { pageMenuState.tabId = null; activity.openNewWindow() })
                                 NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.Incognito, null) }, text = { Text(strings(R.string.ui_private_mode)) },
                                     modifier = Modifier.testTag("open-private-mode"),
-                                    onClick = { (context as? com.takeruf.nagi.MainActivity)?.openPrivateBrowsing(); pageMenuState.tabId = null })
+                                    onClick = { pageMenuState.tabId = null; activity.openPrivateBrowsing() })
+                            }
                             onClosePrivateBrowsing?.let { close ->
                                 NagiOverflowMenuItem(leadingIcon = { Icon(NagiIcons.X, null) },
                                     text = { Text(strings(R.string.ui_close_private_mode)) },

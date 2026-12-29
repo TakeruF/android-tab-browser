@@ -58,9 +58,16 @@
             android:stopWithTask="false" />
         <activity android:name=".PrivateActivity" android:exported="false" android:excludeFromRecents="true"
             android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        <activity android:name=".LegacyWindowActivity" android:exported="false"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize" android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="@integer/browser_launch_mode"
+            android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize" android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            <property android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

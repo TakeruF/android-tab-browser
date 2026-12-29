@@ -114,6 +114,7 @@ class KeyboardShortcutsTest {
             }
             assertEquals(Shortcut.HISTORY, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_H, meta)))
             assertEquals(Shortcut.SETTINGS, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_COMMA, meta)))
+            assertEquals(Shortcut.NEW_WINDOW, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_N, meta)))
             assertEquals(Shortcut.PRIVATE_BROWSING, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_N, meta or KeyEvent.META_SHIFT_ON)))
         }
         assertEquals(Shortcut.HISTORY, KeyboardShortcuts.map(key(KeyEvent.KEYCODE_H, KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_CAPS_LOCK_ON)))
@@ -128,7 +129,7 @@ class KeyboardShortcutsTest {
                 assertNull("code=$code, modifiers=$meta", KeyboardShortcuts.map(key(code, meta)))
             }
         }
-        assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_N)))
+        assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_N, 0)))
         assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_D)))
         assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_ALT_ON)))
         assertNull(KeyboardShortcuts.map(key(KeyEvent.KEYCODE_H, action = KeyEvent.ACTION_UP)))

@@ -306,7 +306,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             else -> false
         }
         val navigationShortcut = when (shortcut) {
-            Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.PRIVATE_BROWSING -> true
+            Shortcut.HISTORY, Shortcut.SETTINGS, Shortcut.NEW_WINDOW, Shortcut.PRIVATE_BROWSING -> true
             else -> false
         }
         val pageHistoryShortcut = shortcut == Shortcut.HISTORY_BACK || shortcut == Shortcut.HISTORY_FORWARD
@@ -314,6 +314,7 @@ private fun NagiAppContent(activity: MainActivity, host: NativeBrowserHost, cont
             (pageHistoryShortcut && !pageShortcutAllowed) || (navigationShortcut && !state.ready)) false else {
             when (shortcut) {
                 Shortcut.OMNIBOX -> openOmnibox(animate = false)
+                Shortcut.NEW_WINDOW -> activity.openNewWindow()
                 Shortcut.NEW_TAB -> command(BrowserCommand.NEW_TAB)
                 Shortcut.CLOSE_TAB -> focusedTab?.let { if (right != null && rightFocused) rightFocused = false; vm.closeTab(it.id) }
                 Shortcut.RESTORE_TAB -> command(BrowserCommand.RESTORE_TAB)

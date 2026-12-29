@@ -1,5 +1,15 @@
 # Validation
 
+## Multiple browser windows
+
+Local QA on 2026-12-29 passed all 407 Play debug unit tests and both Play lint tasks (92 warnings each). The API 30 and 36 emulators passed `MultiWindowUiTest` and the four `BrowserIntentResolutionTest` cases. API 36 also passed `PrivateBrowsingLifetimeTest` and `SplitNewTabUiTest.keyboardNewTabPreservesPairThroughRecreation`. The phone layout opened stacked windows and the wide dark layout showed Personal and Work side by side. After background process termination on API 36, reopening the pair from Recents restored three tabs on the left and one on the right. No physical-device check was performed.
+
+### Regression checks
+
+- Run `WindowWorkspaceTest`, `SearchHistoryMigrationTest` and `KeyboardShortcutsTest` for isolation, shared Space changes, saved Split pairs, migration from v4 and v5, and shortcut mapping.
+- Run `MultiWindowUiTest` on dedicated Android 11 and Android 12+ targets. It opens two local fixture pages, checks both task IDs and independent selections, recreates the second Activity and removes its task. It checks separate private profile names when supported. Run `PrivateBrowsingLifetimeTest` on an isolated-profile provider for the actual private screen and task removal.
+- In a normal window, choose **New window** from the page menu. Check both tasks in Recents. Where adjacent placement is available, choose a different Space in each and create a tab on one side. Check the other side retains its selection and tab count. Repeat at compact and wide widths. Check that private browsing has no New window action.
+
 ## External app messages and favicon changes (2026-12-18, local)
 
 On the API 36 QA emulator with WebView 133.0.6943.137, a diagnostic Nagi

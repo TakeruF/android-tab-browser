@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Nagi</string>
     <string name="ui_new_tab">"New tab"</string>
+    <string name="ui_new_window">"New window"</string>
     <string name="ui_search">"Search"</string>
     <string name="ui_history">"History"</string>
     <string name="ui_settings">"Settings"</string>

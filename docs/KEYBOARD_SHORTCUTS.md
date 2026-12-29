@@ -16,6 +16,7 @@ Additional shortcuts include the following actions.
 | Ctrl + `Y` | Open the same browsing history outside text editors. Editors keep Redo. |
 | Alt + `Home` or Ctrl + Shift + `H` | Open Nagi Home in the focused tab. |
 | Ctrl / Command + `,` | Open Settings. |
+| Ctrl / Command + `N` | Open another browser task from a normal window. Android controls the window placement. |
 | Ctrl / Command + Shift + `N` | Open the existing private-browsing screen when the WebView provider supports isolation. |
 
 The Home shortcuts use the same navigation as the phone's Home button.
