@@ -107,12 +107,11 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
     val phoneWindow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 600.dp }
     val phoneFullscreen = !centered && phoneWindow
     val suggestionButtonSize = if (compactSuggestions) 40.dp else 48.dp
-    val suggestionVerticalPadding = if (compactSuggestions) 4.dp else if (phoneFullscreen) 6.dp else 8.dp
     val phoneMotion = remember { Animatable(if (animateEntrance) 0f else 1f) }
     val phoneSource = remember { phoneEntryBounds ?: anchorBounds }
     var closing by remember { mutableStateOf(false) }
     val dismiss = { if (phoneFullscreen && animateEntrance) closing = true else onDismiss() }
-    val showPreviousUi = !centered && !settings.commandBarLayoutNoticeDismissed && onLayoutChange != null
+    val offerPreviousUi = !centered && !settings.commandBarLayoutNoticeDismissed && onLayoutChange != null
     val input = rememberTextFieldState(initialText = initialValue,
         initialSelection = if (selectInitialValue) TextRange(0, initialValue.length) else TextRange(initialValue.length))
     val copiedLink = rememberCopiedLinkState()
@@ -298,7 +297,6 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                 title + subtitle
             } ?: 0
         }
-        val suggestionMinHeight = maxOf(suggestionButtonSize, with(density) { suggestionTextHeight.toDp() }) + suggestionVerticalPadding * 2
         val panelX = if (phoneFullscreen) 0.dp else if (centered) (maxWidth - panelWidth) / 2 else ((anchorBounds?.let { with(density) { it.left.toDp() } } ?: (safeLeft + 4.dp)) - safeLeft)
             .coerceIn(0.dp, (maxWidth - panelWidth).coerceAtLeast(0.dp))
         val panelTop = if (phoneFullscreen || centered || bottomSearchBar) 0.dp else
@@ -308,6 +306,17 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
             ((anchorBounds?.let { with(density) { it.bottom.toDp() } } ?: (maxHeight + safeTop)) - safeTop)
                 .coerceIn(0.dp, maxHeight)
         else maxHeight - panelTop
+        // In landscape the IME may leave just enough room for one actionable row.
+        // Defer the migration notice without persisting a dismissal.
+        val resultsHeight = minOf(panelHeight, 640.dp) - inputHeight - if (phoneFullscreen) 9.dp else 1.dp
+        val rowHeight = maxOf(suggestionButtonSize, with(density) { suggestionTextHeight.toDp() })
+        val normalPadding = if (compactSuggestions) 4.dp else if (phoneFullscreen) 6.dp else 8.dp
+        val listPadding = if (compactSuggestions) 4.dp else 8.dp
+        val rowSpace = rowHeight + (normalPadding + listPadding) * 2
+        val tight = resultsHeight < rowSpace
+        val suggestionVerticalPadding = if (tight) 0.dp else normalPadding
+        val suggestionMinHeight = rowHeight + suggestionVerticalPadding * 2
+        val showPreviousUi = offerPreviousUi && resultsHeight >= 64.dp + (if (hasSuggestions) rowSpace else 0.dp)
         Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = panelX, y = panelTop)
             .width(panelWidth).height(panelHeight),
             contentAlignment = if (centered) Alignment.Center else if (bottomSearchBar) Alignment.BottomCenter else Alignment.TopCenter) {
@@ -397,7 +406,7 @@ fun CommandBar(initialValue: String, workspace: WorkspaceSnapshot, settings: Bro
                 if (hasSuggestions || showPreviousUi) Column {
                 if (!bottomSearchBar) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (hasSuggestions) LazyColumn(state = list, modifier = Modifier.weight(1f, fill = false).testTag("command-suggestions"),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = if (compactSuggestions) 4.dp else 8.dp)) {
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = if (tight) 0.dp else listPadding)) {
                     if (hasPhoneShortcuts) item(key = "phone-shortcuts") {
                         Box(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                             PhoneShortcuts(phoneFavorites, phonePinned,

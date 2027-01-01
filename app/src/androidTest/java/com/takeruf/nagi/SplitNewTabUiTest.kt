@@ -1,7 +1,8 @@
 package com.takeruf.nagi
 
-import android.view.KeyEvent
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -22,6 +23,12 @@ class SplitNewTabUiTest {
     private lateinit var spaceId: String
     private lateinit var leftId: String
     private lateinit var rightId: String
+    private var originalOrientation: Int? = null
+
+    private fun isWide() = compose.runOnUiThread {
+        val decor = compose.activity.window.decorView
+        decor.width / decor.resources.displayMetrics.density >= 600f
+    }
 
     private fun shortcut(code: Int) = compose.runOnIdle {
         compose.activity.window.callback.dispatchKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
@@ -30,6 +37,16 @@ class SplitNewTabUiTest {
 
     @Before fun setup() {
         server = FixtureServer()
+        // Split is a wide-window command. On a phone rotate only this activity,
+        // leaving the device rotation lock and display metrics untouched.
+        if (!isWide()) {
+            compose.runOnUiThread {
+                originalOrientation = compose.activity.requestedOrientation
+                compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+            compose.waitUntil(10_000) { isWide() }
+            compose.waitForIdle()
+        }
         container = (compose.activity.application as NagiApplication).container
         runBlocking {
             container.workspace.ready.await()
@@ -53,7 +70,8 @@ class SplitNewTabUiTest {
         compose.waitUntil(10_000) { server.requests.any { it.path == "/one" } }
         shortcut(KeyEvent.KEYCODE_L)
         compose.onNode(hasSetTextAction()).performTextReplacement(">split")
-        compose.onNodeWithText("New split view").performClick()
+        val split = compose.activity.getString(R.string.ui_new_split_view)
+        compose.onNodeWithText(split).assertIsDisplayed().performClick()
         assertPair()
         // Pane attachment precedes WebView title callbacks. Wait for the actual
         // document titles before asserting title-based sidebar descriptions.
@@ -65,7 +83,12 @@ class SplitNewTabUiTest {
         }
     }
 
-    @After fun cleanup() { server.close() }
+    @After fun cleanup() {
+        originalOrientation?.let { orientation ->
+            compose.runOnUiThread { compose.activity.requestedOrientation = orientation }
+        }
+        server.close()
+    }
 
     private fun assertPair() {
         compose.waitUntil(10_000) {
@@ -73,8 +96,17 @@ class SplitNewTabUiTest {
         }
         compose.onNodeWithTag("browser-pane-left-$leftId").assertExists()
         compose.onNodeWithTag("browser-pane-right-$rightId").assertExists()
-        compose.onNodeWithTag("sidebar-split-group").assertExists()
-        compose.onNodeWithContentDescription("Resize split view").assertExists()
+        scrollToSplitGroup()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_resize_split_view)).assertExists()
+    }
+
+    private fun scrollToSplitGroup() {
+        val group = compose.onNodeWithTag("sidebar-split-group")
+        if (!group.isDisplayed()) {
+            val sidebar = compose.activity.getString(R.string.ui_sidebar_tabs)
+            compose.onNodeWithContentDescription(sidebar).performScrollToNode(hasTestTag("sidebar-split-group"))
+        }
+        group.assertIsDisplayed()
     }
 
     private fun assertStandaloneAndReturn(recreate: Boolean = false) {
@@ -88,16 +120,15 @@ class SplitNewTabUiTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("browser-pane-left-$newId").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Resize split view").assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_resize_split_view)).assertDoesNotExist()
         if (compose.onAllNodesWithTag("command-close").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithTag("command-close").performClick()
         }
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("sidebar-split-group"))
-        compose.onNodeWithTag("sidebar-split-group").assertExists()
+        scrollToSplitGroup()
         // Either member of the saved group restores both original panes.
-        compose.onNodeWithContentDescription("Tab Fixture Two").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture Two")).performClick()
         assertPair()
-        compose.onNodeWithContentDescription("Tab Fixture One").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture One")).performClick()
         assertPair()
         compose.activityRule.scenario.recreate()
         assertPair()
@@ -112,7 +143,7 @@ class SplitNewTabUiTest {
         val end = target.fetchSemanticsNode().boundsInRoot.center - from.topLeft
         // Cancelling an extraction leaves both panes and their group intact.
         source.performTouchInput { down(center); advanceEventTime(650); moveTo(end, delayMillis = 100) }
-        compose.onNodeWithText("Drop as an unpinned tab").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_drop_as_an_unpinned_tab)).assertDoesNotExist()
         compose.onNodeWithText("Release to separate tabs").assertDoesNotExist()
         if (!pinned) {
             val indicator = compose.onNodeWithTag(if (above) "sidebar-today-top-indicator" else "sidebar-today-drop-indicator")
@@ -143,7 +174,7 @@ class SplitNewTabUiTest {
             if (above) assertTrue(order.indexOf(draggedId) < order.indexOf(remainingId))
             else assertTrue(order.indexOf(draggedId) > order.indexOf(remainingId))
         }
-        compose.onNodeWithContentDescription("Resize split view").assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_resize_split_view)).assertDoesNotExist()
         compose.onNodeWithTag("browser-pane-left-$draggedId").assertExists()
         for (id in listOf(draggedId, remainingId)) {
             assertNull(runBlocking { container.workspace.dao.tab(id)!!.closedAt })
@@ -151,7 +182,7 @@ class SplitNewTabUiTest {
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithTag("browser-pane-left-$id").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithContentDescription("Resize split view").assertDoesNotExist()
+            compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_resize_split_view)).assertDoesNotExist()
         }
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10_000) {
@@ -173,7 +204,7 @@ class SplitNewTabUiTest {
     }
 
     @Test fun sidebarNewTabPreservesPairWithRightPaneFocused() {
-        compose.onNodeWithContentDescription("Tab Fixture Two").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture Two")).performClick()
         compose.onNodeWithTag("new-tab-button").performScrollTo().performClick()
         assertStandaloneAndReturn()
     }
@@ -181,7 +212,8 @@ class SplitNewTabUiTest {
     private fun closePaneAndAssertSurvivor(closeLeft: Boolean, focusRight: Boolean) {
         // A third tab must not replace the surviving split member when the focused pane closes.
         runBlocking { container.tabs.create(spaceId, "${server.origin}/three", select = false) }
-        compose.onNodeWithContentDescription(if (focusRight) "Tab Fixture Two" else "Tab Fixture One").performClick()
+        val focusedTitle = if (focusRight) "Fixture Two" else "Fixture One"
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, focusedTitle)).performClick()
         val closedId = if (closeLeft) leftId else rightId
         val remainingId = if (closeLeft) rightId else leftId
         compose.onNodeWithTag("close-split-tab:$closedId").performClick()
@@ -192,14 +224,14 @@ class SplitNewTabUiTest {
             } && compose.onAllNodesWithTag("browser-pane-left-$remainingId").fetchSemanticsNodes().isNotEmpty()
         }
         assertNull(runBlocking { container.workspace.dao.tab(remainingId)!!.closedAt })
-        compose.onNodeWithContentDescription("Resize split view").assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_resize_split_view)).assertDoesNotExist()
         compose.onNodeWithTag("sidebar-split-group").assertDoesNotExist()
         compose.onNodeWithTag("close-split-tab:$remainingId").assertDoesNotExist()
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("browser-pane-left-$remainingId").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Resize split view").assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_resize_split_view)).assertDoesNotExist()
     }
 
     @Test fun closeFocusedLeftPaneKeepsRightTab() = closePaneAndAssertSurvivor(closeLeft = true, focusRight = false)
@@ -208,13 +240,13 @@ class SplitNewTabUiTest {
     @Test fun closeUnfocusedRightPaneKeepsLeftTab() = closePaneAndAssertSurvivor(closeLeft = false, focusRight = false)
 
     @Test fun collapsedSidebarCombinesPairAndRestoresBothPanes() {
-        compose.onNodeWithContentDescription("Tab Fixture Two").performClick()
-        compose.onNodeWithContentDescription("Collapse sidebar").performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture Two")).performClick()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_collapse_sidebar)).performClick()
         val group = compose.onNodeWithTag("sidebar-split-group")
         group.assertIsSelected().assertWidthIsEqualTo(48.dp)
-        compose.onNodeWithContentDescription("Tab Fixture One / Fixture Two").assertExists()
-        compose.onNodeWithContentDescription("Tab Fixture One").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Tab Fixture Two").assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture One / Fixture Two")).assertExists()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture One")).assertDoesNotExist()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture Two")).assertDoesNotExist()
         group.performClick()
         compose.waitUntil(10_000) {
             runBlocking { container.workspace.dao.spaces().first { it.id == spaceId }.activeTabId == rightId }
@@ -222,7 +254,7 @@ class SplitNewTabUiTest {
 
         shortcut(KeyEvent.KEYCODE_T)
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithContentDescription("Resize split view").fetchSemanticsNodes().isEmpty()
+            compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.ui_resize_split_view)).fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("command-close").performClick()
         group.assertIsNotSelected().performClick()
@@ -244,6 +276,6 @@ class SplitNewTabUiTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("sidebar-split-group").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithContentDescription("Tab Fixture One").assertExists()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_tab_1_s, "Fixture One")).assertExists()
     }
 }

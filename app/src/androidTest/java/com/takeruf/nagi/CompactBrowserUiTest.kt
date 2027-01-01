@@ -154,7 +154,8 @@ class CompactBrowserUiTest {
         compose.waitForIdle()
         val capped = height()
         assertTrue("Large collections grow beyond the small sheet", capped > oneTab)
-        assertTrue("Sheet retains its available-height cap", capped <= 820 * density * 0.85f)
+        val windowHeight = compose.runOnIdle { compose.activity.window.decorView.height }
+        assertTrue("Sheet retains its available-height cap", capped <= windowHeight * 0.85f + 1f)
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.ui_sidebar_tabs))
             .performScrollToNode(hasTestTag("sidebar-tab-${extra.last()}"))
         compose.onNodeWithTag("sidebar-tab-${extra.last()}").assertIsDisplayed()

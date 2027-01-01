@@ -84,17 +84,17 @@ class NewTabAppearanceTest {
         compose.onNodeWithTag("new-tab-color-4676A0").performScrollTo().assertIsSelected()
         compose.onNodeWithTag("new-tab-custom-color").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("234567")
-        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_save)).performClick()
         compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().newTabColor == 0xFF234567 } }
         screenshot("new-tab-background-editor")
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_new_tab_done)).performClick()
         compose.onNodeWithTag("new-tab-background-GRADIENT").assertIsDisplayed()
         compose.activityRule.scenario.recreate()
         compose.waitUntil(15_000) { compose.onAllNodesWithTag("new-tab-background-GRADIENT").fetchSemanticsNodes().isNotEmpty() }
         screenshot("new-tab-gradient")
         compose.onNodeWithTag("customize-new-tab").performClick()
         compose.onNodeWithTag("new-tab-option-DEFAULT").performClick()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_new_tab_done)).performClick()
         compose.onNodeWithTag("new-tab-background-DEFAULT").assertIsDisplayed()
         compose.runOnIdle { compose.activity.window.callback.dispatchKeyEvent(
             KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_COMMA, 0, KeyEvent.META_CTRL_ON)) }
@@ -102,7 +102,7 @@ class NewTabAppearanceTest {
         compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("settings-new-tab-background"))
         compose.onNodeWithTag("settings-new-tab-background").performClick()
         compose.onNodeWithTag("new-tab-option-DEFAULT").assertIsSelected()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.ui_new_tab_done)).performClick()
     }
 
     @Test fun importedPhotoIsBoundedOrientedAndWorksWithoutOriginal() = runBlocking {
@@ -126,7 +126,7 @@ class NewTabAppearanceTest {
             compose.onNodeWithTag("new-tab-option-PHOTO").assertIsSelected()
             compose.onNodeWithTag("new-tab-preview").performScrollTo().assertIsDisplayed()
             screenshot("new-tab-photo-editor")
-            compose.onNodeWithText("Done").performClick()
+            compose.onNodeWithText(compose.activity.getString(R.string.ui_new_tab_done)).performClick()
         } finally { instrumentation.removeMonitor(monitor) }
         val name = container.settings.settings.first().newTabPhoto!!
         val copy = NewTabPhotoStore.file(compose.activity, name)!!
@@ -174,7 +174,7 @@ class NewTabAppearanceTest {
                 compose.waitUntil(5_000) { runBlocking { container.settings.settings.first().newTabBackground == NewTabBackground.PHOTO } }
                 assertEquals(1, cancelPicker.hits)
                 assertEquals(name, container.settings.settings.first().newTabPhoto)
-                compose.onNodeWithText("Done").performClick()
+                compose.onNodeWithText(compose.activity.getString(R.string.ui_new_tab_done)).performClick()
             } finally { instrumentation.removeMonitor(cancelPicker) }
             val invalid = File(compose.activity.cacheDir, "invalid-background.txt").apply { writeText("invalid image") }
             try {
