@@ -126,7 +126,9 @@ phone search screen / wide address-bar dropdown; off uses the previous centered
 design. Existing installations and missing/unknown values use the new design. An explicit choice is saved independently of
 suggestion visibility and compact spacing. The anchored panel also has a
 **Return to previous UI** action at its lower edge, outside the scrollable
-results, including when no results are visible. It changes the saved layout
+results, including when no results are visible. If the keyboard leaves too
+little room for the tip and one result, the tip waits until space is available
+again. This does not save a dismissal. Selecting the action changes the saved layout
 immediately while retaining text, selection, focus and the active suggestion.
 **Dismiss tip** hides this migration footer without changing layouts or closing
 the editor; dismissal survives restart. An explicit layout choice in Settings
